@@ -152,7 +152,7 @@ export function listingToSearchResult(item: ListingSearchRow): SearchResult {
 export function driverToSearchResult(driver: DriverSearchRow): SearchResult {
   const name = driver.full_name || "Approved LoadLink driver";
   const place = [driver.city, driver.province].filter(Boolean).join(", ") || "South Africa";
-  return { id: `driver-${driver.id}`, label: name, meta: `${place} · Licence ${driver.licence_code || "on request"}`, href: `/drivers?search=${encodeURIComponent(name)}`, searchable: `${name} ${driver.headline || ""} ${locationSearchTerms(driver.city || driver.province)} ${driver.city || ""} ${driver.province || ""} ${driver.licence_code || ""} ${(driver.vehicle_types || []).join(" ")} ${driver.years_experience || ""} ${driver.availability || ""}`, location: driver.city || driver.province || "", scope: "driver", priority: 148 };
+  return { id: `driver-${driver.id}`, label: name, meta: `${place} · Licence ${driver.licence_code || "on request"}`, href: `/drivers?search=${encodeURIComponent(name)}`, searchable: `${name} ${driver.headline || ""} ${locationSearchTerms(driver.city || driver.province)} ${driver.city || ""} ${driver.province || ""} ${driver.licence_code || ""} ${driver.licence_code==="EC"?"Code 14":driver.licence_code==="C"||driver.licence_code==="C1"?"Code 10":driver.licence_code==="B"?"Code 8":""} ${(driver.vehicle_types || []).join(" ")} ${driver.years_experience || ""} ${driver.availability || ""}`, location: driver.city || driver.province || "", scope: "driver", priority: 148 };
 }
 
 export function dealerToSearchResult(dealer: DealerSearchRow): SearchResult {

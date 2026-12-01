@@ -1,6 +1,6 @@
 "use client";
 import PostingPartySetup, {type PostingParty} from "@/components/PostingPartySetup";
-import {PostingSelect, VEHICLE_OPTIONS} from "@/components/PostingSelect";
+import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
 
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
@@ -254,7 +254,7 @@ export default function ListJobPage() {
     if (saving || submitted || !party || identityNeeded) return;
     setSaving(true);
     setMessage("");
-    window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "LoadLink is publishing your details securely.", progress: 42 } }));
+
     try {
       if (postingIntent === "driver") throw new Error("Choose the transport option to use this job form.");
       const intelligence = await getLoadLinkIntelligence();
@@ -266,6 +266,7 @@ export default function ListJobPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
       const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
+      window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "Submitting your post.", progress: 42 } }));
       const photoUrls = await upload(auth.user.id);
       const rpcName = isContract ? "loadlink_submit_contract_v2" : "loadlink_submit_job_v2";
       const result = await supabase.rpc(rpcName, {
@@ -320,7 +321,7 @@ export default function ListJobPage() {
           <p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>{isContract ? "Add the opportunity in five clear steps." : "Job posting is free. Add what you need and when you need it."}</p>
         </div>
 
-        {!party||identityNeeded?<PostingPartySetup level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
+        {(step>1&&!party)||identityNeeded?<PostingPartySetup level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
           <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 5</span><span>{labels[step - 1]}</span></div>
           <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className="h-full rounded-full bg-[#f6b800] transition-[width] duration-300" style={{ width: `${step * 20}%` }} /></div>
 
@@ -370,7 +371,7 @@ export default function ListJobPage() {
                 <h2 className="text-2xl font-black tracking-[-.035em]">{postNameTitle} details</h2>
                 <p className={`mt-2 text-xs font-semibold ${muted}`}>Keep it clear enough for an operator to decide whether the work suits them.</p>
                 <div className="mt-5 grid gap-4">
-                  <Field label="Vehicle or equipment needed"><PostingSelect required value={vehicleNeeded} onChange={setVehicleNeeded} options={VEHICLE_OPTIONS} className={input}/></Field>
+                  <Field label="Vehicle or equipment needed"><PostingSelect required value={vehicleNeeded} onChange={value=>{setVehicleNeeded(value);setGroup(vehicleGroupForOption(value));}} options={VEHICLE_OPTIONS} className={input}/></Field>
                   <Field label={`${postNameTitle} title`}><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={`Short ${postName} title`} className={input} /></Field>
                   <Field label="Rate or budget — optional"><input value={rate} onChange={(event) => setRate(event.target.value)} inputMode="decimal" placeholder="e.g. R18 000 or R28/km" className={input} /></Field>
                   <PosterTransportPriceGuide darkMode={darkMode} contract={isContract} initialExpanded onUseRate={setRate}/>
@@ -385,9 +386,10 @@ export default function ListJobPage() {
                 <h2 className="text-2xl font-black tracking-[-.035em]">Contact</h2>
                 <p className={`mt-2 text-xs font-semibold ${muted}`}>Use the person or company operators should contact about this {postName}.</p>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <Field label="Name or company"><input value={postedBy} readOnly placeholder="Your name or company" className={input} /></Field>
+                  <Field label={party?.kind==="organisation"?"Organisation":"Your name"}><input value={postedBy} readOnly placeholder="Your name or company" className={input} /></Field>
                   <Field label="Contact number"><input value={contact} readOnly type="tel" inputMode="numeric" autoComplete="tel" placeholder="0821234567" className={input} /></Field>
                 </div>
+                <button type="button" onClick={()=>setParty(null)} className="mt-3 text-xs font-semibold underline">Change posting account</button>
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
                   <span className="text-xs font-black">Photos — optional</span>
                   <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>

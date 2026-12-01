@@ -1,5 +1,5 @@
 "use client";
-import {PostingSelect, LICENCE_OPTIONS, DRIVER_ROLES} from "@/components/PostingSelect";
+import {PostingSelect, PostingMultiSelect, LICENCE_OPTIONS, DRIVER_ROLES, VEHICLE_OPTIONS} from "@/components/PostingSelect";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -374,9 +374,9 @@ export default function DriverProfileWizardV273() {
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <Field label="Years of experience"><input className={input} type="number" min="0" max="60" value={form.years_experience} onChange={(event) => field("years_experience", Number(event.target.value))} /></Field>
             <Field label="Licence code"><PostingSelect className={input} value={form.licence_code} onChange={value=>field("licence_code",value)} options={LICENCE_OPTIONS}/></Field>
-            <Field label="Vehicle experience"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.vehicle_types} onChange={(event) => field("vehicle_types", event.target.value)} placeholder="Truck, tanker, refrigerated truck" /></Field>
-            <Field label="Route experience"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.route_experience} onChange={(event) => field("route_experience", event.target.value)} placeholder="Gauteng, Durban, cross-border" /></Field>
-            <Field label="Languages"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.languages} onChange={(event) => field("languages", event.target.value)} placeholder="English, isiXhosa" /></Field>
+            <Field label="Vehicle experience"><PostingMultiSelect className={input} value={form.vehicle_types} onChange={value=>field("vehicle_types",value)} options={VEHICLE_OPTIONS} placeholder="Add vehicle experience"/></Field>
+            <Field label="Route experience"><PostingMultiSelect className={input} value={form.route_experience} onChange={value=>field("route_experience",value)} options={[...SOUTH_AFRICAN_PROVINCES,"Local routes","Long-distance routes","Cross-border routes"]} placeholder="Add route experience"/></Field>
+            <Field label="Languages"><PostingMultiSelect className={input} value={form.languages} onChange={value=>field("languages",value)} options={["English","Afrikaans","isiXhosa","isiZulu","Sepedi","Sesotho","Setswana","siSwati","Tshivenda","Xitsonga","isiNdebele","South African Sign Language","Portuguese","Shona","Other"]} placeholder="Add language"/></Field>
             <Field label="Previous roles"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.previous_roles} onChange={(event) => field("previous_roles", event.target.value)} placeholder="Long-haul driver, fleet driver" /></Field>
           </div>
         </> : null}
