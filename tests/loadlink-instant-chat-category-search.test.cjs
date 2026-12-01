@@ -70,8 +70,8 @@ test("contracts search is identical in surface structure to jobs, no extra filte
   const contracts = read("app/contracts/page.tsx");
   const jobs = read("app/jobs/JobsPortalClient.tsx");
   assert.match(contracts, /data-loadlink-contracts-search-shell/);
-  assert.match(contracts, /loadlink-glass mt-6 rounded-\[24px\] border p-4 shadow/);
-  assert.match(jobs, /loadlink-glass mt-6 rounded-\[24px\] border p-4 shadow/);
+  assert.match(contracts, /loadlink-glass mt-5 rounded-\[18px\] border p-4 shadow-sm/);
+  assert.match(jobs, /loadlink-glass mt-5 rounded-\[18px\] border p-4 shadow-sm/);
   assert.match(contracts, /Contract or scope/);
   assert.match(contracts, /Search contracts/);
   assert.doesNotMatch(contracts, /More filters/);

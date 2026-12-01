@@ -190,14 +190,14 @@ export default function ContractsPage() {
         <LoadLinkImage src="/images/contracts-1.jpg" alt="Transport and logistics contracts" className="absolute inset-0 h-full w-full object-cover grayscale" />
         <div className={`absolute inset-0 ${darkMode ? "bg-gradient-to-b from-black/15 via-black/48 to-black" : "bg-gradient-to-b from-black/8 via-black/38 to-[#f8f8f7]"}`} />
 
-        <div className="relative mx-auto flex min-h-[78vh] max-w-5xl flex-col justify-end px-5 pb-8 pt-20">
+        <div className="relative mx-auto flex min-h-[78vh] max-w-5xl flex-col justify-end px-5 pb-[max(32px,calc(env(safe-area-inset-bottom)+24px))] pt-12 md:pt-20">
           <div className="max-w-4xl text-white drop-shadow-[0_4px_16px_rgba(0,0,0,.95)]">
             <p className="text-[11px] font-black uppercase tracking-[.16em] text-white/60">Contracts</p>
-            <h1 className="mt-3 text-5xl font-black leading-[.92] tracking-[-.06em] md:text-7xl">Find logistics contracts</h1>
-            <p className="mt-5 max-w-2xl text-base font-bold leading-7 text-white md:text-lg">Search recurring, project and longer-term opportunities by contract scope, equipment category and operating location.</p>
+            <h1 className="mt-3 text-4xl font-black leading-[1.02] sm:text-5xl tracking-[-.06em] md:text-7xl">Find logistics contracts</h1>
+            <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-white md:text-lg">Search recurring, project and longer-term opportunities by contract scope, equipment category and operating location.</p>
           </div>
 
-          <div data-loadlink-contracts-search-shell className={`loadlink-glass mt-6 rounded-[24px] border p-4 shadow-[0_20px_60px_rgba(0,0,0,.18)] backdrop-blur-xl md:p-5 ${darkMode ? "border-white/20 bg-black/72 text-white" : "border-white/55 bg-[#b7b4ab]/85 text-black"}`}>
+          <div data-loadlink-contracts-search-shell className={`loadlink-glass mt-5 rounded-[18px] border p-4 shadow-sm md:p-5 ${darkMode ? "border-white/20 bg-black/72 text-white" : "border-white/55 bg-white/95 text-black"}`}>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="block min-w-0">
                 <span className={`mb-2 block text-[10px] font-black uppercase tracking-[.15em] ${darkMode ? "text-white/70" : "text-[#70716f]"}`}>Contract or scope</span>

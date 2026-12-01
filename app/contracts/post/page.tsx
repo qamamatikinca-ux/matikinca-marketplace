@@ -1,5 +1,6 @@
 "use client";
-import PostingPartySetup, {type PostingParty} from "@/components/PostingPartySetup";
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
+import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
 
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
@@ -63,7 +64,7 @@ export default function PostContractPage() {
   const [businessCoverPreview,setBusinessCoverPreview]=useState("");
   const [message, setMessage] = useState("");
   const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
-  const [party,setParty]=useState<PostingParty|null>(null);
+  const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const requestId = useRef("");
@@ -295,9 +296,8 @@ export default function PostContractPage() {
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
       <section className="mx-auto max-w-3xl px-4 pb-16 pt-7 sm:px-5 sm:pt-10">
         <div className="mb-6"><p className={`text-[10px] font-black uppercase tracking-[.14em] ${muted}`}>Contract opportunity</p><h1 className="mt-2 text-[38px] font-black tracking-[-.055em] sm:text-[46px]">Post a contract</h1><p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>A contract has different requirements from a once-off job. Add the business, scope, operating period and commercial details clearly.</p></div>
-          <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 6</span><span>{(step>1&&!party)||identityNeeded?"Posting account":labels[step - 1]}</span></div>
-          <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className="h-full rounded-full bg-[#f6b800] transition-[width]" style={{ width: `${Math.round(step * 100 / 6)}%` }} /></div>
-        {(step>1&&!party)||identityNeeded?<PostingPartySetup darkMode={darkMode} level="full" onReady={next=>{setParty(next);setCompanyName(next.name);setContactName(next.legalName);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
+          {!(((step>1&&!party)||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={((step>1&&!party)||identityNeeded)?(1+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step===1?1:step+3)} total={9} label={submitted?"Submitted":((step>1&&!party)||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): labels[step-1]} complete={submitted}/>:null}
+        {(step>1&&!party)||identityNeeded?<PostingPartySetup onStage={setSetupStage} darkMode={darkMode} level="full" onReady={next=>{setParty(next);setCompanyName(next.name);setContactName(next.legalName);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
             {step === 1 ? <PostingIntentCards value={intentChosen?postingIntent:null} darkMode={darkMode} onChange={(next)=>{setPostingIntent(next);setIntentChosen(true);setMessage("")}}/> : null}
             {step === 2 ? <div className="grid gap-4">
@@ -308,7 +308,7 @@ export default function PostContractPage() {
                 <Field label="Contact person"><input type="text" value={contactName} readOnly placeholder="Full name" className={input}/></Field>
                 <Field label="Contact number"><input value={contact} readOnly type="tel" inputMode="numeric" autoComplete="tel" placeholder="0821234567" className={input}/></Field>
               </div>
-              <button type="button" onClick={()=>setParty(null)} className="text-left text-xs font-semibold">Change posting account</button>
+              <button type="button" onClick={()=>{clearPostingPartyChoice();setSetupStage("loading");setParty(null);}} className="text-left text-xs font-semibold">Change posting account</button>
               {party?.kind==="organisation"?<div className={`rounded-[16px] border p-3 ${darkMode?"border-white/15":"border-black/10"}`}>
                 <label className="block text-xs font-bold">Business cover photo — optional
                   <span className="mt-1 block text-[11px] font-normal opacity-60">Shown with your business details on this contract. No image is displayed if skipped.</span>

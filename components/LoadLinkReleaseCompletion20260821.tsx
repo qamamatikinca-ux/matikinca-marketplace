@@ -6,7 +6,9 @@ import LoadLinkRatingStars from "@/components/LoadLinkRatingStars";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import {usePathname} from "next/navigation";
+import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import { createPortal } from "react-dom";
 import { getBuyerKeys, getOwnerKeys } from "@/lib/chatKeys";
 import { useLoadLinkAccount } from "@/lib/loadLinkAccountStore";
@@ -106,7 +108,10 @@ function accountTypeForListing(row: ListingRow) {
 export default function LoadLinkReleaseCompletion20260821() {
   const account=useLoadLinkAccount();
   const ownTarget=(value:ReviewTarget|null)=>Boolean(value?.userId&&value.userId===account.user?.id);
-  const [path, setPath] = useState("");
+  const path=usePathname()||"";
+  const reviewRequest=useRef(0);const reviewSession=useRef(0);
+  const panelRef=useRef<HTMLElement|null>(null);
+  const previousFocus=useRef<HTMLElement|null>(null);
   const [listings, setListings] = useState<ListingRow[]>([]);
   const [drivers, setDrivers] = useState<DriverRow[]>([]);
   const [profileStats, setProfileStats] = useState<Record<string, ReviewStat>>({});
@@ -120,16 +125,14 @@ export default function LoadLinkReleaseCompletion20260821() {
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewNotice, setReviewNotice] = useState("");
 
-  useEffect(() => {
-    const sync = () => setPath(window.location.pathname);
-    sync();
-    const timer = window.setInterval(sync, 800);
-    window.addEventListener("popstate", sync);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("popstate", sync);
-    };
-  }, []);
+  const closeReview=useCallback(()=>{reviewSession.current++;reviewRequest.current++;setReviewBusy(false);setTarget(null);setReviews([]);setReviewsLoading(false);},[]);
+  useEffect(()=>{closeReview();},[path,closeReview]);
+  const modalOpen=Boolean(target);
+  useEffect(()=>{if(!modalOpen)return;const body=document.body;const y=window.scrollY;const previous={position:body.style.position,top:body.style.top,width:body.style.width,overflow:body.style.overflow};body.style.position="fixed";body.style.top=-y+"px";body.style.width="100%";body.style.overflow="hidden";
+   const handleKey=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();closeReview();}else if(event.key==="Tab"){const controls=Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]),textarea:not([disabled]),a[href],input:not([disabled])')||[]);if(!controls.length)return;const first=controls[0],last=controls[controls.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};
+   window.addEventListener("keydown",handleKey);const frame=requestAnimationFrame(()=>panelRef.current?.querySelector<HTMLButtonElement>(".ll-account-review-close")?.focus({preventScroll:true}));
+   return()=>{cancelAnimationFrame(frame);window.removeEventListener("keydown",handleKey);Object.assign(body.style,previous);window.scrollTo(0,y);previousFocus.current?.focus({preventScroll:true});};
+  },[modalOpen,closeReview]);
 
   useEffect(() => {
     if (!path || !isRelevantPath(path)) return;
@@ -138,9 +141,8 @@ export default function LoadLinkReleaseCompletion20260821() {
     async function loadMarketplaceData() {
       if (!/^(\/jobs|\/contracts|\/search|\/list-your-vehicle|\/list-your-truck|\/listing\/|\/vehicles\/)/.test(path)) return;
       try {
-        const response = await fetch(`/api/job-listings?t=${Date.now()}`, { cache: "no-store" });
-        const payload = await response.json().catch(() => ({}));
-        if (active && response.ok) setListings(Array.isArray(payload.rows) ? payload.rows : []);
+        const rows=await loadPublicActivityCatalog();
+        if(active)setListings(rows as ListingRow[]);
       } catch {
         if (active) setListings([]);
       }
@@ -308,18 +310,14 @@ export default function LoadLinkReleaseCompletion20260821() {
       compact: host.dataset.llAccountCompact === "true",
     })).filter((item) => item.id);
 
-    const signature = next.map((item) => `${item.kind}:${item.id}:${item.compact}:${item.host.isConnected}`).join("|");
-    setBindings((current) => {
-      const currentSignature = current.map((item) => `${item.kind}:${item.id}:${item.compact}:${item.host.isConnected}`).join("|");
-      return currentSignature === signature ? current : next;
-    });
+    setBindings(current=>current.length===next.length&&current.every((item,index)=>item.host===next[index].host&&item.kind===next[index].kind&&item.id===next[index].id&&item.compact===next[index].compact)?current:next);
   }, [driverByName, listingMap, path]);
 
   useEffect(() => {
     scanBindings();
     let frame=0;
     const schedule=()=>{if(frame)return;frame=window.requestAnimationFrame(()=>{frame=0;scanBindings();});};
-    const observer = new MutationObserver(schedule);
+    const observer = new MutationObserver(records=>{if(records.some(record=>{const element=record.target instanceof Element?record.target:record.target.parentElement;return !element?.closest("[data-ll-account-review-host],[data-ll-account-review-modal]");}))schedule();});
     observer.observe(document.body, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
@@ -366,6 +364,8 @@ export default function LoadLinkReleaseCompletion20260821() {
   }, [driverMap, listingMap, profileStats]);
 
   const openReview = useCallback((nextTarget: ReviewTarget, tab: "view" | "write") => {
+    previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    reviewSession.current++;reviewRequest.current++;setReviewBusy(false);setReviews([]);setReviewsLoading(true);
     setTarget(nextTarget);
     setReviewTab(nextTarget.userId===account.user?.id?"view":tab);
     setRating(5);
@@ -374,6 +374,8 @@ export default function LoadLinkReleaseCompletion20260821() {
   }, [account.user?.id]);
 
   const loadReviews = useCallback(async (nextTarget: ReviewTarget) => {
+    const request=++reviewRequest.current;
+    const isCurrent=()=>request===reviewRequest.current;
     setReviewsLoading(true);
     setReviewNotice("");
     try {
@@ -384,6 +386,7 @@ export default function LoadLinkReleaseCompletion20260821() {
         });
         if (error) throw error;
         const rows = (data || []) as DealerReviewRow[];
+        if(!isCurrent())return;
         setReviews(rows.map((row) => ({
           id: row.id,
           rating: numeric(row.rating),
@@ -400,6 +403,7 @@ export default function LoadLinkReleaseCompletion20260821() {
           .order("created_at", { ascending: false })
           .limit(50);
         if (error) throw error;
+        if(!isCurrent())return;
         setReviews(((data || []) as ProfileReviewRow[]).map((row) => ({
           id: row.id,
           rating: numeric(row.rating),
@@ -407,13 +411,14 @@ export default function LoadLinkReleaseCompletion20260821() {
           createdAt: row.created_at,
         })));
       } else {
-        setReviews([]);
+        if(isCurrent())setReviews([]);
       }
     } catch (error) {
+      if(!isCurrent())return;
       setReviews([]);
       setReviewNotice(error instanceof Error ? error.message : "Reviews could not be loaded right now.");
     } finally {
-      setReviewsLoading(false);
+      if(isCurrent())setReviewsLoading(false);
     }
   }, []);
 
@@ -424,10 +429,12 @@ export default function LoadLinkReleaseCompletion20260821() {
 
   async function submitReview() {
     if (!target || reviewBusy) return;
+    const session=reviewSession.current;const stillOpen=()=>reviewSession.current===session;
     setReviewNotice("");
     setReviewBusy(true);
     try {
       const { data: authData } = await supabase.auth.getUser();
+      if(!stillOpen())return;
       const user = authData.user;
       if (!user) {
         window.location.assign(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`);
@@ -456,11 +463,13 @@ export default function LoadLinkReleaseCompletion20260821() {
       } else {
         throw new Error("This account is not linked to a reviewable LoadLink profile yet.");
       }
+      if(!stillOpen())return;
       setReviewNotice("Review published.");
       setReviewBody("");
       setRating(5);
       setReviewTab("view");
       await loadReviews(target);
+      if(!stillOpen())return;
       if (target.userId) {
         const { data } = await supabase.from("profile_reviews").select("rating").eq("target_user_id", target.userId).eq("status", "published");
         const values = (data || []).map((row) => numeric(row.rating));
@@ -470,9 +479,9 @@ export default function LoadLinkReleaseCompletion20260821() {
         }));
       }
     } catch (error) {
-      setReviewNotice(error instanceof Error ? error.message : "Review could not be saved right now.");
+      if(stillOpen())setReviewNotice(error instanceof Error ? error.message : "Review could not be saved right now.");
     } finally {
-      setReviewBusy(false);
+      if(stillOpen())setReviewBusy(false);
     }
   }
 
@@ -497,7 +506,7 @@ export default function LoadLinkReleaseCompletion20260821() {
               </div>
             </div>
             {!binding.compact && (reviewTarget.userId || reviewTarget.dealershipId) ? (
-              <div className="ll-account-footer-actions" style={ownTarget(reviewTarget)?{gridTemplateColumns:"1fr"}:undefined}>
+              <div className="ll-account-footer-actions" data-own-review={ownTarget(reviewTarget)?"true":"false"}>
                 <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); openReview(reviewTarget, "view"); }}>{ownTarget(reviewTarget)?"See my reviews":"View account reviews"}</button>
                 {account.ready&&!ownTarget(reviewTarget)?<button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); openReview(reviewTarget, "write"); }}>Write a review</button>:null}
               </div>
@@ -510,20 +519,20 @@ export default function LoadLinkReleaseCompletion20260821() {
 
       {target ? createPortal(
         <div className="ll-account-review-modal" data-ll-account-review-modal="true" role="dialog" aria-modal="true" aria-label={`Reviews for ${target.name}`}>
-          <button type="button" className="ll-account-review-backdrop" aria-label="Close reviews" onClick={() => setTarget(null)} />
-          <section className="ll-account-review-panel">
+          <button type="button" className="ll-account-review-backdrop" aria-label="Close reviews" onClick={closeReview} />
+          <section ref={panelRef} data-loadlink-native-ui="true" className="ll-account-review-panel">
             <header className="ll-account-review-header">
               <div className="ll-account-review-identity">
                 <div className="ll-account-review-avatar" aria-hidden="true">{target.photo ? <LoadLinkImage src={target.photo} alt="" /> : <span>{initials(target.name)}</span>}</div>
                 <div><small>{target.accountType}</small><h2>{target.name}</h2><p>{target.count && target.average !== null ? `${target.average.toFixed(1)} from ${target.count} review${target.count === 1 ? "" : "s"}` : "No reviews yet"}</p></div>
               </div>
-              <button type="button" className="ll-account-review-close" onClick={() => setTarget(null)} aria-label="Close"><LoadLinkIcon name="close" size={18} className="inline-block shrink-0 align-middle" /></button>
+              <button type="button" className="ll-account-review-close" onClick={closeReview} aria-label="Close"><LoadLinkIcon name="close" size={18} className="inline-block shrink-0 align-middle" /></button>
             </header>
 
-            <div className="ll-account-review-tabs" role="tablist" aria-label="Account review options">
+            {account.ready&&!ownTarget(target)?<div className="ll-account-review-tabs" role="tablist" aria-label="Account review options">
               <button type="button" role="tab" aria-selected={reviewTab === "view"} onClick={() => { setReviewTab("view"); setReviewNotice(""); }}>{ownTarget(target)?"See my reviews":"View account reviews"}</button>
               {account.ready&&!ownTarget(target)?<button type="button" role="tab" aria-selected={reviewTab === "write"} onClick={() => { setReviewTab("write"); setReviewNotice(""); }}>Write a review</button>:null}
-            </div>
+            </div>:<h3 className="ll-account-review-title">Reviews</h3>}
 
             {reviewNotice ? <p className="ll-account-review-notice" role="status">{reviewNotice}</p> : null}
 
@@ -535,7 +544,7 @@ export default function LoadLinkReleaseCompletion20260821() {
                     <p>{review.body || "Rating submitted without a written comment."}</p>
                     {review.response ? <div className="ll-account-review-response"><small>Account response</small><p>{review.response}</p></div> : null}
                   </article>
-                )) : <div className="ll-account-review-empty"><strong>No reviews yet</strong><span>Be the first person to leave useful feedback about this account.</span></div>}
+                )) : <div className="ll-account-review-empty"><strong>No reviews yet</strong><span>{ownTarget(target)?"Feedback from other LoadLink users will appear here.":"Feedback from LoadLink users will appear here."}</span></div>}
               </div>
             ) : (
               <div className="ll-account-review-write">
