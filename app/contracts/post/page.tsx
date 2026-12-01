@@ -1,5 +1,7 @@
 "use client";
-import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import PostingPartySetup, {type PostingParty} from "@/components/PostingPartySetup";
+import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
+
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
@@ -61,6 +63,7 @@ export default function PostContractPage() {
   const [businessCoverPreview,setBusinessCoverPreview]=useState("");
   const [message, setMessage] = useState("");
   const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
+  const [party,setParty]=useState<PostingParty|null>(null);
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const requestId = useRef("");
@@ -203,7 +206,7 @@ export default function PostContractPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (saving || submitted) return;
+    if (saving || submitted || !party || identityNeeded) return;
     setSaving(true); setMessage("");
     try {
       const intelligence = await getLoadLinkIntelligence();
@@ -216,10 +219,10 @@ export default function PostContractPage() {
       const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,"full")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       const photos = await upload(auth.user.id);
       const structuredDescription = [
-        `Company: ${companyName.trim()}`,
+        `${party.kind==="organisation"?"Organisation":"Poster"}: ${companyName.trim()}`,
         `Contract type: ${contractType}`,
         equipmentNeeded.trim() ? `Vehicle needed: ${equipmentNeeded.trim()}` : "",
-        `Contact person: ${contactName.trim()}`,
+        // The representative’s legal name is not published when posting for an organisation.
         `Contract duration: ${duration.trim()}`,
         expectedEndDate ? `Expected completion date: ${expectedEndDate}` : "",
         `Frequency: ${frequency.trim()}`,
@@ -292,20 +295,21 @@ export default function PostContractPage() {
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
       <section className="mx-auto max-w-3xl px-4 pb-16 pt-7 sm:px-5 sm:pt-10">
         <div className="mb-6"><p className={`text-[10px] font-black uppercase tracking-[.14em] ${muted}`}>Contract opportunity</p><h1 className="mt-2 text-[38px] font-black tracking-[-.055em] sm:text-[46px]">Post a contract</h1><p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>A contract has different requirements from a once-off job. Add the business, scope, operating period and commercial details clearly.</p></div>
-        <form onSubmit={submit}>
+        {(step>1&&!party)||identityNeeded?<PostingPartySetup level="full" onReady={next=>{setParty(next);setCompanyName(next.name);setContactName(next.legalName);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
           <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 6</span><span>{labels[step - 1]}</span></div>
           <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className={darkMode ? "h-full rounded-full bg-white transition-[width]" : "h-full rounded-full bg-black transition-[width]"} style={{ width: `${Math.round(step * 100 / 6)}%` }} /></div>
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
             {step === 1 ? <PostingIntentCards value={intentChosen?postingIntent:null} darkMode={darkMode} onChange={(next)=>{setPostingIntent(next);setIntentChosen(true);setMessage("")}}/> : null}
             {step === 2 ? <div className="grid gap-4">
-              <h2 className="text-2xl font-black">Who is offering the contract?</h2>
-              <p className={`text-xs font-semibold ${muted}`}>Enter the company and contact details.</p>
-              <Field label="Company name"><input type="text" value={companyName} onChange={e=>setCompanyName(e.target.value)} placeholder="Company or contracting business" className={input}/></Field>
+              <h2 className="text-2xl font-black">Contact details</h2>
+              <p className={`text-xs font-semibold ${muted}`}>These details are taken from your posting account.</p>
+              <Field label={party?.kind==="organisation"?"Organisation name":"Your name"}><input type="text" value={companyName} readOnly placeholder="Company or contracting business" className={input}/></Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Contact person"><input type="text" value={contactName} onChange={e=>setContactName(e.target.value)} placeholder="Full name" className={input}/></Field>
-                <Field label="Contact number"><input value={contact} onChange={e=>setContact(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="0821234567" className={input}/></Field>
+                <Field label="Contact person"><input type="text" value={contactName} readOnly placeholder="Full name" className={input}/></Field>
+                <Field label="Contact number"><input value={contact} readOnly type="tel" inputMode="numeric" autoComplete="tel" placeholder="0821234567" className={input}/></Field>
               </div>
-              <div className={`rounded-[16px] border p-3 ${darkMode?"border-white/15":"border-black/10"}`}>
+              <button type="button" onClick={()=>setParty(null)} className="text-left text-xs font-semibold underline">Change posting account</button>
+              {party?.kind==="organisation"?<div className={`rounded-[16px] border p-3 ${darkMode?"border-white/15":"border-black/10"}`}>
                 <label className="block text-xs font-bold">Business cover photo — optional
                   <span className="mt-1 block text-[11px] font-normal opacity-60">Shown with your business details on this contract. No image is displayed if skipped.</span>
                   <input type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseBusinessCover} className="mt-3 block w-full text-xs"/>
@@ -313,20 +317,19 @@ export default function PostContractPage() {
                 {businessCoverPreview?<div className="mt-3"><LoadLinkImage src={businessCoverPreview} alt="Business cover preview" className="h-24 w-full rounded-lg object-cover"/>
                   <button type="button" onClick={()=>{setBusinessCover(null);setBusinessCoverPreview("")}} className="mt-2 text-xs font-bold underline">Remove image</button>
                 </div>:null}
-              </div>
+              </div>:null}
             </div>:null}
-            {step === 3 ? <><h2 className="text-2xl font-black">Contract scope</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Describe the transport work, vehicles and other requirements in the scope below.</p><div className="mt-5 grid gap-4"><Field label="Contract title"><input type="text" inputMode="text" data-loadlink-text-keyboard="true" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. 12-month side tipper transport contract" className={input} /></Field><Field label="Type of contract"><select value={contractType} onChange={(e) => setContractType(e.target.value as ContractType | "")} className={input} aria-label="Type of contract" required style={{ colorScheme: darkMode ? "dark" : "light" }}><option value="">Select a contract type</option>{CONTRACT_TYPES.map((item) => <option value={item} key={item}>{item}</option>)}</select></Field><Field label="Truck, trailer or specialist equipment needed — optional"><input value={equipmentNeeded} onChange={e=>setEquipmentNeeded(e.target.value)} placeholder="e.g. side tipper, flatbed trailer, refrigerated unit" className={input}/></Field>
+            {step === 3 ? <><h2 className="text-2xl font-black">Contract scope</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Describe the transport work, vehicles and other requirements in the scope below.</p><div className="mt-5 grid gap-4"><Field label="Contract title"><input type="text" inputMode="text" data-loadlink-text-keyboard="true" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. 12-month side tipper transport contract" className={input} /></Field><Field label="Type of contract"><select value={contractType} onChange={(e) => setContractType(e.target.value as ContractType | "")} className={input} aria-label="Type of contract" required style={{ colorScheme: darkMode ? "dark" : "light" }}><option value="">Select a contract type</option>{CONTRACT_TYPES.map((item) => <option value={item} key={item}>{item}</option>)}</select></Field><Field label="Truck, trailer or specialist equipment needed — optional"><PostingSelect value={equipmentNeeded} onChange={value=>{setEquipmentNeeded(value);setGroup(vehicleGroupForOption(value));}} options={VEHICLE_OPTIONS} className={input} placeholder="Select equipment (optional)"/></Field>
               <p className={`text-xs leading-5 ${muted}`}>Specify equipment needed to carry out this contract, including trailers or mobile units. This is not a separate services listing.</p>
               <Field label="Scope and requirements"><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Routes, cargo/service, capacity, compliance requirements, number of units and what operators need to deliver" className={`${input} min-h-36 resize-y py-4`} /></Field></div></> : null}
-            {step === 4 ? <><h2 className="text-2xl font-black">Timeline and location</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Set the operating area and how long/frequently the contract will run.</p><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Operating location"><ExactListingLocationField value={city} onChange={setCity} onCoordinatesChange={setCoordinates} darkMode={darkMode} className={input} id="loadlink-contract-operating-location" /></Field><Field label="Contract starts"><LoadLinkDatePicker value={startDate} onChange={setStartDate} min={today()} darkMode={darkMode} ariaLabel="Contract start date" /></Field><Field label="Duration"><input type="text" inputMode="text" data-loadlink-text-keyboard="true" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="e.g. 12 months" className={input} /></Field><Field label="Expected completion date — optional"><LoadLinkDatePicker value={expectedEndDate} onChange={(value)=>{setEndDate(value);setEndDateOverridden(true)}} min={startDate||today()} darkMode={darkMode} ariaLabel="Expected contract completion date" /><span className={`mt-1 block text-[11px] leading-4 ${muted}`}>For a History reminder after the contract ends. Simple durations such as 12 months fill this automatically; check the date.</span></Field><Field label="Frequency"><input type="text" inputMode="text" data-loadlink-text-keyboard="true" value={frequency} onChange={(e) => setFrequency(e.target.value)} placeholder="e.g. 5 trips per week" className={input} /></Field></div></> : null}
+            {step === 4 ? <><h2 className="text-2xl font-black">Timeline and location</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Set the operating area and how long/frequently the contract will run.</p><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Operating location"><ExactListingLocationField value={city} onChange={setCity} onCoordinatesChange={setCoordinates} darkMode={darkMode} className={input} id="loadlink-contract-operating-location" /></Field><Field label="Contract starts"><LoadLinkDatePicker value={startDate} onChange={setStartDate} min={today()} darkMode={darkMode} ariaLabel="Contract start date" /></Field><Field label="Duration"><input type="text" inputMode="text" data-loadlink-text-keyboard="true" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="e.g. 12 months" className={input} /></Field><Field label="Expected completion date — optional"><LoadLinkDatePicker value={expectedEndDate} onChange={(value)=>{setEndDate(value);setEndDateOverridden(true)}} min={startDate||today()} darkMode={darkMode} ariaLabel="Expected contract completion date" /><span className={`mt-1 block text-[11px] leading-4 ${muted}`}>For a History reminder after the contract ends. Simple durations such as 12 months fill this automatically; check the date.</span></Field><Field label="Frequency"><PostingSelect value={frequency} onChange={setFrequency} options={["Daily","Weekly","Monthly","On demand","Continuous","Project-based","Other — see scope"]} className={input}/></Field></div></> : null}
             {step === 5 ? <><h2 className="text-2xl font-black">Commercial details</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Give operators enough information to decide whether the opportunity fits.</p><div className="mt-5 grid gap-4"><Field label="Rate / budget / tender terms"><input value={rate} onChange={(e) => setRate(e.target.value)} inputMode="decimal" placeholder="e.g. R28/km, R180 000/month or tender terms" className={input} /></Field><PosterTransportPriceGuide darkMode={darkMode} contract initialExpanded onUseRate={setRate}/><label className="flex items-start gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={acceptOffers} onChange={e=>setAcceptOffers(e.target.checked)}/><span>Accept formal transport offers<span className="mt-1 block text-xs font-normal opacity-65">Transporters can quote through LoadLink Messages.</span></span></label><Field label="Application or decision deadline — optional"><LoadLinkDatePicker value={applicationDeadline} onChange={setApplicationDeadline} min={today()} darkMode={darkMode} ariaLabel="Application or decision deadline" /></Field><label className={`block rounded-[20px] border p-4 ${darkMode ? "border-white/12" : "border-black/8"}`}><span className="text-xs font-black">Supporting photos — optional</span><span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 relevant images.</span><input type="file" accept="image/*" multiple onChange={choosePhotos} className="mt-3 block w-full text-xs" /></label>{previews.length ? <div className="grid grid-cols-3 gap-2">{previews.map((url, index) => <LoadLinkImage key={url} src={url} alt={`Selected contract photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" />)}</div> : null}</div></> : null}
-            {step === 6 ? <><h2 className="text-2xl font-black">Review contract</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Check the opportunity before submitting it to LoadLink.</p><div className={`mt-5 divide-y rounded-[20px] border ${darkMode ? "divide-white/10 border-white/10" : "divide-black/8 border-black/8"}`}><Review label="Company" value={companyName} /><Review label="Contact" value={`${contactName} · ${contact}`} /><Review label="Contract" value={title} /><Review label="Type" value={contractType} /><Review label="Start" value={`${startDate} · ${duration}`} /><Review label="Expected end" value={expectedEndDate || "Not specified — confirm completion from Messages"} /><Review label="Frequency" value={frequency} /><Review label="Location" value={city} /><Review label="Distance" value={coordinates ? "Exact coordinates enabled" : "City / province only"} /><Review label="Terms" value={rate || "Not specified"} /><Review label="Equipment" value={equipmentNeeded || "Not specified"} /><Review label="Formal offers" value={acceptOffers?"Accepting offers":"Not accepting offers"}/><Review label="Business photo" value={businessCover?"Included":"Not added"}/></div></> : null}
+            {step === 6 ? <><h2 className="text-2xl font-black">Review contract</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Check the opportunity before submitting it to LoadLink.</p><div className={`mt-5 divide-y rounded-[20px] border ${darkMode ? "divide-white/10 border-white/10" : "divide-black/8 border-black/8"}`}><Review label={party?.kind==="organisation"?"Organisation":"Poster"} value={companyName} /><Review label="Contact" value={contact} /><Review label="Contract" value={title} /><Review label="Type" value={contractType} /><Review label="Start" value={`${startDate} · ${duration}`} /><Review label="Expected end" value={expectedEndDate || "Not specified — confirm completion from Messages"} /><Review label="Frequency" value={frequency} /><Review label="Location" value={city} /><Review label="Distance" value={coordinates ? "Exact coordinates enabled" : "City / province only"} /><Review label="Terms" value={rate || "Not specified"} /><Review label="Equipment" value={equipmentNeeded || "Not specified"} /><Review label="Formal offers" value={acceptOffers?"Accepting offers":"Not accepting offers"}/><Review label="Business photo" value={businessCover?"Included":"Not added"}/></div></> : null}
             {message ? <div role="status" className={`mt-5 rounded-[17px] border px-4 py-3 text-xs font-bold ${darkMode ? "border-white/14 bg-white/[.05]" : "border-black/10 bg-black/[.035]"}`}>{message}</div> : null}
             <div className="mt-6 flex flex-wrap gap-2">{intentChosen ? <LoadLinkContractCancel20260826 darkMode={darkMode} /> : null}{step > 1 ? <button type="button" onClick={() => { setMessage(""); setStep((value) => value - 1); }} className={`h-12 rounded-[16px] border px-5 text-xs font-black ${darkMode ? "border-white/14" : "border-black/10"}`}>Back</button> : null}{step < 6 ? <button type="button" onClick={next} className={darkMode ? "h-12 flex-1 rounded-[16px] bg-white text-sm font-black text-black" : "h-12 flex-1 rounded-[16px] bg-black text-sm font-black text-white"}>Continue</button> : <button type="submit" disabled={saving || submitted} className={darkMode ? "h-12 flex-1 rounded-[16px] bg-white text-sm font-black text-black disabled:opacity-45" : "h-12 flex-1 rounded-[16px] bg-black text-sm font-black text-white disabled:opacity-45"}>{submitted ? "Submitted" : saving ? "Submitting…" : "Submit contract"}</button>}</div>
-            {identityNeeded ? <IdentityRequirementPanel level={"full"} access={identityNeeded} onReady={()=>{setIdentityNeeded(null);setMessage("Identity details saved. Continue with your submission.");}}/> : null}
-            {step >= 2 ? <SensitiveInformationNotice purpose="listing" /> : null}
+            {step === 2 ? <SensitiveInformationNotice purpose="listing" /> : null}
           </section>
-        </form>
+        </form>}
       </section>
     </main>
   );

@@ -26,6 +26,7 @@ function fixNumericInput(input: HTMLInputElement) {
   if (input.disabled || input.readOnly) return;
   const type = input.type.toLowerCase();
   if (["date", "time", "datetime-local", "file", "password", "email", "url", "hidden", "checkbox", "radio"].includes(type)) return;
+  if(input.dataset.loadlinkNumericKeypad==="true"){input.inputMode="numeric";return;}
   // Honour actual numeric, telephone and decimal controls before text heuristics.
   if (type === "number" || type === "range") {
     input.inputMode = input.step && input.step !== "1" && input.step !== "any" ? "decimal" : "numeric";

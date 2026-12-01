@@ -39,3 +39,13 @@ export async function setListingLiked(owner:string,id:string,liked:boolean){
   window.dispatchEvent(new Event("loadlink-liked-listings-updated"));
  }catch(e){change(owner,id,!liked);throw e;}finally{pending.delete(key);}
 }
+
+// Each heart subscribes to its own value; a tap does not rerender every listing card.
+export function useLikedPost(id:string){
+ const account=useLoadLinkAccount();const owner=account.user&&!account.user.is_anonymous?account.user.id:"";
+ const liked=useSyncExternalStore(subscribe,()=>current.owner===owner&&current.ids.includes(id),()=>false);
+ const ready=useSyncExternalStore(subscribe,()=>!owner||current.owner===owner&&current.ready,()=>false);
+ const error=useSyncExternalStore(subscribe,()=>current.owner===owner&&current.error,()=>false);
+ useEffect(()=>{if(account.ready)void load(owner);},[owner,account.ready]);
+ return {owner,liked,ready:account.ready&&ready,authReady:account.ready,error,reload:()=>load(owner,true)};
+}

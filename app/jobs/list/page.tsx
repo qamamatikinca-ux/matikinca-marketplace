@@ -1,5 +1,7 @@
 "use client";
-import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import PostingPartySetup, {type PostingParty} from "@/components/PostingPartySetup";
+import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
+
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
@@ -80,6 +82,8 @@ export default function ListJobPage() {
   const [previews, setPreviews] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
+  const [party,setParty]=useState<PostingParty|null>(null);
+  const [vehicleNeeded,setVehicleNeeded]=useState("");
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const submission = useRef("");
@@ -120,7 +124,7 @@ export default function ListJobPage() {
           try {
             const data = JSON.parse(draft);
             setPostingIntent(data.postingIntent === "driver" ? "driver" : "transport");
-            setGroup(data.group || "Trucks / Trailers");
+            setGroup(data.group || "Trucks / Trailers");setVehicleNeeded(data.vehicleNeeded||"");
             setNeededOn(data.neededOn || today());
             setCity(data.city || "Johannesburg");
             setLocationLabel(data.locationLabel || data.city || "Johannesburg");
@@ -149,6 +153,7 @@ export default function ListJobPage() {
       localStorage.setItem(`${draftVersion}:${data.user.id}`, JSON.stringify({
         postingIntent,
         group,
+        vehicleNeeded,
         neededOn,
         city,
         locationLabel,
@@ -165,7 +170,7 @@ export default function ListJobPage() {
       }));
     });
     return () => { active = false; };
-  }, [ready, draftVersion, postingIntent, group, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
+  }, [ready, draftVersion, postingIntent, group, vehicleNeeded, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
 
   async function photos(event: ChangeEvent<HTMLInputElement>) {
     const selectedFiles = Array.from(event.target.files || []).slice(0, 5);
@@ -220,7 +225,7 @@ export default function ListJobPage() {
       setMessage(!neededOn ? "Choose the date this is needed." : neededOn < today() ? "That date has already passed. Choose today or a future date." : `Choose the ${postName} location.`);
       return;
     }
-    if (step === 3 && (!title.trim() || !description.trim())) {
+    if (step === 3 && (!title.trim() || !description.trim() || !vehicleNeeded)) {
       setMessage(`Add a short title and enough ${postName} detail for an operator to understand the work.`);
       return;
     }
@@ -246,27 +251,29 @@ export default function ListJobPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (saving || submitted) return;
+    if (saving || submitted || !party || identityNeeded) return;
     setSaving(true);
     setMessage("");
-    window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "LoadLink is publishing your details securely.", progress: 42 } }));
+
     try {
       if (postingIntent === "driver") throw new Error("Choose the transport option to use this job form.");
       const intelligence = await getLoadLinkIntelligence();
       if (!intelligence.authenticated) throw new Error(`Sign in to post this ${postName}.`);
       if (["blocked", "suspended"].includes(intelligence.account_status)) throw new Error(intelligence.account_reason || "You cannot post while this account is restricted.");
+      if(!vehicleNeeded) {setStep(3);throw Error("Choose the vehicle or equipment needed.");}
       if (!neededOn || neededOn < today()) throw new Error("Choose today or a future date.");
       if (!locationLabel.trim()) throw new Error(`Choose the ${postName} location.`);
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
       const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
+      window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "Submitting your post.", progress: 42 } }));
       const photoUrls = await upload(auth.user.id);
       const rpcName = isContract ? "loadlink_submit_contract_v2" : "loadlink_submit_job_v2";
       const result = await supabase.rpc(rpcName, {
         p_title: title.trim(),
         p_city: city.trim() || locationLabel.trim(),
         p_vehicle_group: group,
-        p_vehicle_needed: "See job details",
+        p_vehicle_needed: vehicleNeeded,
         p_needed_on: neededOn,
         p_rate: rate.trim(),
         p_posted_by: postedBy.trim(),
@@ -314,7 +321,7 @@ export default function ListJobPage() {
           <p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>{isContract ? "Add the opportunity in five clear steps." : "Job posting is free. Add what you need and when you need it."}</p>
         </div>
 
-        <form onSubmit={submit}>
+        {(step>1&&!party)||identityNeeded?<PostingPartySetup level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
           <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 5</span><span>{labels[step - 1]}</span></div>
           <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className="h-full rounded-full bg-[#f6b800] transition-[width] duration-300" style={{ width: `${step * 20}%` }} /></div>
 
@@ -364,6 +371,7 @@ export default function ListJobPage() {
                 <h2 className="text-2xl font-black tracking-[-.035em]">{postNameTitle} details</h2>
                 <p className={`mt-2 text-xs font-semibold ${muted}`}>Keep it clear enough for an operator to decide whether the work suits them.</p>
                 <div className="mt-5 grid gap-4">
+                  <Field label="Vehicle or equipment needed"><PostingSelect required value={vehicleNeeded} onChange={value=>{setVehicleNeeded(value);setGroup(vehicleGroupForOption(value));}} options={VEHICLE_OPTIONS} className={input}/></Field>
                   <Field label={`${postNameTitle} title`}><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={`Short ${postName} title`} className={input} /></Field>
                   <Field label="Rate or budget — optional"><input value={rate} onChange={(event) => setRate(event.target.value)} inputMode="decimal" placeholder="e.g. R18 000 or R28/km" className={input} /></Field>
                   <PosterTransportPriceGuide darkMode={darkMode} contract={isContract} initialExpanded onUseRate={setRate}/>
@@ -378,9 +386,10 @@ export default function ListJobPage() {
                 <h2 className="text-2xl font-black tracking-[-.035em]">Contact</h2>
                 <p className={`mt-2 text-xs font-semibold ${muted}`}>Use the person or company operators should contact about this {postName}.</p>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <Field label="Name or company"><input value={postedBy} onChange={(event) => setPostedBy(event.target.value)} placeholder="Your name or company" className={input} /></Field>
-                  <Field label="Contact number"><input value={contact} onChange={(event) => setContact(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="0821234567" className={input} /></Field>
+                  <Field label={party?.kind==="organisation"?"Organisation":"Your name"}><input value={postedBy} readOnly placeholder="Your name or company" className={input} /></Field>
+                  <Field label="Contact number"><input value={contact} readOnly type="tel" inputMode="numeric" autoComplete="tel" placeholder="0821234567" className={input} /></Field>
                 </div>
+                <button type="button" onClick={()=>setParty(null)} className="mt-3 text-xs font-semibold underline">Change posting account</button>
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
                   <span className="text-xs font-black">Photos — optional</span>
                   <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>
@@ -394,6 +403,7 @@ export default function ListJobPage() {
               <>
                 <div className="flex items-end justify-between gap-3"><div><h2 className="text-2xl font-black tracking-[-.035em]">Review</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Check everything before submitting.</p></div></div>
                 <div className={`mt-5 divide-y rounded-[20px] border ${darkMode ? "divide-white/10 border-white/10 bg-white/[.02]" : "divide-black/8 border-black/8 bg-white/[.26]"}`}>
+                  <Review label="Vehicle or equipment" value={vehicleNeeded} onEdit={()=>setStep(3)}/>
                   <Review label="Requirements" value={description.trim()} onEdit={() => setStep(3)} />
                   <Review label="Date" value={neededOn ? new Date(`${neededOn}T12:00:00`).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : "Not selected"} onEdit={() => setStep(2)} />
                   <Review label="Location" value={locationLabel || city} onEdit={() => setStep(2)} />
@@ -422,10 +432,9 @@ export default function ListJobPage() {
               {step > 1 ? <button type="button" onClick={() => { setMessage(""); setStep((value) => value - 1); }} className={`h-12 rounded-[16px] border px-5 text-xs font-black ${darkMode ? "border-white/14 bg-white/[.035]" : "border-black/10 bg-white/[.30]"}`}>Back</button> : null}
               {step < 5 ? <button type="button" onClick={next} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black transition active:scale-[.99]">Continue</button> : <button type="submit" disabled={saving || submitted} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black disabled:opacity-45">{submitted ? "Submitted" : saving ? "Submitting…" : `Submit ${postName}`}</button>}
             </div>
-            {identityNeeded ? <IdentityRequirementPanel level={isContract?"full":"basic"} access={identityNeeded} onReady={()=>{setIdentityNeeded(null);setMessage("Identity details saved. Continue with your submission.");}}/> : null}
-            {step >= 2 ? <SensitiveInformationNotice purpose="listing" /> : null}
+            {step === 4 ? <SensitiveInformationNotice purpose="listing" /> : null}
           </section>
-        </form>
+        </form>}
       </section>
     </main>
   );
