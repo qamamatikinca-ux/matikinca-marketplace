@@ -22,7 +22,10 @@ export default function VerifyPage() {
   const [accountCheck,setAccountCheck]=useState<"loading"|"guest"|"ready"|"verified"|"pending"|"unavailable"|"error">("loading");
   const [retry,setRetry]=useState(0);
   const [returnTo,setReturnTo]=useState("/");
-  useEffect(()=>{const path=new URLSearchParams(window.location.search).get("return");if(path&&/^\/(?:list-your-vehicle|jobs|contracts|messages)(?:[/?#]|$)/.test(path)&&!path.includes("\\"))setReturnTo(path);},[]);
+  useEffect(()=>{const path=new URLSearchParams(window.location.search).get("return");if(path&&/^\/(?:list-your-vehicle|jobs|contracts|messages|dealer|packages)(?:[/?#]|$)/.test(path)&&!path.includes("\\"))setReturnTo(path);},[]);
+  const [phone,setPhone]=useState("");
+  const [lockedName,setLockedName]=useState(false);
+  const [confirmed,setConfirmed]=useState(false);
   const [fullName, setFullName] = useState("");
   const [idType, setIdType] = useState("south_african_id");
   const [documentNumber, setDocumentNumber] = useState("");
@@ -48,7 +51,10 @@ export default function VerifyPage() {
         if(status==="verified"){setAccountCheck("verified");return;}
         if(["pending","under_review"].includes(status)){setAccountCheck("pending");return;}
         if(!user.email_confirmed_at&&!user.phone_confirmed_at){setAccountCheck("unavailable");return;}
-        // A display name is not necessarily a legal name; let the user supply it.
+        const [identity,profile]=await Promise.all([supabase.rpc("loadlink_my_identity_access"),supabase.from("profiles").select("phone").eq("id",user.id).maybeSingle()]);
+        if(!active)return;
+        if(identity.data?.legal_name){setFullName(String(identity.data.legal_name));setLockedName(true);}
+        setPhone(String(identity.data?.contact_number||profile.data?.phone||"").replace(/^\+27/,"0").replace(/\D/g,"").slice(0,10));
         setMessage(result.data?.rejection_reason||"");
         setAccountCheck("ready");
       }catch{if(active)setAccountCheck("error");}
@@ -66,7 +72,7 @@ export default function VerifyPage() {
     return path;
   }
 
-  function detailsValid(){return fullName.trim().length>=2&&(idType==="south_african_id"?/^\d{13}$/.test(documentNumber):/^[A-Z0-9]{4,20}$/.test(documentNumber)&&/^[A-Z]{2}$/.test(issuer));}
+  function detailsValid(){return confirmed&&/^0\d{9}$/.test(phone)&&fullName.trim().length>=2&&(idType==="south_african_id"?/^\d{13}$/.test(documentNumber):/^[A-Z0-9]{4,20}$/.test(documentNumber)&&/^[A-Z]{2}$/.test(issuer));}
   function advance(event:FormEvent){event.preventDefault();if(!detailsValid()){setMessage("Enter your full legal name and valid document details.");return;}setMessage("");setStep("documents");window.scrollTo({top:0,behavior:"auto"});}
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -88,13 +94,14 @@ export default function VerifyPage() {
         upload(idFile, user.id, "identity"),
         upload(selfie, user.id, "selfie"),
       ]);
-      const { error } = await supabase.rpc("loadlink_submit_manual_identity", {
+      const { error } = await supabase.rpc("loadlink_submit_identity_with_contact", {
         p_full_name: fullName.trim(),
         p_id_type: idType,
         p_document_number: documentNumber,
         p_issuer: idType==="south_african_id"?"ZA":issuer,
         p_id_path: idPath,
         p_selfie_path: selfiePath,
+        p_phone: phone,
       });
       if (error) throw error;
       setDocumentNumber("");setIssuer("");setIdFile(null);setSelfie(null);
@@ -113,7 +120,7 @@ export default function VerifyPage() {
 
   const page = darkMode ? "bg-black text-white" : "bg-[#f8f9fa] text-black";
   const surface = darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white";
-  const input = `mt-2 h-13 w-full rounded-2xl border px-4 text-[15px] font-normal outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/12 bg-white/[.04] text-white" : "border-black/12 bg-white text-black"}`;
+  const input = `mt-2 min-h-12 w-full rounded-lg border px-4 text-base !font-normal outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/12 bg-white/[.04] text-white" : "border-black/12 bg-white text-black"}`;
 
 
   return (
@@ -121,9 +128,9 @@ export default function VerifyPage() {
       <SubmissionSuccess open={submissionSuccess} title="Verification sent" />
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
 
-      <section className="mx-auto max-w-3xl px-4 py-7 sm:px-5 md:py-10">
+      <section className="mx-auto max-w-lg px-4 py-6 sm:px-5 md:py-10">
         <h1 className="mb-5 text-2xl font-bold tracking-tight sm:text-3xl">{accountCheck==="verified"?"Identity verified":accountCheck==="pending"?"Verification received":"Verify your identity"}</h1>
-        <section className={`rounded-2xl border p-5 sm:p-7 ${surface}`}>
+        <section className={`rounded-xl border p-4 sm:p-6 ${surface}`}>
           {accountCheck==="loading"?<div role="status" aria-label="Checking your account" className="space-y-3"><div className="h-4 w-2/3 animate-pulse rounded bg-current/10"/><div className="h-11 animate-pulse rounded-lg bg-current/5"/></div>:null}
           {accountCheck==="guest"?<><p className="text-sm">Sign in to continue.</p><Link href={loginHref("/verify")} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Sign in</Link></>:null}
           {accountCheck==="verified"?<><p className="flex items-center gap-2 text-sm font-semibold text-emerald-600"><LoadLinkIcon name="check" size={18}/>Your identity is already verified.</p><Link href={returnTo} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">{returnTo==="/"?"Continue to LoadLink":"Return to your previous page"}</Link></>:null}
@@ -136,10 +143,13 @@ export default function VerifyPage() {
               <div className="mb-5 h-1 overflow-hidden rounded-full bg-current/10"><div className="h-full rounded-full bg-[#f6b800]" style={{width:step==="details"?"50%":"100%"}}/></div>
               {step==="details"?<form onSubmit={advance} className="grid gap-4">
                 <p className="text-sm leading-6 opacity-75">Enter your name exactly as it appears on your identity document.</p>
-                <label className="block text-sm font-semibold">Full legal name<input required className={input} autoComplete="name" maxLength={160} value={fullName} onChange={e=>setFullName(e.target.value)}/></label>
-                <label className="block text-sm font-semibold">Document type<select className={input} value={idType} onChange={e=>{setIdType(e.target.value);setDocumentNumber("");setIssuer("");}}><option value="south_african_id">South African ID</option><option value="passport">Passport</option></select></label>
-                <label className="block text-sm font-semibold">{idType==="south_african_id"?"South African ID number":"Passport number"}<input required className={input} value={documentNumber} onChange={e=>setDocumentNumber(idType==="south_african_id"?e.target.value.replace(/\D/g,"").slice(0,13):e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20))} inputMode={idType==="south_african_id"?"numeric":"text"} autoComplete="off" spellCheck={false}/></label>
+                <label className="block text-sm font-semibold">Full legal name<input required className={input} autoComplete="name" maxLength={160} readOnly={lockedName} value={fullName} onChange={e=>setFullName(e.target.value)}/></label>
+                <label className="block text-sm font-semibold">Identity document<select className={input} value={idType} onChange={e=>{setIdType(e.target.value);setDocumentNumber("");setIssuer("");}}><option value="south_african_id">South African ID (13 digits)</option><option value="passport">Passport (South African or foreign national)</option></select></label>
+                <label className="block text-sm font-semibold">{idType==="south_african_id"?"South African ID number":"Passport number"}<input required className={input} value={documentNumber} onChange={e=>setDocumentNumber(idType==="south_african_id"?e.target.value.replace(/\D/g,"").slice(0,13):e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20))} type={idType==="south_african_id"?"tel":"text"} maxLength={idType==="south_african_id"?13:20} pattern={idType==="south_african_id"?"[0-9]{13}":"[A-Za-z0-9]{4,20}"} inputMode={idType==="south_african_id"?"numeric":"text"} autoComplete="off" spellCheck={false}/></label>
                 {idType==="passport"?<label className="block text-sm font-semibold">Issuing country code<input required className={input} maxLength={2} value={issuer} onChange={e=>setIssuer(e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,2))} placeholder="ZA" autoComplete="off"/></label>:null}
+                <label className="block text-sm font-semibold">South African contact number<input required className={input} type="tel" inputMode="tel" maxLength={10} pattern="0[0-9]{9}" autoComplete="tel-national" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))}/></label>
+                <p className="text-xs leading-5 opacity-70">Your legal name and contact number will be reused for future vehicle listings. These details may appear on your listings. Your ID number and documents remain private.</p>
+                <label className="flex items-start gap-3 text-sm leading-5"><input type="checkbox" required checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[#f6b800]"/><span>I confirm these details are correct. For security, I cannot edit them myself after submission; corrections must go through LoadLink support.</span></label>
                 {message?<p role="alert" className="text-sm leading-5">{message}</p>:null}
                 <button type="submit" className="min-h-12 rounded-xl bg-[#f6b800] font-semibold !text-black">Continue</button>
                 <SensitiveInformationNotice/>

@@ -9,6 +9,7 @@ import LoadLinkIcon from "@/components/LoadLinkIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { getBuyerKeys, getOwnerKeys } from "@/lib/chatKeys";
+import { useLoadLinkAccount } from "@/lib/loadLinkAccountStore";
 import { supabase } from "@/lib/supabaseClient";
 
 type ListingRow = {
@@ -96,12 +97,15 @@ function numeric(value: unknown) {
 }
 
 function accountTypeForListing(row: ListingRow) {
-  if (row.dealership_id || row.dealer_package_active || row.package_type === "dealer") return "Verified dealership";
+  if (row.dealership_id && row.dealer_package_active) return "Dealership";
+  if (row.package_type === "dealer") return "Dealer package";
   if (row.package_type === "pro") return "Pro account";
   return "LoadLink account";
 }
 
 export default function LoadLinkReleaseCompletion20260821() {
+  const account=useLoadLinkAccount();
+  const ownTarget=(value:ReviewTarget|null)=>Boolean(value?.userId&&value.userId===account.user?.id);
   const [path, setPath] = useState("");
   const [listings, setListings] = useState<ListingRow[]>([]);
   const [drivers, setDrivers] = useState<DriverRow[]>([]);
@@ -362,11 +366,11 @@ export default function LoadLinkReleaseCompletion20260821() {
 
   const openReview = useCallback((nextTarget: ReviewTarget, tab: "view" | "write") => {
     setTarget(nextTarget);
-    setReviewTab(tab);
+    setReviewTab(nextTarget.userId===account.user?.id?"view":tab);
     setRating(5);
     setReviewBody("");
     setReviewNotice("");
-  }, []);
+  }, [account.user?.id]);
 
   const loadReviews = useCallback(async (nextTarget: ReviewTarget) => {
     setReviewsLoading(true);
@@ -428,7 +432,7 @@ export default function LoadLinkReleaseCompletion20260821() {
         window.location.assign(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`);
         return;
       }
-      if (target.userId && target.userId === user.id && !target.dealershipId) {
+      if (target.userId && target.userId === user.id) {
         setReviewNotice("You cannot review your own account.");
         return;
       }
@@ -492,9 +496,9 @@ export default function LoadLinkReleaseCompletion20260821() {
               </div>
             </div>
             {!binding.compact && (reviewTarget.userId || reviewTarget.dealershipId) ? (
-              <div className="ll-account-footer-actions">
-                <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); openReview(reviewTarget, "view"); }}>View account reviews</button>
-                <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); openReview(reviewTarget, "write"); }}>Write a review</button>
+              <div className="ll-account-footer-actions" style={ownTarget(reviewTarget)?{gridTemplateColumns:"1fr"}:undefined}>
+                <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); openReview(reviewTarget, "view"); }}>{ownTarget(reviewTarget)?"See my reviews":"View account reviews"}</button>
+                {account.ready&&!ownTarget(reviewTarget)?<button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); openReview(reviewTarget, "write"); }}>Write a review</button>:null}
               </div>
             ) : null}
           </div>,
@@ -516,13 +520,13 @@ export default function LoadLinkReleaseCompletion20260821() {
             </header>
 
             <div className="ll-account-review-tabs" role="tablist" aria-label="Account review options">
-              <button type="button" role="tab" aria-selected={reviewTab === "view"} onClick={() => { setReviewTab("view"); setReviewNotice(""); }}>View account reviews</button>
-              <button type="button" role="tab" aria-selected={reviewTab === "write"} onClick={() => { setReviewTab("write"); setReviewNotice(""); }}>Write a review</button>
+              <button type="button" role="tab" aria-selected={reviewTab === "view"} onClick={() => { setReviewTab("view"); setReviewNotice(""); }}>{ownTarget(target)?"See my reviews":"View account reviews"}</button>
+              {account.ready&&!ownTarget(target)?<button type="button" role="tab" aria-selected={reviewTab === "write"} onClick={() => { setReviewTab("write"); setReviewNotice(""); }}>Write a review</button>:null}
             </div>
 
             {reviewNotice ? <p className="ll-account-review-notice" role="status">{reviewNotice}</p> : null}
 
-            {reviewTab === "view" ? (
+            {reviewTab === "view" || ownTarget(target) ? (
               <div className="ll-account-review-list">
                 {reviewsLoading ? <div className="ll-account-review-empty">Loading reviews…</div> : reviews.length ? reviews.map((review) => (
                   <article key={review.id} className="ll-account-review-card">

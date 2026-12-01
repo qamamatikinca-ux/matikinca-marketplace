@@ -28,12 +28,14 @@ export function useLikedPosts(){
  useEffect(()=>{if(account.ready)void load(owner);},[owner,account.ready]);
  return {owner,authReady:account.ready,ids:state.owner===owner?state.ids:empty.ids,ready:account.ready&&(!owner||state.owner===owner&&state.ready),error:state.owner===owner&&state.error,reload:()=>load(owner,true)};
 }
+function change(owner:string,id:string,liked:boolean){if(current.owner!==owner)return;emit({...current,ids:liked?[id,...current.ids.filter(x=>x!==id)]:current.ids.filter(x=>x!==id)});}
+const pending=new Set<string>();
 export async function setListingLiked(owner:string,id:string,liked:boolean){
- const {data,error}=await supabase.rpc("loadlink_set_listing_liked",{p_listing_id:id,p_liked:liked});
- if(error||data!==liked)throw Error("Could not update liked posts. Please try again.");
- if(current.owner===owner){
-  const ids=liked?[id,...current.ids.filter(x=>x!==id)]:current.ids.filter(x=>x!==id);
-  emit({...current,ids});
- }
- window.dispatchEvent(new Event("loadlink-liked-listings-updated"));
+ const key=owner+":"+id;if(pending.has(key))return;
+ pending.add(key);change(owner,id,liked);
+ try{
+  const {data,error}=await supabase.rpc("loadlink_set_listing_liked",{p_listing_id:id,p_liked:liked});
+  if(error||data!==liked)throw Error("Could not update liked posts. Please try again.");
+  window.dispatchEvent(new Event("loadlink-liked-listings-updated"));
+ }catch(e){change(owner,id,!liked);throw e;}finally{pending.delete(key);}
 }
