@@ -1,4 +1,6 @@
 "use client";
+import ListingHeart from "@/components/ListingHeart";
+import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
 
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
 import DriverVacancyResults from "@/components/DriverVacancyResults";
@@ -223,36 +225,6 @@ function saveViewedJob(job: JobListing) {
   }
 }
 
-function saveLikedJob(job: JobListing) {
-  try {
-    const current = JSON.parse(localStorage.getItem("loadlink-liked-listings") || "[]");
-    const item = { id: job.id, title: job.title, href: `/listing/${job.id}`, category: "Job", type: job.group, image: job.photos[0] || "/images/jobs/job-card-1.jpg", meta: `${job.city} - ${formatListingRate(job.rate)}`, savedAt: Date.now() };
-    const exists = Array.isArray(current) && current.some((entry) => entry?.id === job.id);
-    const next = exists ? current.filter((entry) => entry?.id !== job.id) : [item, ...(Array.isArray(current) ? current : [])].slice(0, 30);
-    localStorage.setItem("loadlink-liked-listings", JSON.stringify(next));
-    window.dispatchEvent(new Event("loadlink-liked-listings-updated"));
-    window.dispatchEvent(new Event("loadlink-account-state-changed"));
-    recordUserActivity(exists ? "listing_unliked" : "listing_liked", {
-      entityType: "listing",
-      entityId: job.id,
-      metadata: { title: job.title, city: job.city, group: job.group },
-    }).catch(() => undefined);
-    syncAccountState().catch(() => undefined);
-    return !exists;
-  } catch {
-    localStorage.removeItem("loadlink-liked-listings");
-    return false;
-  }
-}
-
-function getLikedJobIds() {
-  try {
-    const items = JSON.parse(localStorage.getItem("loadlink-liked-listings") || "[]");
-    return new Set<string>(Array.isArray(items) ? items.map((item) => item?.id).filter(Boolean) : []);
-  } catch {
-    return new Set<string>();
-  }
-}
 
 async function shareListing(job: JobListing) {
   const url = `${window.location.origin}/listing/${job.id}`;
@@ -375,9 +347,9 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const [isSearching, setIsSearching] = useState(false);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [galleryJob, setGalleryJob] = useState<JobListing | null>(null);
+  const account=useLoadLinkAccount();
   const [ownedJobs, setOwnedJobs] = useState<Record<string, string>>({});
   const [editJob, setEditJob] = useState<JobListing | null>(null);
-  const [likedJobIds, setLikedJobIds] = useState<Set<string>>(new Set());
   const [quickCategory, setQuickCategory] = useState<QuickCategory>(["truck", "event-catering", "logistics", "mining-farming"].includes(initialQuery.category) ? initialQuery.category as QuickCategory : "");
   const [portalFilter, setPortalFilter] = useState<PortalFilter>(["job", "contract", "asset"].includes(initialQuery.portal) ? initialQuery.portal as PortalFilter : "");
   const [analyticsJob, setAnalyticsJob] = useState<JobListing | null>(null);
@@ -427,7 +399,6 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     const deviceKey = getDeviceKey();
     const locallyOwnedJobs = getOwnedJobs();
     setOwnedJobs(locallyOwnedJobs);
-    setLikedJobIds(getLikedJobIds());
 
     if (isSupabaseConfigured && Object.keys(locallyOwnedJobs).length > 0) {
       const ownerKeys = Array.from(new Set(Object.values(locallyOwnedJobs).filter(Boolean)));
@@ -488,8 +459,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   useEffect(() => {
     const refreshAccountState = () => {
       setOwnedJobs(getOwnedJobs());
-      setLikedJobIds(getLikedJobIds());
-    };
+      };
 
     window.addEventListener("loadlink-account-state-synced", refreshAccountState);
     return () => window.removeEventListener("loadlink-account-state-synced", refreshAccountState);
@@ -572,15 +542,6 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     requestAnimationFrame(() => document.getElementById("matching-jobs")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
-  function toggleLiked(job: JobListing) {
-    const nowLiked = saveLikedJob(job);
-    setLikedJobIds((current) => {
-      const next = new Set(current);
-      if (nowLiked) next.add(job.id); else next.delete(job.id);
-      return next;
-    });
-  }
-
   function searchJobs() {
     setIsSearching(true);
     setHasSearched(true);
@@ -599,7 +560,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     const viewerKey = getDeviceKey();
     const ownerKey = ownedJobs[job.id];
 
-    if (ownerKey && ownerKey === viewerKey) return;
+    if (account.user?.id && job.userId===account.user.id || ownerKey && ownerKey === viewerKey) return;
 
     const detailedView = await supabase.rpc("record_job_view", {
       p_job_id: job.id,
@@ -620,21 +581,18 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 
   async function deleteJob(job: JobListing) {
     const ownerKey = ownedJobs[job.id];
-    if (!ownerKey) {
-      alert("Only the device that posted this job can delete it.");
-      return;
-    }
+    if (!account.user || job.userId!==account.user.id) return;
 
     const confirmed = confirm("Delete this post from LoadLink?");
     if (!confirmed) return;
 
     const { data, error } = await supabase.rpc("delete_job_listing", {
       p_job_id: job.id,
-      p_owner_key: ownerKey,
+      p_owner_key: ownerKey || "",
     });
 
     if (error || data !== true) {
-      alert("This post can only be deleted from the device that created it.");
+      alert("Only the signed-in owner can delete this post.");
       return;
     }
 
@@ -760,9 +718,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
                 key={job.id}
                 job={job}
                 darkMode={darkMode}
-                isOwner={Boolean(ownedJobs[job.id])}
-                isLiked={likedJobIds.has(job.id)}
-                onToggleLiked={() => toggleLiked(job)}
+                isOwner={Boolean(account.user?.id && job.userId===account.user.id)} ownerReady={account.ready}
                 onShare={() => shareListing(job)}
                 onReport={() => reportListing(job)}
                 onOpenGallery={() => openGallery(job)}
@@ -790,7 +746,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 
       {galleryJob ? <PhotoGalleryModal job={galleryJob} onClose={() => setGalleryJob(null)} /> : null}
       {analyticsJob ? <ListingAnalyticsModal job={analyticsJob} ownerKey={ownedJobs[analyticsJob.id] || ""} onClose={() => setAnalyticsJob(null)} /> : null}
-      {editJob ? <EditJobModal job={editJob} ownerKey={ownedJobs[editJob.id]} onClose={() => setEditJob(null)} onUpdated={() => { setEditJob(null); fetchJobs(); }} /> : null}
+      {editJob ? <EditJobModal job={editJob} ownerKey={ownedJobs[editJob.id] || ""} onClose={() => setEditJob(null)} onUpdated={() => { setEditJob(null); fetchJobs(); }} /> : null}
     </main>
   );
 }
@@ -820,7 +776,7 @@ function FeaturedJobsRail({ jobs, darkMode, onOpen }: { jobs: JobListing[]; dark
   );
 }
 
-function JobCard({ job, darkMode, isOwner, isLiked, onToggleLiked, onShare, onReport, onOpenGallery, onOpenAnalytics, onDelete, onEdit }: { job: JobListing; darkMode: boolean; isOwner: boolean; isLiked: boolean; onToggleLiked: () => void; onShare: () => void; onReport: () => void; onOpenGallery: () => void; onOpenAnalytics: () => void; onDelete: () => void; onEdit: () => void }) {
+function JobCard({ job, darkMode, isOwner, ownerReady, onShare, onReport, onOpenGallery, onOpenAnalytics, onDelete, onEdit }: { job: JobListing; darkMode: boolean; isOwner: boolean; ownerReady:boolean; onShare: () => void; onReport: () => void; onOpenGallery: () => void; onOpenAnalytics: () => void; onDelete: () => void; onEdit: () => void }) {
   const coverPhoto = job.photos[0] || "/images/jobs/job-card-1.jpg";
   const photoCount = job.photos.length;
   const [applyOpen,setApplyOpen]=useState(false);
@@ -833,7 +789,7 @@ function JobCard({ job, darkMode, isOwner, isLiked, onToggleLiked, onShare, onRe
         <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent to-black/45" />
         <span className="absolute right-3 bottom-3 rounded-full bg-black/75 px-3 py-1.5 text-xs font-black text-white">{photoCount} photo{photoCount === 1 ? "" : "s"}</span>
         {job.sponsored ? <span className="absolute left-3 top-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase tracking-[.15em] text-black">Promoted</span> : null}
-        <button type="button" onClick={(e)=>{e.stopPropagation();onToggleLiked()}} className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 ${isLiked?"bg-[#f6b800] text-black":"bg-black/65 text-white"}`} aria-label="Save listing"><SaveIcon filled={isLiked}/></button>
+        {!isOwner?<ListingHeart id={job.id} ownerId={job.userId}/>:null}
       </div>
 
       <div className="p-5">
@@ -853,21 +809,21 @@ function JobCard({ job, darkMode, isOwner, isLiked, onToggleLiked, onShare, onRe
 
         <div className="mt-4 flex flex-wrap gap-2 text-xs font-black">{job.vehicleNeeded?<span className="rounded-full bg-[#eef2ff] px-3 py-2 text-black">{job.vehicleNeeded}</span>:null}<span className="rounded-full bg-[#eef2ff] px-3 py-2 text-black">{job.city}</span>{isOwner && isPro ? <span className="rounded-full bg-black px-3 py-2 text-white">{job.viewCount||0} views</span> : null}</div>
 
-        {isOwner && (job.viewCount || 0) > 0 ? <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${darkMode?"border-[#f6b800]/25 bg-[#f6b800]/[.07]":"border-[#d7b65c]/40 bg-white"}`}><div className="min-w-0"><p className={`text-[10px] font-black uppercase tracking-[.08em] ${darkMode?"text-[#f6b800]":"text-[#856500]"}`}>Listing activity</p><p className={`mt-1 text-xs font-semibold ${darkMode?"text-white/70":"text-black/60"}`}>{job.viewCount} views on this listing</p></div><button type="button" onClick={onOpenAnalytics} className={`min-h-10 shrink-0 rounded-xl border px-4 text-[11px] font-black ${darkMode?"border-[#f6b800]/45 bg-[#f6b800]/10 text-[#f6b800]":"border-[#d7b65c]/65 bg-white text-[#674e00]"}`}>{isPro?"View analytics":"Pro analytics"}</button></div>:null}
+        {isOwner && (job.viewCount || 0) > 0 ? <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${darkMode?"border-[#f6b800]/25 bg-[#f6b800]/[.07]":"border-[#d7b65c]/40 bg-white"}`}><div className="min-w-0"><p className={`text-[10px] font-black uppercase tracking-[.08em] ${darkMode?"text-[#f6b800]":"text-[#856500]"}`}>Listing activity</p><p className={`mt-1 text-xs font-semibold ${darkMode?"text-white/70":"text-black/60"}`}>{job.viewCount} {job.viewCount===1?"view":"views"} on this listing</p></div><button type="button" onClick={onOpenAnalytics} className={`min-h-10 shrink-0 rounded-xl border px-4 text-[11px] font-black ${darkMode?"border-[#f6b800]/45 bg-[#f6b800]/10 text-[#f6b800]":"border-[#d7b65c]/65 bg-white text-[#674e00]"}`}>{isPro?"View analytics":"Pro analytics"}</button></div>:null}
 
         <details className={`mt-5 border ${darkMode?"border-white/10":"border-black/10"}`}>
           <summary className="cursor-pointer list-none px-4 py-4 text-sm font-black uppercase tracking-wide">View full details</summary>
           <div className={`border-t p-4 ${darkMode?"border-white/10":"border-black/10"}`}>
             {job.listingType === "asset" ? <VehicleFullDetails description={job.description} city={job.city} dealershipId={job.dealershipId || null} darkMode={darkMode} /> : <p className={`text-sm leading-7 ${darkMode?"text-white/70":"text-black/65"}`}>{job.description}</p>}
-            <ContactSellerStack job={job} darkMode={darkMode}/>
+            {ownerReady&&!isOwner?<ContactSellerStack job={job} darkMode={darkMode}/>:null}
           </div>
         </details>
 
-        {job.listingType!=="asset"?<button type="button" onClick={()=>setApplyOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-sm font-black text-black">Apply with LoadLink profile</button>:null}
-        <div className={`mt-4 grid grid-cols-2 overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}><button onClick={onShare} className={`flex min-h-12 items-center justify-center gap-2 border-r text-xs font-black uppercase ${darkMode?"border-white/10":"border-black/10"}`}><ShareIcon/>Share</button><button onClick={onReport} className="flex min-h-12 items-center justify-center gap-2 text-xs font-black uppercase text-red-500"><ReportIcon/>Report</button></div>
+        {ownerReady&&!isOwner&&job.listingType!=="asset"?<button type="button" onClick={()=>setApplyOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-sm font-black text-black">Apply with LoadLink profile</button>:null}
+        <div className={`mt-4 grid ${isOwner?"grid-cols-1":"grid-cols-2"} overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}><button onClick={onShare} className={`flex min-h-12 items-center justify-center gap-2 border-r text-xs font-black uppercase ${darkMode?"border-white/10":"border-black/10"}`}><ShareIcon/>Share</button>{ownerReady&&!isOwner?<button onClick={onReport} className="flex min-h-12 items-center justify-center gap-2 text-xs font-black uppercase text-red-500"><ReportIcon/>Report</button>:null}</div>
         {isOwner?<div className="mt-3 grid grid-cols-2 gap-3"><button onClick={onEdit} className="border border-[#f6b800] px-4 py-3 text-xs font-black uppercase text-[#b88900]">Edit post</button><button onClick={onDelete} className="border border-red-500/70 px-4 py-3 text-xs font-black uppercase text-red-500">Delete post</button></div>:null}
       </div>
-      {applyOpen?<ContractApplicationDraft kind={job.listingType==="contract"?"contract":"job"} listingId={job.id} title={job.title} city={job.city} rate={job.rate} vehicle={job.vehicleNeeded||job.group} darkMode={darkMode} onClose={()=>setApplyOpen(false)}/>:null}
+      {ownerReady&&!isOwner&&applyOpen?<ContractApplicationDraft kind={job.listingType==="contract"?"contract":"job"} listingId={job.id} title={job.title} city={job.city} rate={job.rate} vehicle={job.vehicleNeeded||job.group} darkMode={darkMode} onClose={()=>setApplyOpen(false)}/>:null}
     </article>
   );
 }
@@ -876,7 +832,6 @@ function JobCard({ job, darkMode, isOwner, isLiked, onToggleLiked, onShare, onRe
 function ListingSkeletons({ darkMode }: { darkMode: boolean }) {
   return <>{[0,1].map((item) => <div key={item} className={`overflow-hidden border loadlink-skeleton ${darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white"}`}><div className={`aspect-[16/9] ${darkMode ? "bg-white/10" : "bg-black/10"}`} /><div className="space-y-3 p-5"><div className={`h-5 w-2/3 ${darkMode ? "bg-white/10" : "bg-black/10"}`} /><div className={`h-4 w-1/3 ${darkMode ? "bg-white/10" : "bg-black/10"}`} /><div className={`h-20 w-full ${darkMode ? "bg-white/10" : "bg-black/10"}`} /></div></div>)}</>;
 }
-function SaveIcon({filled}:{filled:boolean}){return <svg width="16" height="16" viewBox="0 0 24 24" fill={filled?"currentColor":"none"}><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.5L6 21V4.5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg>}
 function ShareIcon(){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 13v6h14v-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
 function ReportIcon(){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 21V4m0 1h11l-2 4 2 4H5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
 function MenuIcon(){return <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>}
@@ -962,7 +917,7 @@ function ListingAnalyticsModal({ job, ownerKey, onClose }: { job: JobListing; ow
   useEffect(() => {
     let active = true;
     async function load() {
-      if (!isSupabaseConfigured || !ownerKey || job.id.startsWith("demo-")) {
+      if (!isSupabaseConfigured || job.id.startsWith("demo-")) {
         if (active) setLoading(false);
         return;
       }

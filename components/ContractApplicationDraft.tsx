@@ -67,7 +67,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
   setBusy(true);
   setHandoffError("");
   void supabase.auth.getUser().then(async ({data:{user}})=>{
-   if(user){const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,kind==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}}setIdentityNeeded(null);
+   if(user){const own=await supabase.from("job_listings").select("id").eq("id",listingId).eq("user_id",user.id).maybeSingle();if(own.error)throw Error("Could not check this listing. Please retry.");if(own.data){onClose();return;}const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,kind==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}}setIdentityNeeded(null);
    const draft: LoadLinkApplication = {
     listing_id: listingId, kind, listing_title: title, city, advertised_rate: rate,
     vehicle, applicant_name: name || "LoadLink member", company, email, phone,

@@ -16,7 +16,7 @@ import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { flexibleMatch, normaliseSearch } from "@/lib/smartSearch";
 import { matchesSouthAfricanLocation } from "@/lib/southAfricaLocations";
 
-type Row={id:string;title?:string|null;city?:string|null;vehicle_group?:string|null;rate?:string|null;posted_by?:string|null;description?:string|null;photos?:string[]|null;created_at?:string|null;status?:string|null;moderation_status?:string|null;listing_kind?:string|null;expires_at?:string|null;work_starts_at?:string|null};
+type Row={id:string;user_id?:string|null;title?:string|null;city?:string|null;vehicle_group?:string|null;rate?:string|null;posted_by?:string|null;description?:string|null;photos?:string[]|null;created_at?:string|null;status?:string|null;moderation_status?:string|null;listing_kind?:string|null;expires_at?:string|null;work_starts_at?:string|null};
 type SortMode="newest"|"starting"|"oldest";const PAGE_SIZE=7,ALL="all";
 function meta(value:string|null|undefined,label:string){return String(value||"").match(new RegExp(`^${label}:\\s*([^\\n]+)`,"im"))?.[1]?.trim()||""}
 function isContract(row:Row){return String(row.listing_kind||"").toLowerCase()==="contract"||/^Listing type:\s*Contract/im.test(String(row.description||""))}

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { clearVehicleDraft, hasVehicleDraft, readVehicleDraft, readVehicleWizardStep, scopeVehicleDraft, vehicleDraftHref, type VehicleDraft } from "@/lib/vehicleDraft";
+import { hasVehicleDraft, readVehicleDraft, readVehicleWizardStep, scopeVehicleDraft, vehicleDraftHref, type VehicleDraft } from "@/lib/vehicleDraft";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 
@@ -33,7 +33,7 @@ export default function VehicleDraftResumeToast(){
    if(!owner){setVisible(null);return}
    scopeVehicleDraft(owner);
    const draft=readVehicleDraft(owner);
-   if(!hasVehicleDraft(draft)){setVisible(null);return}
+   if(!hasVehicleDraft(draft)||!draft||![draft.brand,draft.modelName,draft.title,draft.description,draft.vehicleSubtype].some(value=>typeof value==="string"&&value.trim())){setVisible(null);return}
    const step=readVehicleWizardStep(owner,String(draft?.submissionId||""));
    if(wasDismissed(owner,draftIdentity(draft!,step))){setVisible(null);return}
    // Keep the homepage immediately usable. On every new visit the reminder
@@ -74,30 +74,26 @@ export default function VehicleDraftResumeToast(){
  const {draft,step}=visible;
  const categoryNames:Record<string,string>={truck:"Truck",bakkie_van:"Bakkie / van",trailer:"Trailer",mobile_unit:"Mobile unit"};
  const category=categoryNames[String(draft.vehicleCategory||"")]||"Vehicle";
- const identity=[draft.year&&Number(draft.year)>1970?draft.year:null,draft.brand,draft.modelName].filter(Boolean).map(String).join(" ");
+ const identity=[draft.brand||draft.modelName?draft.year:null,draft.brand,draft.modelName].filter(Boolean).map(String).join(" ");
  const stages=["Vehicle type","Vehicle details","Photos & documents","Review"];
- const updated=typeof draft.updatedAt==="number"&&Number.isFinite(draft.updatedAt)
-  ? new Date(draft.updatedAt).toLocaleString("en-ZA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})
-  : "Saved on this device";
+
  return (
   <aside role="status" aria-label="Continue unfinished vehicle listing" aria-live="polite"
-   className={`fixed bottom-[max(96px,env(safe-area-inset-bottom))] left-3 right-3 z-[950] mx-auto max-w-[390px] rounded-xl border p-3 shadow-[0_8px_22px_rgba(0,0,0,.12)] ${darkMode?"border-white/15 bg-[#181818] text-white":"border-black/10 bg-white text-black"}`}>
+   className={`fixed bottom-[max(86px,env(safe-area-inset-bottom))] left-4 right-4 z-[950] mx-auto max-w-[370px] rounded-xl border px-3 py-3 shadow-[0_4px_16px_rgba(0,0,0,.10)] ${darkMode?"border-white/15 bg-[#181818] text-white":"border-black/10 bg-white text-black"}`}>
    <div className="flex items-start gap-3">
     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${darkMode?"bg-white/10":"bg-[#f3f3f3]"}`}><LoadLinkIcon name="truck" size={18}/></span>
     <div className="min-w-0 flex-1">
-     <p className="text-sm font-semibold">Continue your vehicle listing</p>
+     <p className="text-sm font-semibold">Unfinished listing</p>
      <p className="mt-0.5 truncate text-xs font-medium">{identity||String(draft.title||category)}</p>
-     <p className="mt-1 text-[11px] opacity-60">{category} · Step {step+1} of 4 · {stages[step]}</p>
-     <p className="mt-0.5 text-[11px] opacity-50">Saved {updated}</p>
+     <p className="mt-1 text-[11px] opacity-60">Step {step+1} of 4 · {stages[step]}</p>
+
     </div>
     <button type="button" onClick={dismiss} aria-label="Dismiss saved listing reminder"
      className="grid h-9 w-9 shrink-0 place-items-center rounded-lg opacity-65"><LoadLinkIcon name="close" size={18}/></button>
    </div>
-   <div className="mt-3 grid grid-cols-2 gap-2">
-    <button type="button" onClick={()=>{clearVehicleDraft(visible.owner);setVisible(null);router.push(`/list-your-vehicle?entry=${draft.vehicleCategory==="mobile_unit"?"mobile-unit":"vehicle"}#listing-form`)}}
-     className={`min-h-10 rounded-lg border px-3 text-xs font-semibold ${darkMode?"border-white/20":"border-black/15"}`}>Start fresh</button>
-    <button type="button" onClick={()=>{router.push(vehicleDraftHref(draft));dismiss()}}
-     className="min-h-10 rounded-lg bg-[#f6b800] px-3 text-xs font-semibold text-black">Keep editing</button>
+   <div className="mt-2 flex items-center justify-end gap-2">
+    <button type="button" onClick={dismiss} className="min-h-10 px-3 text-xs font-medium opacity-70">Later</button>
+    <button type="button" onClick={()=>{router.push(vehicleDraftHref(draft));dismiss()}} className="min-h-10 rounded-lg bg-[#f6b800] px-5 text-xs font-semibold !text-black">Continue listing</button>
    </div>
   </aside>
  );

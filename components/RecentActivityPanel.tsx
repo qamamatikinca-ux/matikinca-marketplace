@@ -1,4 +1,6 @@
 "use client";
+import ListingHeart from "@/components/ListingHeart";
+import {useLikedPosts} from "@/lib/likedPosts";
 
 import LoadLinkImage from "@/components/LoadLinkImage";
 
@@ -9,6 +11,7 @@ import styles from "./recent-activity.module.css";
 
 type RecentItem = {
   id: string;
+  ownerId?:string|null;
   title: string;
   href: string;
   category: string;
@@ -20,6 +23,7 @@ type RecentItem = {
 
 type ListingRow = {
   id: string;
+  user_id?:string|null;
   title?: string | null;
   city?: string | null;
   vehicle_group?: string | null;
@@ -94,8 +98,9 @@ function toRecentItem(item: ListingRow): RecentItem {
   const category = kind === "contract" ? "Contract" : kind === "asset" ? "Vehicle" : "Job";
   return {
     id: item.id,
+    ownerId:item.user_id,
     title: item.title || "LoadLink listing",
-    href: `/jobs?portal=${kind}#job-${item.id}`,
+    href: kind==="contract"?`/contracts/${item.id}`:kind==="asset"?`/vehicles/${item.id}`:`/listing/${item.id}`,
     category,
     type: item.vehicle_group || "Logistics",
     image: item.photos?.find((photo) => Boolean(String(photo || "").trim())) || undefined,
@@ -140,7 +145,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
   const [posted, setPosted] = useState<RecentItem[]>([]);
   const [postedLoading, setPostedLoading] = useState(true);
   const [viewed, setViewed] = useState<RecentItem[]>([]);
-  const [liked, setLiked] = useState<RecentItem[]>([]);
+  const saved=useLikedPosts();
   const [catalog, setCatalog] = useState<ListingRow[]>([]);
   const [catalogReady, setCatalogReady] = useState(false);
 
@@ -176,7 +181,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
   useEffect(() => {
     const refresh = () => {
       setViewed(getViewedItems());
-      setLiked(uniqueItems(parseItems("loadlink-liked-listings")));
+
     };
     refresh();
     window.addEventListener("storage", refresh);
@@ -193,16 +198,17 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
 
   const items = useMemo(() => {
     if (tab === "posted") return posted;
-    const source = tab === "viewed" ? viewed : liked;
+    if(tab==="liked")return saved.ids.map(id=>catalog.find(row=>row.id===id)).filter((row):row is ListingRow=>Boolean(row)).map(toRecentItem).slice(0,12);
+    const source = viewed;
     if (!catalogReady) return source;
     return source
       .map((item) => refreshSavedItem(item, catalog))
       .filter((item): item is RecentItem => Boolean(item))
       .slice(0, 12);
-  }, [catalog, catalogReady, liked, posted, tab, viewed]);
+  }, [catalog, catalogReady, saved.ids, posted, tab, viewed]);
 
   const emptyCopy = tab === "liked"
-    ? "You have not saved any current listings yet. Use the Save button on a listing to keep it here."
+    ? "You have not saved any current listings yet. Tap the heart on a listing to keep it here."
     : tab === "posted"
       ? "No approved marketplace listings have been published yet."
       : "Nothing current has been viewed yet. Open a job, contract or vehicle listing and it will appear here.";
@@ -243,7 +249,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
             aria-label={`${tab === "posted" ? "Recently posted" : tab === "viewed" ? "Recently viewed" : "Liked"} listings`}
           >
             {items.map((item) => (
-              <Link key={`${item.href}-${item.id}`} href={item.href} className={styles.card}>
+              <article key={`${item.href}-${item.id}`} className={`${styles.card} relative`}><ListingHeart id={item.id} ownerId={item.ownerId}/><Link href={item.href} className="block">
                 <div className={styles.media}>
                   {item.image ? (
                     <LoadLinkImage src={item.image} alt={item.title} className="h-full w-full object-cover" />
@@ -256,7 +262,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
                   <h3 className={styles.name}>{item.title}</h3>
                   <p className={styles.meta}>{item.meta || item.type}</p>
                 </div>
-              </Link>
+              </Link></article>
             ))}
           </div>
         ) : (

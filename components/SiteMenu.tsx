@@ -14,7 +14,7 @@ import LoadLinkGearIcon from "@/components/LoadLinkGearIcon";
 import LoadLinkLogo from "@/components/LoadLinkLogo";
 import { readLoadLinkSimpleMode, setLoadLinkSimpleMode } from "@/components/SimpleModeCoordinator";
 
-type IconName = "history" | "home" | "briefcase" | "contract" | "drivers" | "help" | "messages" | "notifications" | "posts" | "settings" | "driver" | "dealer" | "packages" | "tools" | "activity" | "simple";
+type IconName = "history" | "home" | "briefcase" | "contract" | "drivers" | "help" | "messages" | "notifications" | "posts" | "settings" | "driver" | "dealer" | "packages" | "tools" | "activity" | "simple" | "liked";
 type MenuLink = { label: string; href: string; description: string; icon: IconName };
 
 const marketplaceLinks: MenuLink[] = [
@@ -183,6 +183,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
     const essential: MenuLink[] = [
       { label: "Messages", href: "/messages", description: "Your conversations", icon: "messages" },
       { label: "My posts", href: "/my-posts", description: "Manage your listings", icon: "posts" },
+      { label: "Liked posts", href: "/account/liked-posts", description: "Your saved listings", icon: "liked" },
        { label: "History", href: "/history", description: "Jobs, contracts and driver records", icon: "history" },
       { label: "Activity & access", href: "/account/activity", description: "Logins, devices and payments", icon: "activity" },
       { label: "Profile settings", href: "/account/settings", description: "Profile, account and alerts", icon: "settings" },
@@ -192,6 +193,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
       { label: "Messages", href: "/messages", description: "Your conversations", icon: "messages" },
       { label: "Notifications", href: "/notifications", description: "Reviews, messages and account updates", icon: "notifications" },
       { label: "My posts", href: "/my-posts", description: "Manage your listings", icon: "posts" },
+      { label: "Liked posts", href: "/account/liked-posts", description: "Your saved listings", icon: "liked" },
        { label: "History", href: "/history", description: "Jobs, contracts and driver records", icon: "history" },
       { label: "Packages", href: "/packages", description: "Manual, Pro and Dealer plans", icon: "packages" },
       ...(account.driverProfile ? [{ label: "Driver profile", href: "/driver-profile", description: "Manage your driver profile", icon: "driver" as const }] : []),
@@ -280,6 +282,7 @@ function MenuItemIcon({ name }: { name: IconName }) {
   const common = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", "aria-hidden": true } as const;
 
   switch (name) {
+    case "liked": return <svg {...common}><path d="M20.8 4.7a5.2 5.2 0 0 0-7.4 0L12 6.1l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.3L12 20l8.8-8a5.2 5.2 0 0 0 0-7.3Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg>;
     case "home":
       return <svg {...common}><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>;
     case "briefcase":

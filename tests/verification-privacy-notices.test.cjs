@@ -44,7 +44,9 @@ test("verification entry is account aware and does not offer unsupported OTP", (
   assert.match(source, /status==="verified"/);
   assert.match(source, /\["pending","under_review"\]/);
   assert.doesNotMatch(source, /verifyOtp|sendOtp|Check verification status|Company registration document/);
-  assert.match(source, /accountCheck === "ready" && step === "documents"/);
+  assert.match(source, /accountCheck === "ready"/);
+  assert.match(source, /step==="details"\?<form onSubmit=\{advance\}/);
+  assert.match(source, /step!=="documents"/);
 });
 test("notification bubble cannot cover posting or verification forms", () => {
   const source=read("components/NotificationCenter.tsx");
