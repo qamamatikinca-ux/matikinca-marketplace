@@ -81,7 +81,7 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
       return;
     }
 
-    if (activeStep === 0 && confirmationButton(section) && !section.querySelector('[data-loadlink-model-confirmed="true"]')) {
+    if (activeStep === 0 && availableSteps < 2 && confirmationButton(section)) {
       confirmationButton(section)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }

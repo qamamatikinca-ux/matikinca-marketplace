@@ -1,4 +1,5 @@
 "use client";
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {supabase} from "@/lib/supabaseClient";
@@ -113,6 +114,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
        </div>:null}
      </div>
      <p className="text-[11px] leading-5 opacity-55">Your application opens as a preview card in LoadLink Messages. It is not sent until you choose Send application. Private documents are never attached automatically.</p>
+     <SensitiveInformationNotice purpose="listing" />
      {handoffError ? <p role="alert" className="text-xs text-red-500">{handoffError}</p> : null}
     </div>
     <footer className="grid shrink-0 grid-cols-[1fr_1.45fr] gap-2 border-t border-current/10 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">

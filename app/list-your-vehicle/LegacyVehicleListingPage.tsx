@@ -919,6 +919,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const categoryChosen = Boolean(vehicleCategory);
   const detailsReady = vehicleCategory === "truck" || vehicleCategory === "bakkie_van" ? modelConfirmed : Boolean(vehicleSubtype && brand.trim() && modelName.trim());
   const activeWizardStep = detailsReady ? wizardStep : 0;
+  useEffect(() => { if (draftHydrated && !detailsReady && wizardStep !== 0) setWizardStep(0); }, [draftHydrated, detailsReady, wizardStep]);
 
   return (
     <main className={`min-h-screen transition-colors ${darkMode ? "bg-black text-white" : "bg-[#f4efe3] text-black"}`}>

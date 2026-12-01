@@ -16,12 +16,13 @@ test("saved listing no longer blocks the vehicle posting page with a fullscreen 
 
 test("saved draft opens inside the real wizard without losing the current step",()=>{
  const source=read("app/list-your-vehicle/page.tsx");
- const wizard=read("components/LoadLinkVehicleWizardController20260825.tsx");
- assert.match(source,/resumeDraft=\{draftDecision !== "fresh"\}/);
+ const wizard=read("app/list-your-vehicle/LegacyVehicleListingPage.tsx");
+ assert.match(source,/resumeDraft=\{draftDecision === "resume"\}/);
  assert.match(source,/key=\{draftDecision === "fresh" \? "fresh-draft" : "saved-draft"\}/);
  assert.match(source,/readVehicleWizardStep\(\)/);
  assert.match(source,/setDraftDecision\("resume"\)/);
- assert.match(wizard,/readVehicleWizardStep\(\)/);
+ assert.match(wizard,/setWizardStep\(readVehicleWizardStep\(\)\)/);
+ assert.match(source,/draftDecision !== "pending" \? <div id="listing-form"/);
 });
 
 test("Start fresh clears the stored draft and remounts the wizard",()=>{
