@@ -17,6 +17,8 @@ export type ListingSearchRow = {
   expires_at?: string | null;
 };
 
+export type DriverVacancySearchRow={id:string;listing_term:string;title:string;company_name:string;city:string;province:string;employment_type:string;licence_code:string;requires_prdp:boolean;vehicle_type:string;pay_terms:string;description:string};
+export function driverVacancyToSearchResult(v:DriverVacancySearchRow):SearchResult{const scope=v.listing_term==="contract"?"contract":"job";const aliases=v.licence_code==="EC"?"Code 14":v.licence_code==="C"||v.licence_code==="C1"?"Code 10":"";return {id:`driver-vacancy-${v.id}`,label:v.title,meta:[v.company_name,v.city,v.province,v.pay_terms].filter(Boolean).join(" · "),href:`/jobs/driver/${v.id}`,searchable:`driver vacancy ${v.title} ${v.company_name} ${v.city} ${v.province} ${v.employment_type} ${v.licence_code} ${aliases} ${v.requires_prdp?"PrDP":""} ${v.vehicle_type} ${v.description}`,scope,priority:125,location:v.city||v.province};}
 export type DriverSearchRow = { id: string; full_name?: string | null; headline?: string | null; city?: string | null; province?: string | null; licence_code?: string | null; vehicle_types?: string[] | null; years_experience?: number | null; availability?: string | null };
 export type DealerSearchRow = { id: string; slug?: string | null; name?: string | null; short_bio?: string | null; business_description?: string | null; physical_location?: string | null; province?: string | null; verification_status?: string | null; is_public?: boolean | null };
 export type SearchResult = { id: string; label: string; meta: string; href: string; searchable: string; scope: SearchScope; priority: number; location?: string };

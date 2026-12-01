@@ -84,3 +84,45 @@ end $$;
 revoke all on function public.loadlink_save_posting_organisation(text,text,text,text,text,boolean) from public,anon;
 grant execute on function public.loadlink_save_posting_organisation(text,text,text,text,text,boolean) to authenticated;
 -- No verification badge is awarded for declaring an organisation.
+
+-- Record the poster category separately from verification status.
+alter table public.job_listings add column if not exists poster_kind text check(poster_kind in ('individual','organisation'));
+alter table public.driver_vacancies add column if not exists poster_kind text check(poster_kind in ('individual','organisation'));
+create or replace function private.loadlink_bind_posting_party() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); declared_name text; own_name text; org private.loadlink_posting_organisations%rowtype; resolved text; phone_value text;
+begin
+ if tg_table_name='job_listings' then
+  if new.listing_kind not in ('job','contract') then return new; end if;
+  declared_name:=new.posted_by;
+ else declared_name:=new.company_name; end if;
+ if uid is null or uid is distinct from new.user_id then return new; end if;
+ if tg_op='UPDATE' then
+  if new.poster_kind is distinct from old.poster_kind then raise exception 'Posting account cannot be changed on an existing post'; end if;
+  if old.poster_kind is null then return new; end if;
+  if tg_table_name='job_listings' then
+   if new.posted_by is distinct from old.posted_by then raise exception 'Posting name cannot be changed on an existing post'; end if;
+  else
+   if new.company_name is distinct from old.company_name then raise exception 'Posting name cannot be changed on an existing post'; end if;
+  end if;
+  return new;
+ end if;
+ own_name:=public.loadlink_my_identity_access()->>'legal_name';
+ select * into org from private.loadlink_posting_organisations where user_id=uid;
+ if lower(trim(coalesce(declared_name,'')))=lower(trim(coalesce(own_name,''))) and nullif(trim(own_name),'') is not null and new.poster_kind is distinct from 'organisation' then resolved:='individual';declared_name:=own_name;
+ elsif org.user_id is not null and lower(trim(coalesce(declared_name,'')))=lower(trim(org.name)) then resolved:='organisation';declared_name:=org.name;
+ else raise exception 'Choose your own identity or saved organisation before posting' using errcode='42501'; end if;
+ if new.poster_kind is not null and new.poster_kind<>resolved then raise exception 'Posting account does not match your saved details' using errcode='42501'; end if;
+ new.poster_kind:=resolved;
+ if tg_table_name='job_listings' then
+  new.posted_by:=declared_name;
+  if resolved='organisation' then new.contact_number:=org.phone;
+  else select phone into phone_value from private.loadlink_identity_contacts where user_id=uid; if phone_value is not null then new.contact_number:=phone_value;end if;end if;
+ else new.company_name:=declared_name; end if;
+ return new;
+end $$;
+revoke all on function private.loadlink_bind_posting_party() from public,anon,authenticated;
+drop trigger if exists loadlink_zz_bind_posting_party on public.job_listings;
+create trigger loadlink_zz_bind_posting_party before insert or update of poster_kind,posted_by,contact_number on public.job_listings for each row execute function private.loadlink_bind_posting_party();
+drop trigger if exists loadlink_zz_bind_posting_party on public.driver_vacancies;
+create trigger loadlink_zz_bind_posting_party before insert or update of poster_kind,company_name on public.driver_vacancies for each row execute function private.loadlink_bind_posting_party();

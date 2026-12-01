@@ -15,6 +15,8 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import {
   type DealerSearchRow,
   type DriverSearchRow,
+  type DriverVacancySearchRow,
+  driverVacancyToSearchResult,
   type ListingSearchRow,
   type SearchResult,
   type SearchScope,
@@ -79,6 +81,7 @@ export default function SearchResultsClient() {
   const [sourceFailures, setSourceFailures] = useState(0);
   const [listings, setListings] = useState<ListingSearchRow[]>([]);
   const [drivers, setDrivers] = useState<DriverSearchRow[]>([]);
+  const [vacancies,setVacancies]=useState<DriverVacancySearchRow[]>([]);
   const [dealers, setDealers] = useState<DealerSearchRow[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [smartInfoOpen, setSmartInfoOpen] = useState(false);
@@ -115,7 +118,8 @@ export default function SearchResultsClient() {
     const wantListings = ["all", "job", "contract", "asset"].includes(scope);
     const wantDrivers = scope === "all" || scope === "driver";
     const wantDealers = scope === "all" || scope === "dealer";
-    let remaining = Number(wantListings) + Number(wantDrivers) + Number(wantDealers);
+    const wantVacancies=["all","job","contract"].includes(scope);
+    let remaining = Number(wantListings) + Number(wantDrivers) + Number(wantDealers)+Number(wantVacancies);
     const done = () => {
       remaining -= 1;
       if (active && remaining <= 0) {
@@ -134,6 +138,7 @@ export default function SearchResultsClient() {
       setSourceFailures(0);
       if (!wantListings) setListings([]);
       if (!wantDrivers) setDrivers([]);
+      if (!wantVacancies) setVacancies([]);
       if (!wantDealers) setDealers([]);
     });
 
@@ -149,6 +154,7 @@ export default function SearchResultsClient() {
       }).catch(failed).finally(done);
     }
 
+    if(wantVacancies){void cachedPublicSearch("driver-vacancies:"+scope,async()=>{if(!isSupabaseConfigured)return [] as DriverVacancySearchRow[];let request=supabase.from("driver_vacancies").select("id,listing_term,title,company_name,city,province,employment_type,licence_code,requires_prdp,vehicle_type,pay_terms,description").eq("status","open");if(scope==="job"||scope==="contract")request=request.eq("listing_term",scope);const {data,error}=await request.order("created_at",{ascending:false}).limit(200);if(error)throw error;return (data||[]) as DriverVacancySearchRow[];}).then(data=>{if(active)setVacancies(data);}).catch(failed).finally(done);}
     if (wantDrivers) {
       const search = searchTokens(query).filter(word => word !== "driver" && word !== "drivers").join(" ");
       const params = new URLSearchParams({ limit: "50", offset: "0" });
@@ -197,7 +203,7 @@ export default function SearchResultsClient() {
   );
 
   const results = useMemo<SearchResult[]>(() => {
-    const inventory=[...listings.map(listingToSearchResult),...drivers.map(driverToSearchResult),
+    const inventory=[...listings.map(listingToSearchResult),...drivers.map(driverToSearchResult),...vacancies.map(driverVacancyToSearchResult),
       ...dealers.map(dealerToSearchResult),...(includeSitePages?loadLinkSitePages:[])];
     const original=filterAndRankResults(inventory,scope,activeQuery,activeLocation);
     if(interpretation?.source!=="ai" || activeQuery !== query || activeLocation !== location)return original;
@@ -207,7 +213,7 @@ export default function SearchResultsClient() {
     if(!enhanced.length)return original;
     const seen=new Set(enhanced.map(item=>item.id));
     return [...enhanced,...original.filter(item=>!seen.has(item.id))];
-  },[dealers,drivers,includeSitePages,listings,activeLocation,activeQuery,location,query,scope,interpretation]);
+  },[dealers,drivers,vacancies,includeSitePages,listings,activeLocation,activeQuery,location,query,scope,interpretation]);
 
   // The global Vehicles tab filters actual published listings, never AI-generated matches.
   const filteredResults = useMemo(() => {
