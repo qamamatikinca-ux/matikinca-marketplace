@@ -1,4 +1,6 @@
 "use client";
+
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {loadFaceGuidance} from "@/lib/faceComparison";
@@ -226,5 +228,6 @@ export default function VehicleSellerCameraCheck({darkMode,disabled,onChange}:Pr
       Manual identity review selected. Your identity documents will be reviewed by staff. No automatic approval.
     </p>:null}
     {error?<p role="alert" className="mt-3 text-xs font-semibold leading-5 text-red-500">{error}</p>:null}
+    <SensitiveInformationNotice biometric />
   </section>;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import DocumentUpload from "@/components/DocumentUpload";
 import LoadLinkImage from "@/components/LoadLinkImage";
 
@@ -172,6 +174,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const [message, setMessage] = useState("");
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
   const [photoLimitToast, setPhotoLimitToast] = useState(false);
+  const [monthlyLimitNotice, setMonthlyLimitNotice] = useState<{limit:number;used:number}|null>(null);
   const [submittedListingId, setSubmittedListingId] = useState<string | null>(null);
   const [sellerType, setSellerType] = useState<SellerType>("private");
   const [vehicleCategory, setVehicleCategory] = useState<VehicleCategory | null>(entryMode === "mobile-unit" ? "mobile_unit" : null);
@@ -756,8 +759,10 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       if(preflight.error) throw preflight.error;
       const pre = preflight.data as {owned_duplicate?:boolean;monthly_used?:number;monthly_limit?:number|null;photo_limit?:number} | null;
       if(pre?.owned_duplicate) throw new Error("This vehicle is already listed on your account. Edit the existing listing instead.");
-      if(pre?.monthly_limit!==null&&pre?.monthly_limit!==undefined&&Number(pre.monthly_used||0)>=pre.monthly_limit)
-        throw new Error(`You have used all ${pre.monthly_limit} new vehicle listings for this month. See Packages for your options.`);
+      if(pre?.monthly_limit!==null&&pre?.monthly_limit!==undefined&&Number(pre.monthly_used||0)>=pre.monthly_limit) {
+        setMonthlyLimitNotice({limit:pre.monthly_limit,used:Number(pre.monthly_used||0)});
+        return;
+      }
       if(pre?.photo_limit && vehiclePhotos.length>pre.photo_limit)throw new Error(`Your package allows ${pre.photo_limit} photos per listing.`);
       const submissionId = currentSubmissionId();
       const ownerKey = getAccountOwnerKey(user.id); createdOwnerKey = ownerKey;
@@ -915,6 +920,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   return (
     <main className={`min-h-screen transition-colors ${darkMode ? "bg-black text-white" : "bg-[#f4efe3] text-black"}`}>
       {boostRequestNotice ? <div role="status" className="fixed inset-x-4 top-4 z-[9999] mx-auto max-w-xl rounded-2xl border border-[#f6b800]/40 bg-[#131313] px-5 py-4 text-sm font-semibold text-white shadow-xl"><button type="button" onClick={() => setBoostRequestNotice("")} className="float-right ml-2 text-[#f6b800]">Close</button>{boostRequestNotice}</div> : null}
+      {monthlyLimitNotice ? <div className="fixed inset-x-3 bottom-[max(16px,env(safe-area-inset-bottom))] z-[12000] mx-auto max-w-md" role="status" aria-live="polite"><div className={`rounded-2xl border p-5 shadow-xl ${darkMode?"border-white/15 bg-[#141414] text-white":"border-black/10 bg-white text-black"}`}><h2 className="text-lg font-bold">Monthly listing limit reached</h2><p className="mt-2 text-sm leading-6">Your current package allows {monthlyLimitNotice.limit} new vehicle listings per month. You have used {monthlyLimitNotice.used}. {monthlyLimitNotice.limit <= 5 ? "Pro allows up to 10 new listings per month." : "The Dealer package offers unlimited new listings, subject to verification."}</p><p className="mt-2 text-xs">Your draft stays here. You can review packages and return to it.</p><div className="mt-4 flex flex-wrap gap-2"><a href="/packages" target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-[#f6b800] px-4 text-sm font-semibold text-black">View {monthlyLimitNotice.limit <= 5 ? "Pro" : "Dealer"} package</a><button type="button" onClick={()=>setMonthlyLimitNotice(null)} className="min-h-11 rounded-lg border border-current/20 px-4 text-sm font-semibold">Not now</button></div></div></div> : null}
       <PhotoLimitUpgradeToast open={photoLimitToast} onClose={() => setPhotoLimitToast(false)} limit={packageType === "dealer" ? 30 : packageType === "pro" ? 10 : 2} plan={packageType} />
       <SubmissionSuccess
         open={submissionSuccess}
@@ -1227,6 +1233,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
                 <VehicleSellerCameraCheck darkMode={darkMode} disabled={saving||preparingVehiclePhotos}
                   onChange={(evidence,mode)=>{setSellerFaceEvidence(evidence);setSellerFaceMode(mode);setSellerFaceConsentAt(mode?evidence?.consentAt||new Date().toISOString():null)}}/>
               </div>:null}
+              <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice /></div>
             </section>
 
             <section className={`overflow-hidden rounded-2xl border ${surface}`}>
