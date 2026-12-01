@@ -1,5 +1,6 @@
 "use client";
 
+import {getMyIdentityAccess} from "@/lib/identityAccess";
 import DealerSellerClassification from "@/components/DealerSellerClassification";
 import { VEHICLE_PLAN_RULES } from "@/lib/vehiclePlanBenefits";
 import { useEffect, useMemo, useState } from "react";
@@ -105,7 +106,7 @@ export default function BusinessPlans({
       }
       if (["blocked", "suspended"].includes(fresh.account_status)) throw new Error(fresh.account_reason || "This account cannot request a plan right now.");
 
-      if(plan==="dealer"&&!fresh.seller_kind){setSellerChoice(true);return;}
+      if(plan==="dealer"&&!fresh.seller_kind){const identity=await getMyIdentityAccess();if(!identity.full){window.location.assign("/verify?return=%2Fpackages");return;}setSellerChoice(true);return;}
       const requestForPlan = fresh.plan_request_plan === plan;
       if (requestForPlan && ["approved_for_payment", "payment_pending", "payment_failed", "payment_syncing"].includes(String(fresh.plan_request_state)) && fresh.plan_request_id) {
         const payment = await startLoadLinkPayment(fresh.plan_request_id);

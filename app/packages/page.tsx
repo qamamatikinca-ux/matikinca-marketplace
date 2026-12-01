@@ -1,5 +1,6 @@
 "use client";
 
+import {getMyIdentityAccess} from "@/lib/identityAccess";
 import DealerSellerClassification from "@/components/DealerSellerClassification";
 import { VEHICLE_PLAN_RULES } from "@/lib/vehiclePlanBenefits";
 import { useEffect, useMemo, useState } from "react";
@@ -283,7 +284,7 @@ export default function PackagesPage() {
         setNotice(fresh.account_reason || "This account cannot request a plan right now.");
         return;
       }
-      if(plan==="dealer"&&!fresh.seller_kind){setSellerChoice(true);return;}
+      if(plan==="dealer"&&!fresh.seller_kind){const identity=await getMyIdentityAccess();if(!identity.full){window.location.assign("/verify?return=%2Fpackages");return;}setSellerChoice(true);return;}
       const freshPending = fresh.plan_request_state === "under_review" && (fresh.plan_request_plan === "pro" || fresh.plan_request_plan === "dealer")
         ? fresh.plan_request_plan
         : null;
