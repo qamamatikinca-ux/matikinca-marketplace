@@ -1,4 +1,5 @@
 "use client";
+import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import ListingHeart from "@/components/ListingHeart";
 import {useLikedPosts} from "@/lib/likedPosts";
 
@@ -151,14 +152,10 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/job-listings?t=${Date.now()}`, { cache: "no-store" })
-      .then((response) => {
-        if (!response.ok) throw new Error("Listings could not be loaded.");
-        return response.json();
-      })
+    loadPublicActivityCatalog()
       .then((payload) => {
         if (!active) return;
-        const rows = ((payload.rows || []) as ListingRow[]).filter(isCurrent);
+        const rows = (payload as ListingRow[]).filter(isCurrent);
         setCatalog(rows);
         setPosted(rows.slice(0, 12).map(toRecentItem));
         setCatalogReady(true);
@@ -237,8 +234,8 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
           ))}
         </div>
 
-        {tab === "posted" && postedLoading ? (
-          <div className={styles.carousel} aria-label="Loading recently posted listings" role="status">
+        {(tab === "posted" && postedLoading || tab==="liked"&&(!saved.ready||postedLoading)) ? (
+          <div className={styles.carousel} aria-label="Loading listings" role="status">
             {[0, 1, 2].map((item) => <div key={item} className={styles.skeleton} />)}
           </div>
         ) : items.length ? (
@@ -248,11 +245,11 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
             className={styles.carousel}
             aria-label={`${tab === "posted" ? "Recently posted" : tab === "viewed" ? "Recently viewed" : "Liked"} listings`}
           >
-            {items.map((item) => (
+            {items.map((item,index) => (
               <article key={`${item.href}-${item.id}`} className={`${styles.card} relative`}><ListingHeart id={item.id} ownerId={item.ownerId}/><Link href={item.href} className="block">
                 <div className={styles.media}>
                   {item.image ? (
-                    <LoadLinkImage src={item.image} alt={item.title} className="h-full w-full object-cover" />
+                    <LoadLinkImage src={item.image} alt={item.title} loading={index<2?"eager":"lazy"} sizes="(max-width: 767px) 77vw, 285px" className="h-full w-full object-cover" />
                   ) : (
                     <div className={styles.noImage}>No listing photo</div>
                   )}
@@ -267,8 +264,8 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
           </div>
         ) : (
           <div className={styles.empty}>
-            <strong>Nothing here yet</strong>
-            <p>{emptyCopy}</p>
+            <strong>{tab==="liked"?"No liked posts yet":"Nothing here yet"}</strong>
+            <p>{tab==="liked"&&(!catalogReady||saved.error)?"Liked posts could not be loaded. Reopen the page to try again.":emptyCopy}</p>
             {tab === "liked" ? <Link href="/jobs">Browse listings</Link> : null}
           </div>
         )}

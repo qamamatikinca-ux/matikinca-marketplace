@@ -295,9 +295,9 @@ export default function PostContractPage() {
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
       <section className="mx-auto max-w-3xl px-4 pb-16 pt-7 sm:px-5 sm:pt-10">
         <div className="mb-6"><p className={`text-[10px] font-black uppercase tracking-[.14em] ${muted}`}>Contract opportunity</p><h1 className="mt-2 text-[38px] font-black tracking-[-.055em] sm:text-[46px]">Post a contract</h1><p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>A contract has different requirements from a once-off job. Add the business, scope, operating period and commercial details clearly.</p></div>
-        {(step>1&&!party)||identityNeeded?<PostingPartySetup level="full" onReady={next=>{setParty(next);setCompanyName(next.name);setContactName(next.legalName);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
-          <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 6</span><span>{labels[step - 1]}</span></div>
-          <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className={darkMode ? "h-full rounded-full bg-white transition-[width]" : "h-full rounded-full bg-black transition-[width]"} style={{ width: `${Math.round(step * 100 / 6)}%` }} /></div>
+          <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 6</span><span>{(step>1&&!party)||identityNeeded?"Posting account":labels[step - 1]}</span></div>
+          <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className="h-full rounded-full bg-[#f6b800] transition-[width]" style={{ width: `${Math.round(step * 100 / 6)}%` }} /></div>
+        {(step>1&&!party)||identityNeeded?<PostingPartySetup darkMode={darkMode} level="full" onReady={next=>{setParty(next);setCompanyName(next.name);setContactName(next.legalName);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
             {step === 1 ? <PostingIntentCards value={intentChosen?postingIntent:null} darkMode={darkMode} onChange={(next)=>{setPostingIntent(next);setIntentChosen(true);setMessage("")}}/> : null}
             {step === 2 ? <div className="grid gap-4">
@@ -308,14 +308,14 @@ export default function PostContractPage() {
                 <Field label="Contact person"><input type="text" value={contactName} readOnly placeholder="Full name" className={input}/></Field>
                 <Field label="Contact number"><input value={contact} readOnly type="tel" inputMode="numeric" autoComplete="tel" placeholder="0821234567" className={input}/></Field>
               </div>
-              <button type="button" onClick={()=>setParty(null)} className="text-left text-xs font-semibold underline">Change posting account</button>
+              <button type="button" onClick={()=>setParty(null)} className="text-left text-xs font-semibold">Change posting account</button>
               {party?.kind==="organisation"?<div className={`rounded-[16px] border p-3 ${darkMode?"border-white/15":"border-black/10"}`}>
                 <label className="block text-xs font-bold">Business cover photo — optional
                   <span className="mt-1 block text-[11px] font-normal opacity-60">Shown with your business details on this contract. No image is displayed if skipped.</span>
                   <input type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseBusinessCover} className="mt-3 block w-full text-xs"/>
                 </label>
                 {businessCoverPreview?<div className="mt-3"><LoadLinkImage src={businessCoverPreview} alt="Business cover preview" className="h-24 w-full rounded-lg object-cover"/>
-                  <button type="button" onClick={()=>{setBusinessCover(null);setBusinessCoverPreview("")}} className="mt-2 text-xs font-bold underline">Remove image</button>
+                  <button type="button" onClick={()=>{setBusinessCover(null);setBusinessCoverPreview("")}} className="mt-2 text-xs font-bold">Remove image</button>
                 </div>:null}
               </div>:null}
             </div>:null}

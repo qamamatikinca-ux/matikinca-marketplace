@@ -14,7 +14,7 @@ const synonymGroups: string[][] = [
 ];
 
 export function normaliseSearch(value: string) {
-  return value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  return value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").replace(/\bsuper\s+links?\b/g,"superlink").replace(/\binter\s+links?\b/g,"interlink").replace(/\blow\s+beds?\b/g,"lowbed").replace(/\bcode\s*14\b/g,"ec").trim();
 }
 
 // Only correct established high-confidence logistics misspellings; preserve other terms.
@@ -22,6 +22,10 @@ const SEARCH_TERM_CORRECTIONS: Record<string, string> = {
   mercedez: "mercedes",
   mobille: "mobile",
   tiper: "tipper",
+  superlnk: "superlink",
+  superlik: "superlink",
+  tautlner: "tautliner",
+  refridgerated: "refrigerated",
   joburg: "johannesburg",
   jozi: "johannesburg",
 };
@@ -43,7 +47,7 @@ export function expandToken(token: string) {
 
 export function tokenMatches(searchable: string, token: string) {
   const clean = normaliseSearch(searchable);
-  return expandToken(token).some((candidate) => clean.includes(candidate));
+  return expandToken(token).some((candidate) => candidate.length<=2 ? clean.split(/\s+/).includes(candidate) : clean.includes(candidate));
 }
 
 export function flexibleMatch(searchable: string, query: string) {

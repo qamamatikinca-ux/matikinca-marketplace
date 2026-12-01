@@ -317,12 +317,13 @@ export default function LoadLinkReleaseCompletion20260821() {
 
   useEffect(() => {
     scanBindings();
-    const observer = new MutationObserver(() => scanBindings());
+    let frame=0;
+    const schedule=()=>{if(frame)return;frame=window.requestAnimationFrame(()=>{frame=0;scanBindings();});};
+    const observer = new MutationObserver(schedule);
     observer.observe(document.body, { childList: true, subtree: true });
-    const timer = window.setInterval(scanBindings, 1500);
     return () => {
       observer.disconnect();
-      window.clearInterval(timer);
+      if(frame)window.cancelAnimationFrame(frame);
     };
   }, [scanBindings]);
 

@@ -26,7 +26,7 @@ const VehicleMarketplaceHub = dynamic(() => import("@/components/VehicleMarketpl
 
 type EntryMode = "vehicle" | "mobile-unit" | "";
 type ListingPackage = "standard" | "pro" | "dealer";
-type DealerPostingGate = "review" | "setup" | "changes" | null;
+type DealerPostingGate = "review" | "setup" | "changes" | "classification" | null;
 
 const entitledPlanStates = new Set(["active", "trial", "trialing", "grace_period", "cancelled"]);
 
@@ -109,7 +109,7 @@ export default function ListYourVehiclePage() {
           entitledPlanStates.has(String(intelligence.plan_state)) &&
           !intelligence.capabilities.can_post_vehicle
         ) {
-          const gate: DealerPostingGate = !intelligence.dealer_profile_id
+          const gate: DealerPostingGate = !intelligence.seller_kind ? "classification" : !intelligence.dealer_profile_id
             ? "setup"
             : /rejected|changes/i.test(String(intelligence.dealer_status))
               ? "changes"
@@ -174,12 +174,12 @@ export default function ListYourVehiclePage() {
   }
 
   if (dealerPostingGate) {
-    const title = dealerPostingGate === "setup"
+    const title = dealerPostingGate === "classification" ? "Choose your seller type" : dealerPostingGate === "setup"
       ? "Set up your dealership before posting."
       : dealerPostingGate === "changes"
         ? "Your dealership needs changes before stock can go live."
         : "Your dealership is being reviewed.";
-    const detail = dealerPostingGate === "setup"
+    const detail = dealerPostingGate === "classification" ? "Choose whether you sell your own vehicles, operate a fleet or represent a dealership." : dealerPostingGate === "setup"
       ? "Complete your dealership information before publishing stock."
       : dealerPostingGate === "changes"
         ? "Open Dealer to review the changes required before publishing stock."
@@ -195,7 +195,7 @@ export default function ListYourVehiclePage() {
             <p className="mt-4 text-sm font-semibold leading-6 opacity-55">{detail}</p>
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               <Link href="/list-your-vehicle#vehicle-marketplace" className="flex min-h-[54px] items-center justify-center rounded-full bg-[#f6b800] px-5 text-xs font-black text-black">Browse marketplace</Link>
-              <Link href="/dealer" className="flex min-h-[54px] items-center justify-center rounded-full border border-[#f6b800] px-5 text-xs font-black text-[#f6b800]">Open Dealer</Link>
+              <Link href="/dealer" className="flex min-h-[54px] items-center justify-center rounded-full border border-[#f6b800] px-5 text-xs font-black text-[#f6b800]">{dealerPostingGate==="classification"?"Choose seller type":"Open Dealer"}</Link>
             </div>
           </div>
         </section>
