@@ -287,7 +287,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       setSignedIn(true);
       try{setAccountIdentity(await getMyIdentityAccess());setIdentityError(false);}catch{setIdentityError(true);}
       void syncAccountState().catch(() => undefined);
-      setPostedBy(String(user.user_metadata?.full_name || user.user_metadata?.name || ""));
+      const intelligence=await getLoadLinkIntelligence().catch(()=>null);
+      if(intelligence?.seller_kind==="independent"||intelligence?.seller_kind==="fleet")setSellerType("private");
 
       const params = new URLSearchParams(window.location.search);
       const requestedPlan = params.get("plan");
@@ -322,6 +323,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   }, [router]);
 
   useEffect(()=>{if(!signedIn)return;let active=true;const sync=()=>void getMyIdentityAccess().then(value=>{if(active){setAccountIdentity(value);setIdentityError(false);}}).catch(()=>{if(active)setIdentityError(true);});window.addEventListener("focus",sync);return()=>{active=false;window.removeEventListener("focus",sync);};},[signedIn]);
+  useEffect(()=>{if(!draftHydrated||!accountIdentity?.full||dealerPost)return;setPostedBy(accountIdentity.legalName||"");if(accountIdentity.contactNumber)setContactNumber(accountIdentity.contactNumber);},[draftHydrated,accountIdentity,dealerPost]);
   useEffect(() => {
     if (!signedIn) return;
     let active = true;
@@ -343,7 +345,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       setRestoringDraftPhotos(Boolean(d));
       if (!d) { setWizardStep(0); setDraftHydrated(true); return; }
       setWizardStep(readVehicleWizardStep());
-      setSellerType(d.sellerType || "private"); setVehicleCategory(d.vehicleCategory || null); setVehicleSubtype(d.vehicleSubtype || "");
+      setSellerType(dealerPost?"dealership":"private"); setVehicleCategory(d.vehicleCategory || null); setVehicleSubtype(d.vehicleSubtype || "");
       setYear(d.year || 2026); setBrand(d.brand || ""); setModelName(d.modelName || ""); setModelConfirmed(Boolean(d.modelConfirmed));
       setTitle(d.title || ""); setCity(d.city || "Johannesburg"); setBodyType(d.bodyType || ""); setTransmission(d.transmission || "");
       setFuelType(d.fuelType || ""); setAxleConfiguration(d.axleConfiguration || ""); setRegistrationNumber(d.registrationNumber || "");
@@ -352,8 +354,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       setEngineCondition(d.engineCondition||"Not assessed");setTyreCondition(d.tyreCondition||"Not assessed");
       setAccidentHistory(d.accidentHistory||"Not disclosed");setLastServiceDate(d.lastServiceDate||"");
       setRoadworthyStatus(d.roadworthyStatus||"Not confirmed");setFuelUseL100(d.fuelUseL100||""); setGvmKg(d.gvmKg || "");
-      setPayloadKg(d.payloadKg || ""); setRate(d.rate || ""); setOfferMode(d.offerMode || "sale"); setRentalRate(d.rentalRate || ""); setRentalPeriod(d.rentalPeriod || "month"); setSpecA(d.specA || ""); setSpecB(d.specB || ""); setSpecC(d.specC || ""); setSpecD(d.specD || ""); setPostedBy(d.postedBy || ""); setContactNumber(d.contactNumber || "");
-      setWhatsappNumber(d.whatsappNumber || ""); setDescription(d.description || ""); setConfirmOwnership(Boolean(d.confirmOwnership));
+      setPayloadKg(d.payloadKg || ""); setRate(d.rate || ""); setOfferMode(d.offerMode || "sale"); setRentalRate(d.rentalRate || ""); setRentalPeriod(d.rentalPeriod || "month"); setSpecA(d.specA || ""); setSpecB(d.specB || ""); setSpecC(d.specC || ""); setSpecD(d.specD || ""); 
+       setDescription(d.description || ""); setConfirmOwnership(Boolean(d.confirmOwnership));
       setConfirmAccuracy(Boolean(d.confirmAccuracy)); setSelectedPlan(entryMode ? initialPackage : d.selectedPlan || initialPackage); setPackageType(entryMode ? initialPackage : d.packageType || "standard");
       setListingIntent(d.vehicleCategory === "mobile_unit" ? "mobile_unit" : "vehicle");
       setListingFlowOpen(true);
@@ -367,7 +369,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
 
   useEffect(() => {
     if (!listingFlowOpen || !vehicleCategory || !draftHydrated || !signedIn || !accountIdentity?.full) return;
-    const draft = { updatedAt: Date.now(), entryMode: entryMode || "vehicle", sellerType, vehicleCategory, vehicleSubtype, year, brand, modelName, modelConfirmed, title, city, bodyType, transmission, fuelType, axleConfiguration, registrationNumber, vin, engineNumber, odometerKm, previousOwners, condition, serviceHistory, engineCondition, tyreCondition, accidentHistory, lastServiceDate, roadworthyStatus, fuelUseL100, gvmKg, payloadKg, rate, offerMode, rentalRate, rentalPeriod, specA, specB, specC, specD, postedBy, contactNumber, whatsappNumber, description, confirmOwnership, confirmAccuracy, selectedPlan, packageType, submissionId: submissionIdRef.current || "" };
+    const draft = { updatedAt: Date.now(), entryMode: entryMode || "vehicle", sellerType, vehicleCategory, vehicleSubtype, year, brand, modelName, modelConfirmed, title, city, bodyType, transmission, fuelType, axleConfiguration, registrationNumber, vin, engineNumber, odometerKm, previousOwners, condition, serviceHistory, engineCondition, tyreCondition, accidentHistory, lastServiceDate, roadworthyStatus, fuelUseL100, gvmKg, payloadKg, rate, offerMode, rentalRate, rentalPeriod, specA, specB, specC, specD, description, confirmOwnership, confirmAccuracy, selectedPlan, packageType, submissionId: submissionIdRef.current || "" };
     const persist = () => {
       try {
         if (!listingSubmittedRef.current && localStorage.getItem(VEHICLE_DRAFT_OWNER_KEY) === draftOwnerRef.current) {
@@ -379,7 +381,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     const timer = window.setTimeout(persist, 150);
     window.addEventListener("pagehide", persist);
     return () => { window.clearTimeout(timer); window.removeEventListener("pagehide", persist); persist(); };
-  }, [draftHydrated, signedIn, accountIdentity?.full, sellerType, vehicleCategory, vehicleSubtype, year, brand, modelName, modelConfirmed, title, city, bodyType, transmission, fuelType, axleConfiguration, registrationNumber, vin, engineNumber, odometerKm, previousOwners, condition, serviceHistory, engineCondition, tyreCondition, accidentHistory, lastServiceDate, roadworthyStatus, fuelUseL100, gvmKg, payloadKg, rate, offerMode, rentalRate, rentalPeriod, specA, specB, specC, specD, postedBy, contactNumber, whatsappNumber, description, confirmOwnership, confirmAccuracy, selectedPlan, packageType]);
+  }, [draftHydrated, signedIn, accountIdentity?.full, sellerType, vehicleCategory, vehicleSubtype, year, brand, modelName, modelConfirmed, title, city, bodyType, transmission, fuelType, axleConfiguration, registrationNumber, vin, engineNumber, odometerKm, previousOwners, condition, serviceHistory, engineCondition, tyreCondition, accidentHistory, lastServiceDate, roadworthyStatus, fuelUseL100, gvmKg, payloadKg, rate, offerMode, rentalRate, rentalPeriod, specA, specB, specC, specD, description, confirmOwnership, confirmAccuracy, selectedPlan, packageType]);
 
   useEffect(() => {
     if (vehicleCategory !== "truck" || !brand || !modelName) { setReferenceImage(null); return; }
@@ -441,7 +443,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   function choosePlan(plan: BusinessPlanId) {
     setSelectedPlan(plan);
     setPackageType(plan);
-    if (plan === "dealer") setSellerType("dealership");
+    // A Dealer package does not make an independent owner a dealership.
     setMessage("");
     requestAnimationFrame(() => document.getElementById("vehicle-type")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
@@ -747,6 +749,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Your sign-in session could not be confirmed.");
       const identity=await getMyIdentityAccess();if(!identity.full){setAccountIdentity(identity);return;}
+      if(!dealerPost&&!identity.contactLocked){await supabase.rpc("loadlink_save_identity_contact",{p_phone:contactNumber.trim()}).then(({error})=>{if(error)throw error;});setAccountIdentity(await getMyIdentityAccess());}
       const intelligence = await getLoadLinkIntelligence();
       const effectivePackage: "standard"|"pro"|"dealer" = intelligence.capabilities.can_post_vehicle
         && intelligence.plan === "dealer" ? "dealer"
@@ -1045,22 +1048,6 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
 
       {listingFlowOpen && listingIntent && !signedIn ? <section id="vehicle-listing-form" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-8 md:px-6"><div className={`loadlink-glass rounded-[24px] border p-6 text-center ${surface}`}><h2 className="text-3xl font-black tracking-[-.04em]">Sign in to list a vehicle</h2><p className={`mx-auto mt-3 max-w-xl text-sm font-semibold leading-6 ${muted}`}>Approved marketplace stock remains available below. Sign in when you are ready to create a truck, trailer or mobile-unit listing.</p><a href={loginHref(currentRelativePath())} className="mt-5 inline-flex h-12 items-center justify-center rounded-xl bg-[#f6b800] px-6 text-xs font-black uppercase tracking-[.1em] text-black">Sign in or create account</a></div></section> : null}
 
-      {listingFlowOpen && signedIn && listingIntent && !dealerPost && !selectedPlan ? (
-        <section id="vehicle-listing-form" className={`scroll-mt-24 border-b px-4 py-6 md:px-6 ${darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white"}`}>
-          <div className={`mx-auto max-w-6xl rounded-[24px] border p-5 md:flex md:items-center md:justify-between md:gap-8 md:p-6 ${darkMode ? "border-white/12 bg-[#111]" : "border-black/10 bg-[#faf8f2]"}`}>
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#b88900]">Seller type</p>
-              <h2 className="mt-2 text-2xl font-black tracking-[-0.035em]">Are you a dealership?</h2>
-              <p className={`mt-2 max-w-2xl text-sm font-semibold leading-6 ${muted}`}>Choose dealership to submit the required business documents and link approved stock to your public dealership page. Choose private seller for an individual listing.</p>
-            </div>
-            <div className="mt-5 grid shrink-0 grid-cols-2 gap-2 md:mt-0 md:min-w-[330px]">
-              <button type="button" onClick={() => { setSellerType("private"); if (selectedPlan === "dealer") { setSelectedPlan(null); setPackageType("standard"); } setMessage(""); }} className={`min-h-12 rounded-xl border px-4 text-xs font-black uppercase tracking-[0.1em] transition ${sellerType === "private" ? "border-[#f6b800] bg-[#f6b800] text-black" : darkMode ? "border-white/15 bg-black text-white" : "border-black/15 bg-white text-black"}`}>Private seller</button>
-              <button type="button" onClick={() => { setSellerType("dealership"); setMessage(""); }} className={`min-h-12 rounded-xl border px-4 text-xs font-black uppercase tracking-[0.1em] transition ${sellerType === "dealership" ? "border-[#f6b800] bg-[#f6b800] text-black" : darkMode ? "border-white/15 bg-black text-white" : "border-black/15 bg-white text-black"}`}>Yes, dealership</button>
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       {listingFlowOpen && signedIn && listingIntent && !selectedPlan ? <>
         <section className="mx-auto max-w-6xl px-4 pt-5"><button type="button" onClick={() => {setSelectedPlan("standard");setPackageType("standard");setSellerType("private");}} className="flex min-h-12 w-full items-center justify-center rounded-full border border-[#f6b800] bg-[#f6b800] px-4 text-sm font-black text-black">Standard — R14 per listing day</button><p className={`mt-2 text-center text-xs ${muted}`}>Two photos and five new listings monthly. Paid daily access required before submission.</p></section>
         <BusinessPlans darkMode={darkMode} selectable selectedPlan={null} onSelect={choosePlan} />
@@ -1245,7 +1232,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
 
             <section hidden={activeWizardStep !== 3} aria-hidden={activeWizardStep !== 3} data-loadlink-wizard-step="4" data-loadlink-wizard-active={activeWizardStep === 3 ? "true" : "false"} style={activeWizardStep !== 3 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="04" title="Contact and confirmation" description="Confirm the details before the product is added to LoadLink." />
-              <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7"><Field label={sellerType === "dealership" ? "Dealership / contact name" : "Owner / company name"}><input value={postedBy} onChange={(event) => setPostedBy(event.target.value)} className={inputClass} required /></Field><Field label="Contact number"><input value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="0821234567" className={inputClass} required /></Field><Field label="WhatsApp number — optional"><input value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} placeholder="0821234567" className={inputClass} /></Field><Field label="Selected plan"><div className={`${inputClass} flex items-center`}>{packageType === "standard" ? "Standard — R14 per active listing day" : selectedPlan === "pro" ? "Pro — daily vehicle charge included" : "Dealer — daily vehicle charge included"}</div></Field></div>
+              <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7"><Field label={sellerType === "dealership" ? "Dealership / contact name" : "Owner / company name"}><input value={postedBy} readOnly className={inputClass} required /></Field><Field label="Contact number"><input value={contactNumber} readOnly={dealerPost||accountIdentity?.contactLocked} onChange={(event) => setContactNumber(event.target.value.replace(/\D/g,"").slice(0,10))} type="tel" inputMode="tel" maxLength={10} placeholder="0821234567" className={inputClass} required /></Field><Field label="WhatsApp number — optional"><input value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} placeholder="0821234567" className={inputClass} /></Field><p className={`text-xs leading-5 md:col-span-2 ${muted}`}>{dealerPost?"Contact details come from your dealership profile.":"Your legal name is taken from your verified identity and cannot be edited here. Your contact number is locked once saved; contact LoadLink support for corrections."}</p><Field label="Selected plan"><div className={`${inputClass} flex items-center`}>{packageType === "standard" ? "Standard — R14 per active listing day" : selectedPlan === "pro" ? "Pro — daily vehicle charge included" : "Dealer — daily vehicle charge included"}</div></Field></div>
               <div className="border-t border-current/10 p-5 md:p-7">
                 <h3 className="text-base font-black">Listing checks</h3>
                 <p className={`mt-1 text-xs ${muted}`}>These checks help improve accuracy. They do not verify ownership or guarantee the vehicle&apos;s condition.</p>

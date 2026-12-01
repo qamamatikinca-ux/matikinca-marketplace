@@ -54,5 +54,5 @@ test("notification bubble cannot cover posting or verification forms", () => {
   assert.match(source,/if \(authLoading \|\| !signedIn \|\| formRoute/);
 });
 
-test("manual identity uses protected RPC and no SMS prerequisite",()=>{const source=read("app/verify/page.tsx");assert.match(source,/loadlink_submit_manual_identity/);assert.match(source,/p_document_number: documentNumber/);assert.doesNotMatch(source,/!user\.phone_confirmed_at\|\|!user\.phone/);assert.match(read("app/admin/verifications/page.tsx"),/loadlink_review_manual_identity/);});
+test("manual identity uses protected RPC and no SMS prerequisite",()=>{const source=read("app/verify/page.tsx");assert.match(source,/loadlink_submit_identity_with_contact/);assert.match(source,/p_document_number: documentNumber/);assert.doesNotMatch(source,/!user\.phone_confirmed_at\|\|!user\.phone/);assert.match(read("app/admin/verifications/page.tsx"),/loadlink_review_manual_identity/);});
 test("driver readiness requires email and current evidence, not unsupported OTP",()=>{assert.doesNotMatch(read("components/DriverVerificationPanel.tsx"),/verifyOtp|Send SMS code/);assert.match(read("lib/driverVerification.ts"),/emailVerified && value.identityReady/);});
