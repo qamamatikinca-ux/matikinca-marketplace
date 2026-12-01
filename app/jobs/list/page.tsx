@@ -312,7 +312,7 @@ export default function ListJobPage() {
   const labels = ["Need", "Date & location", "Details", "Contact", "Review"];
 
   return (
-    <main className={`min-h-screen ${page}`} style={{ backgroundImage: darkMode ? "radial-gradient(circle at 92% 12%,rgba(246,184,0,.07),transparent 26%)" : "radial-gradient(circle at 92% 10%,rgba(246,184,0,.10),transparent 24%)" }}>
+    <main className={`min-h-screen ${page}`}>
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
       <section className="mx-auto max-w-3xl px-4 pb-16 pt-7 sm:px-5 sm:pt-10">
         <div className="mb-6">
@@ -321,9 +321,9 @@ export default function ListJobPage() {
           <p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>{isContract ? "Add the opportunity in five clear steps." : "Job posting is free. Add what you need and when you need it."}</p>
         </div>
 
-        {(step>1&&!party)||identityNeeded?<PostingPartySetup level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
-          <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 5</span><span>{labels[step - 1]}</span></div>
+          <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 5</span><span>{(step>1&&!party)||identityNeeded?"Posting account":labels[step - 1]}</span></div>
           <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className="h-full rounded-full bg-[#f6b800] transition-[width] duration-300" style={{ width: `${step * 20}%` }} /></div>
+        {(step>1&&!party)||identityNeeded?<PostingPartySetup darkMode={darkMode} level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
 
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
             {step === 1 ? (
@@ -389,7 +389,7 @@ export default function ListJobPage() {
                   <Field label={party?.kind==="organisation"?"Organisation":"Your name"}><input value={postedBy} readOnly placeholder="Your name or company" className={input} /></Field>
                   <Field label="Contact number"><input value={contact} readOnly type="tel" inputMode="numeric" autoComplete="tel" placeholder="0821234567" className={input} /></Field>
                 </div>
-                <button type="button" onClick={()=>setParty(null)} className="mt-3 text-xs font-semibold underline">Change posting account</button>
+                <button type="button" onClick={()=>setParty(null)} className="mt-3 text-xs font-semibold">Change posting account</button>
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
                   <span className="text-xs font-black">Photos — optional</span>
                   <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>
@@ -445,5 +445,5 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Review({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {
-  return <div className="grid grid-cols-[88px_1fr_auto] items-center gap-3 px-4 py-3.5"><span className="text-[10px] font-black uppercase opacity-40">{label}</span><span className="min-w-0 truncate text-xs font-semibold">{value}</span><button type="button" onClick={onEdit} className="text-[10px] font-black text-[#a47700] underline underline-offset-4">Edit</button></div>;
+  return <div className="grid grid-cols-[88px_1fr_auto] items-center gap-3 px-4 py-3.5"><span className="text-[10px] font-black uppercase opacity-40">{label}</span><span className="min-w-0 truncate text-xs font-semibold">{value}</span><button type="button" onClick={onEdit} className="text-[10px] font-black text-[#a47700]">Edit</button></div>;
 }

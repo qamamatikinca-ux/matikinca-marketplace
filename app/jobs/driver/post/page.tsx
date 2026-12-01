@@ -35,7 +35,7 @@ function DriverVacancyForm(){
   const update=<K extends keyof VacancyInput>(key:K,value:VacancyInput[K])=>setForm(s=>({...s,[key]:value}));
   const page=darkMode?"bg-black text-white":"bg-[#f4efe3] text-black";
   const surface=darkMode?"border-white/15 bg-[#101010]":"border-black/10 bg-white";
-  const input=`mt-2 h-12 w-full rounded-[15px] border px-4 text-sm font-semibold outline-none focus:border-[#f6b800] ${darkMode?"border-white/20 bg-[#181818] text-white":"border-black/15 bg-[#fafafa] text-black"}`;
+  const input=`mt-2 h-12 w-full rounded-[15px] border px-4 text-base font-normal outline-none focus:border-[#f6b800] ${darkMode?"border-white/20 bg-[#181818] text-white":"border-black/15 bg-[#fafafa] text-black"}`;
   useEffect(()=>{let active=true;(async()=>{const {data:{user}}=await supabase.auth.getUser();
     if(!active)return;if(!user){router.replace(loginHref(`/jobs/driver/post?term=${term}`));return;}
     setAccountId(user.id);const key=`loadlink-driver-vacancy-draft:${user.id}:${term}`;
@@ -73,16 +73,16 @@ function DriverVacancyForm(){
   const field=(label:string,key:keyof VacancyInput,placeholder="",type="text")=><label className="block text-xs font-bold">{label}<input className={input} type={type} value={String(form[key])} placeholder={placeholder} onChange={e=>update(key as keyof VacancyInput,e.target.value as never)} /></label>;
   return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/>
     <section className="mx-auto max-w-3xl px-4 py-10 sm:px-5">
-      <Link href={term==="contract"?"/contracts/post":"/jobs/list"} className="text-xs font-semibold underline">Back to posting choices</Link>
-      <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">Post a driver {term==="contract"?"contract":"job"}</h1>
-      <p className="mt-2 text-sm opacity-70">Hire a professional driver for your truck or fleet. This is not a request for someone to supply a truck.</p>
-      {party?<p className="mt-6 text-xs font-bold opacity-65">Step {step} of 4</p>:null}
-      {party?<div className="mt-2 h-1 overflow-hidden rounded-full bg-black/10"><div className="h-full bg-[#f6b800]" style={{width:`${step*25}%`}}/></div>:null}
-      {ready&&(!party||identityNeeded)?<PostingPartySetup level={term==="contract"?"full":"basic"} onReady={next=>{setParty(next);update("company_name",next.name);setIdentityNeeded(null);setError("");}}/>:<form onSubmit={submit} className={`mt-5 space-y-5 rounded-[24px] border p-5 sm:p-7 ${surface}`}>
+      <Link href={term==="contract"?"/contracts/post":"/jobs/list"} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold"><span aria-hidden="true">←</span> Posting choices</Link>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Post a driver {term==="contract"?"contract":"job"}</h1>
+      <p className="mt-2 mb-5 text-sm opacity-70">Hire a driver for your truck or fleet.</p>
+      <div className="mb-3 flex justify-between text-xs font-semibold opacity-70"><span>Step {party&&!identityNeeded?step+1:1} of 5</span><span>{party&&!identityNeeded?["Role & location","Qualifications","Work & payment","Review"][step-1]:"Posting account"}</span></div>
+      <div className="mb-5 h-1 overflow-hidden rounded-full bg-current/10"><div className="h-full rounded-full bg-[#f6b800] transition-[width] duration-200" style={{width:`${(party&&!identityNeeded?step+1:1)*20}%`}}/></div>
+      {ready&&(!party||identityNeeded)?<PostingPartySetup darkMode={darkMode} level={term==="contract"?"full":"basic"} onReady={next=>{setParty(next);update("company_name",next.name);setIdentityNeeded(null);setError("");}}/>:<form onSubmit={submit} className={`space-y-5 rounded-[18px] border p-5 sm:p-7 ${surface}`}>
         {!ready?<p role="status">Loading your account…</p>:step===1?<div className="grid gap-4">
           <h2 className="text-xl font-black">Who are you hiring?</h2>
           <label className="block text-xs font-bold">{party?.kind==="organisation"?"Organisation":"Employer"}<input className={input} value={form.company_name} readOnly/></label>
-          <button type="button" onClick={()=>setParty(null)} className="text-left text-xs font-semibold underline">Change posting account</button>
+          <button type="button" onClick={()=>setParty(null)} className="text-left text-xs font-semibold">Change posting account</button>
           <label className="block text-xs font-bold">Driver position<PostingSelect required className={input} value={form.title} onChange={value=>update("title",value)} options={DRIVER_ROLES}/></label>
           <div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-bold">City or operating area<SouthAfricaLocationInput value={form.city} className={input} darkMode={darkMode} allowAllSouthAfrica={false} onChange={(value,selected)=>{setForm(old=>({...old,city:value,province:selected?.province||""}));}}/></label><label className="block text-xs font-bold">Province<PostingSelect required value={form.province} onChange={value=>update("province",value)} options={SOUTH_AFRICAN_PROVINCES} className={input}/></label></div>
           <label className="block text-xs font-bold">Engagement type<select className={input} value={form.employment_type} onChange={e=>update("employment_type",e.target.value as VacancyInput["employment_type"])}>
