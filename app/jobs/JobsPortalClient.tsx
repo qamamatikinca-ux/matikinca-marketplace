@@ -226,6 +226,15 @@ function saveViewedJob(job: JobListing) {
 }
 
 
+async function shareListing(job: JobListing) {
+  const url = `${window.location.origin}/listing/${job.id}`;
+  const data = { title: job.title, text: `${job.title} in ${job.city} on LoadLink`, url };
+  try {
+    if (navigator.share) await navigator.share(data);
+    else { await navigator.clipboard.writeText(url); window.alert("Listing link copied."); }
+  } catch { }
+}
+
 function reportListing(job: JobListing) {
   // The capture-phase ListingReportGuard submits authenticated listing reports
   // directly to moderation. This route is a real fallback, not a local-only save.
