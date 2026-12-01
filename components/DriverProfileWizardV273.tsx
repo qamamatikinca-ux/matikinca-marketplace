@@ -1,4 +1,5 @@
 "use client";
+import {PostingSelect, LICENCE_OPTIONS, DRIVER_ROLES} from "@/components/PostingSelect";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -360,7 +361,7 @@ export default function DriverProfileWizardV273() {
               <p className={`sm:col-span-2 text-sm leading-6 ${muted}`}>Add the documents that apply to your circumstances. Your identity and work authorisation documents are private and will be reviewed with your application.</p>
             </> : null}
             <Field label="Full name"><input className={input} value={form.full_name} onChange={(event) => field("full_name", event.target.value)} autoComplete="name" /></Field>
-            <Field label="Professional headline"><input className={input} value={form.headline} onChange={(event) => field("headline", event.target.value)} placeholder="Code 14 long-distance driver" /></Field>
+            <Field label="Professional headline"><PostingSelect className={input} value={form.headline} onChange={value=>field("headline",value)} options={DRIVER_ROLES}/></Field>
             <Field label="City or town"><SouthAfricaLocationInput className={input} value={form.city} onChange={(value, selected) => { field("city", value); if (selected?.province) field("province", selected.province); }} darkMode={darkMode} allowAllSouthAfrica={false} required /></Field>
             <Field label="Province"><select className={input} value={form.province} onChange={(event) => field("province", event.target.value)}><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}</select></Field>
             <Field label="Contact number"><input className={input} value={form.phone} onChange={(event) => field("phone", event.target.value)} inputMode="tel" autoComplete="tel" /></Field>
@@ -372,7 +373,7 @@ export default function DriverProfileWizardV273() {
           <StepTitle title="Driving experience" copy="Tell businesses what you can drive and where you have worked." muted={muted} />
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <Field label="Years of experience"><input className={input} type="number" min="0" max="60" value={form.years_experience} onChange={(event) => field("years_experience", Number(event.target.value))} /></Field>
-            <Field label="Licence code"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.licence_code} onChange={(event) => field("licence_code", event.target.value)} placeholder="e.g. EC / Code 14" /></Field>
+            <Field label="Licence code"><PostingSelect className={input} value={form.licence_code} onChange={value=>field("licence_code",value)} options={LICENCE_OPTIONS}/></Field>
             <Field label="Vehicle experience"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.vehicle_types} onChange={(event) => field("vehicle_types", event.target.value)} placeholder="Truck, tanker, refrigerated truck" /></Field>
             <Field label="Route experience"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.route_experience} onChange={(event) => field("route_experience", event.target.value)} placeholder="Gauteng, Durban, cross-border" /></Field>
             <Field label="Languages"><input className={input} type="text" inputMode="text" autoCapitalize="sentences" value={form.languages} onChange={(event) => field("languages", event.target.value)} placeholder="English, isiXhosa" /></Field>

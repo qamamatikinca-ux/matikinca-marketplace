@@ -1,5 +1,7 @@
 "use client";
-import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import PostingPartySetup, {type PostingParty} from "@/components/PostingPartySetup";
+import {PostingSelect, VEHICLE_OPTIONS, DRIVER_ROLES} from "@/components/PostingSelect";
+
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
@@ -10,6 +12,8 @@ import Link from "next/link";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { supabase } from "@/lib/supabaseClient";
+import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
+import {SOUTH_AFRICAN_PROVINCES} from "@/lib/southAfricaLocations";
 import { loginHref } from "@/lib/auth";
 
 type VacancyInput = {
@@ -27,7 +31,7 @@ function DriverVacancyForm(){
   const term=query.get("term")==="contract"?"contract":"job";
   const [step,setStep]=useState(1);const [form,setForm]=useState<VacancyInput>(EMPTY);
   const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
-  const [accountId,setAccountId]=useState("");
+  const [accountId,setAccountId]=useState("");const [party,setParty]=useState<PostingParty|null>(null);
   const update=<K extends keyof VacancyInput>(key:K,value:VacancyInput[K])=>setForm(s=>({...s,[key]:value}));
   const page=darkMode?"bg-black text-white":"bg-[#f4efe3] text-black";
   const surface=darkMode?"border-white/15 bg-[#101010]":"border-black/10 bg-white";
@@ -42,13 +46,13 @@ function DriverVacancyForm(){
   })();return()=>{active=false}},[router,term]);
   useEffect(()=>{if(accountId&&ready)localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify(form))},[accountId,term,form,ready]);
   function validate(current:number){
-    if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()))return "Enter the company name, role title and location.";
+    if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()))return "Enter the company name, role title and location.";
     if(current===2&&(!form.licence_code||!Number.isInteger(Number(form.min_years_experience))||Number(form.min_years_experience)<0||Number(form.min_years_experience)>60))return "Confirm the licence and valid experience requirement.";
     if(current===3&&form.description.trim().length<20)return "Describe the duties and employment requirements (at least 20 characters).";
     return "";
   }
   function next(){const problem=validate(step);if(problem){setError(problem);return;}setError("");setStep(s=>Math.min(4,s+1))}
-  async function submit(event:FormEvent){event.preventDefault();if(busy||!accountId)return;
+  async function submit(event:FormEvent){event.preventDefault();if(busy||!accountId||!party||identityNeeded)return;
     for(const stage of [1,2,3]){const problem=validate(stage);if(problem){setStep(stage);setError(problem);return;}}
     setBusy(true);setError("");
     try{
@@ -72,14 +76,14 @@ function DriverVacancyForm(){
       <Link href={term==="contract"?"/contracts/post":"/jobs/list"} className="text-xs font-semibold underline">Back to posting choices</Link>
       <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">Post a driver {term==="contract"?"contract":"job"}</h1>
       <p className="mt-2 text-sm opacity-70">Hire a professional driver for your truck or fleet. This is not a request for someone to supply a truck.</p>
-      <p className="mt-6 text-xs font-bold opacity-65">Step {step} of 4</p>
-      <div className="mt-2 h-1 overflow-hidden rounded-full bg-black/10"><div className="h-full bg-[#f6b800]" style={{width:`${step*25}%`}}/></div>
-      <form onSubmit={submit} className={`mt-5 space-y-5 rounded-[24px] border p-5 sm:p-7 ${surface}`}>
+      {party?<p className="mt-6 text-xs font-bold opacity-65">Step {step} of 4</p>:null}
+      {party?<div className="mt-2 h-1 overflow-hidden rounded-full bg-black/10"><div className="h-full bg-[#f6b800]" style={{width:`${step*25}%`}}/></div>:null}
+      {ready&&(!party||identityNeeded)?<PostingPartySetup level={term==="contract"?"full":"basic"} onReady={next=>{setParty(next);update("company_name",next.name);setIdentityNeeded(null);setError("");}}/>:<form onSubmit={submit} className={`mt-5 space-y-5 rounded-[24px] border p-5 sm:p-7 ${surface}`}>
         {!ready?<p role="status">Loading your account…</p>:step===1?<div className="grid gap-4">
           <h2 className="text-xl font-black">Who are you hiring?</h2>
-          {field("Company or employer name","company_name","Business name")}
-          {field("Driver position","title","e.g. Code EC Superlink Driver")}
-          <div className="grid gap-4 sm:grid-cols-2">{field("City or operating area","city","Johannesburg")}{field("Province","province","Gauteng")}</div>
+          <label className="block text-xs font-bold">{party?.kind==="organisation"?"Organisation":"Employer"}<input className={input} value={form.company_name} readOnly/></label>
+          <label className="block text-xs font-bold">Driver position<PostingSelect required className={input} value={form.title} onChange={value=>update("title",value)} options={DRIVER_ROLES}/></label>
+          <div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-bold">City or operating area<SouthAfricaLocationInput value={form.city} className={input} darkMode={darkMode} allowAllSouthAfrica={false} onChange={(value,selected)=>{setForm(old=>({...old,city:value,province:selected?.province||""}));}}/></label><label className="block text-xs font-bold">Province<PostingSelect required value={form.province} onChange={value=>update("province",value)} options={SOUTH_AFRICAN_PROVINCES} className={input}/></label></div>
           <label className="block text-xs font-bold">Engagement type<select className={input} value={form.employment_type} onChange={e=>update("employment_type",e.target.value as VacancyInput["employment_type"])}>
             <option value="permanent">Permanent employment</option><option value="fixed_term">Fixed-term employment</option>
             <option value="temporary">Temporary work</option><option value="contract">Contract engagement</option>
@@ -90,7 +94,7 @@ function DriverVacancyForm(){
             {LICENSES.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
           <label className="flex items-center gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" checked={form.requires_prdp} onChange={e=>update("requires_prdp",e.target.checked)}/>PrDP required for this role</label>
           {field("Minimum years of experience","min_years_experience","3","number")}
-          {field("Vehicle type or configuration","vehicle_type","e.g. Superlink, Tautliner")}
+          <label className="block text-xs font-bold">Vehicle type or configuration<PostingSelect value={form.vehicle_type} onChange={value=>update("vehicle_type",value)} options={VEHICLE_OPTIONS} className={input}/></label>
           <p className="text-xs opacity-65">Driver credentials are reviewed through existing LoadLink Driver Profiles. Uploading a document does not automatically verify it.</p>
         </div>:step===3?<div className="grid gap-4">
           <h2 className="text-xl font-black">Work and payment arrangements</h2>
@@ -101,15 +105,15 @@ function DriverVacancyForm(){
         </div>:<div className="grid gap-3">
           <h2 className="text-xl font-black">Review driver opportunity</h2>
           {([["Position",form.title],["Company",form.company_name],["Location",form.city+", "+form.province],["Licence",form.licence_code],["PrDP",form.requires_prdp?"Required":"Not specified as required"],["Experience",form.min_years_experience+" years"],["Vehicle",form.vehicle_type||"Not specified"],["Pay",form.pay_terms||"To be discussed"],["Duties",form.description]] as const).map(([label,value])=><div key={label} className="border-b border-current/10 py-2 text-sm"><span className="font-semibold opacity-55">{label}:</span> <span className="font-medium">{value}</span></div>)}
-          <p className="text-xs opacity-65">This advert will identify your business as the poster. It is not an endorsement or employment guarantee from LoadLink.</p>
+          <p className="text-xs opacity-65">This advert will identify you or your organisation as the poster. It is not an endorsement or employment guarantee from LoadLink.</p>
         </div>}
         {error?<p role="alert" className="rounded-xl border border-red-500/30 p-3 text-xs font-bold text-red-600">{error}</p>:null}
         <div className="flex gap-3">{step>1?<button type="button" className="h-12 rounded-xl border border-current/20 px-5 text-sm font-bold" onClick={()=>{setStep(s=>s-1);setError("")}}>Back</button>:null}
           {step<4?<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black" type="button" onClick={next} disabled={!ready}>Continue</button>
           :<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black disabled:opacity-50" type="submit" disabled={busy}>{busy?"Publishing…":"Publish driver opportunity"}</button>}
         </div>
-      {identityNeeded?<IdentityRequirementPanel level={term==="contract"?"full":"basic"} access={identityNeeded} onReady={()=>setIdentityNeeded(null)}/>:null}<SensitiveInformationNotice purpose="business" />
-          </form>
+      {step===1?<SensitiveInformationNotice purpose="listing"/>:null}
+          </form>}
     </section>
   </main>;
 }

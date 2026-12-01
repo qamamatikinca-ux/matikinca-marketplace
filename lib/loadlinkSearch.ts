@@ -36,6 +36,7 @@ export const loadLinkSitePages: SearchResult[] = [
   { id: "page-list-vehicle", label: "List a commercial vehicle", meta: "Truck, trailer or mobile-unit listing", href: "/list-your-vehicle", searchable: "sell list vehicle truck trailer mobile unit advertise post", scope: "page", priority: 88 },
   { id: "page-messages", label: "Messages", meta: "LoadLink conversations", href: "/messages", searchable: "messages chat conversation voice notes attachments contact", scope: "page", priority: 80 },
   { id: "page-notifications", label: "Notifications", meta: "Approvals, messages and account updates", href: "/notifications", searchable: "notifications alerts approval rejected messages updates", scope: "page", priority: 80 },
+  { id: "page-liked-posts", label: "Liked posts", meta: "Saved marketplace listings", href: "/account/liked-posts", searchable: "liked posts saved favourites favorite heart listings", scope: "page", priority: 80 },
   { id: "page-my-posts", label: "My posts", meta: "Manage your listings", href: "/my-posts", searchable: "my posts listings edit delete manage status analytics", scope: "page", priority: 82 },
   { id: "page-dealer", label: "Dealership centre", meta: "Manage dealership profile and stock", href: "/dealer", searchable: "dealer dealership centre inventory stock add post business", scope: "page", priority: 82 },
   { id: "page-packages", label: "Packages", meta: "Manual, Pro and Dealer plans", href: "/packages", searchable: "packages pricing pro premium dealer upgrade subscription", scope: "page", priority: 78 },

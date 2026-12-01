@@ -354,7 +354,8 @@ export default function LoadLinkInteractionSystem() {
         if (!element.closest('[data-loadlink-datalist-menu="true"]')) setSuggestionTarget(null);
         return;
       }
-      if (element.type === "tel") element.inputMode = "tel";
+      if (element.dataset.loadlinkNumericKeypad==="true") element.inputMode="numeric";
+      else if (element.type === "tel") element.inputMode = "tel";
       if (element.type === "number" && !element.inputMode) {
         const step = element.step || "";
         element.inputMode = step && step !== "1" ? "decimal" : "numeric";
