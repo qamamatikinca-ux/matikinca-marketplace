@@ -33,9 +33,9 @@ test("mobile gallery return preserves the step for the original owner and submis
 test("uploading or scanning photos does not observe all descendant mutations or reset the wizard",()=>{
  const wizard=read("components/LoadLinkVehicleWizardController20260825.tsx");
  assert.match(wizard,/saveVehicleWizardStep\(activeStep\)/);
- assert.match(wizard,/readVehicleWizardStep\(\)/);
- assert.match(wizard,/subtree: false/);
- assert.doesNotMatch(wizard,/observer\.observe\([^;]*subtree: true/);
+ assert.doesNotMatch(wizard,/MutationObserver/);
+ assert.match(read("app/list-your-vehicle/LegacyVehicleListingPage.tsx"),/setWizardStep\(readVehicleWizardStep\(\)\)/);
+ assert.match(read("app/list-your-vehicle/LegacyVehicleListingPage.tsx"),/hidden=\{activeWizardStep !== 2\}/);
  const upload=read("app/list-your-vehicle/LegacyVehicleListingPage.tsx");
  assert.match(upload,/const combined = \[\.\.\.vehiclePhotos, \.\.\.preparedFiles\]/);
  assert.match(upload,/saveVehiclePhotoDraft\(/);
