@@ -1,4 +1,6 @@
 "use client";
+import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import { conversationStarters, type PostContext } from "@/lib/conversationStarters";
 
@@ -492,6 +494,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [applicationIdentityNeeded,setApplicationIdentityNeeded]=useState<IdentityAccess|null>(null);
   const [connectionRetry, setConnectionRetry] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -1373,6 +1376,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
     try {
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Please sign in to send your application.");
+      const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,draft.kind==="contract"?"full":"basic")){setApplicationIdentityNeeded(identity);return;}setApplicationIdentityNeeded(null);
       const result = await supabase.rpc("send_listing_guest_application", {
         p_thread_id: selectedConversation.id,
         p_access_key: selectedConversation.accessKey,
@@ -2347,6 +2351,7 @@ ${message}` : message)}
                   <JobTimingToast listingId={selectedConversation.listing_id} conversationId={selectedConversation.id} listingTitle={selectedConversation.listing_title} darkMode={darkMode} onFollowUp={(message) => updateTyping(message)} />
                 </div>
               ) : null}
+              {applicationIdentityNeeded&&pendingApplication?<IdentityRequirementPanel level={pendingApplication.kind==="contract"?"full":"basic"} access={applicationIdentityNeeded} onReady={()=>setApplicationIdentityNeeded(null)}/>:null}
               {pendingApplication && selectedConversation?.role === "buyer" &&
                 pendingApplication.listing_id === selectedConversation.listing_id ? (
                 <section data-loadlink-application-composer="true"

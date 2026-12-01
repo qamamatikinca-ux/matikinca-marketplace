@@ -1,6 +1,7 @@
 "use client";
+
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import {useCallback,useEffect,useRef,useState} from "react";
-import Link from "next/link";
 import {loadFaceGuidance} from "@/lib/faceComparison";
 import {checkDriverFrame,updateDriverHold,type Hold} from "@/lib/driverCapture";
 import {cameraFailureText,selectRecordingMime,waitForCameraFrame,waitForCameraPreview,recordedVideoMimeType} from "@/lib/vehicleFaceCamera";
@@ -177,7 +178,7 @@ export default function VehicleSellerCameraCheck({darkMode,disabled,onChange}:Pr
     <p className="mt-2 text-xs leading-5 opacity-70">
       Scan your face using the front camera, or choose manual staff review if your phone does not support recording.
       Camera evidence is reviewed by authorised staff; this does not automatically identify you or prove liveness.
-      {" "}<Link href="/legal#verification-security" className="underline">Privacy information</Link>
+
     </p>
     <label className="mt-3 flex items-start gap-3 text-xs font-medium leading-5">
       <input type="checkbox" checked={consent} onChange={event=>{
@@ -226,5 +227,6 @@ export default function VehicleSellerCameraCheck({darkMode,disabled,onChange}:Pr
       Manual identity review selected. Your identity documents will be reviewed by staff. No automatic approval.
     </p>:null}
     {error?<p role="alert" className="mt-3 text-xs font-semibold leading-5 text-red-500">{error}</p>:null}
+    <SensitiveInformationNotice biometric />
   </section>;
 }

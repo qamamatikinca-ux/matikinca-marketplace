@@ -67,18 +67,24 @@ export default function AdminVerifications() {
         setMessage("A clear rejection reason is required.");
         return;
       }
-    } else if (!window.confirm("Approve this identity verification?")) {
-      return;
     }
 
     setBusyId(id);
     setMessage("");
     try {
-      const result = await supabase.rpc("review_verification", { request_id: id, decision, reason });
+      let result;
+      if(decision==="verified"){
+        const item=items.find(row=>row.id===id);
+        const number=window.prompt("After checking the original ID and selfie, enter the document number from the ID. Do not copy it from the applicant's message.")?.trim().toUpperCase();
+        if(!number)return;
+        const issuer=item?.id_type==="passport"?window.prompt("Enter the passport's two-letter issuing country code.")?.trim().toUpperCase():"ZA";
+        if(!issuer)return;
+        result=await supabase.rpc("loadlink_review_manual_identity",{p_request_id:id,p_document_number:number,p_issuer:issuer});
+      }else result=await supabase.rpc("review_verification", { request_id: id, decision, reason });
       if (result.error) throw result.error;
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The review could not be saved.");
+      setMessage(error && typeof error==="object" && "message" in error ? String(error.message) : "The review could not be saved.");
     } finally {
       setBusyId("");
     }

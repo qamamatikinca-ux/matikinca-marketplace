@@ -1,4 +1,6 @@
 "use client";
+
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import Link from "next/link";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import CameraExample from "@/components/CameraExample";
@@ -230,5 +232,6 @@ export default function DriverCameraCheck({ state, disabled, onSaved, onBusy }: 
   {stage === "review" || stage === "sending" ? <div className="mt-4 overflow-hidden rounded-2xl border border-current/15 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f6b800] text-black"><LoadLinkIcon name="check" size={20} /></span><div><h4 className="text-base font-bold">Movements complete</h4><p className="mt-1 text-xs opacity-60">Your camera is off.</p></div></div><dl className="mt-4 divide-y divide-current/10 text-sm"><div className="flex justify-between gap-3 py-3"><dt className="opacity-60">Head turns</dt><dd className="font-semibold">5 of 5 captured</dd></div><div className="flex justify-between gap-3 py-3"><dt className="opacity-60">ID comparison</dt><dd className="font-semibold">Staff review</dd></div></dl><p className="mt-2 text-xs leading-5 opacity-65">{comparisonNote ? "Your ID needs a manual comparison. Save your capture so the team can review it." : "The team will review your ID and capture before approval."}</p><button type="button" disabled={working} className={`${btn} mt-4 w-full`} onClick={() => void saveCapture()}>{stage === "sending" ? "Saving securely…" : "Save identity check"}</button><button type="button" disabled={working} onClick={cancel} className="mt-2 w-full rounded-full border border-current/15 px-5 py-3 text-xs font-semibold">Retake</button></div> : null}
 
   {error ? <div className="mt-4"><p role="alert" className="text-sm leading-6">{error}</p>{(Boolean(example) || /face in frame|light|lens|glare|steady|movements did|same face/i.test(error)) ? <><CameraExample current={example} />{camera === "user" ? <button type="button" disabled={disabled || !consent} onClick={() => { setCamera("environment"); void start("environment"); }} className="mt-3 w-full rounded-full border border-current/20 px-4 py-3 text-xs font-bold">Try the back camera</button> : null}</> : null}</div> : null}
+ <SensitiveInformationNotice biometric />
  </div>;
 }

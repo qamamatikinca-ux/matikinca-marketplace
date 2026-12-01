@@ -1,4 +1,5 @@
 "use client";
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -77,6 +78,7 @@ export default function AccountClosureRequestPage() {
           <button type="button" onClick={() => void submitRequest()} disabled={busy || Boolean(ticket)} className="min-h-12 rounded-xl bg-red-600 px-5 text-sm font-black text-white disabled:opacity-45">{ticket ? "Request received" : busy ? "Sending request…" : "Send account request"}</button>
           <Link href="/account/settings" className={`flex min-h-12 items-center justify-center rounded-xl border px-5 text-sm font-black ${darkMode ? "border-white/15" : "border-black/12"}`}>Keep my account</Link>
         </div>
+        <SensitiveInformationNotice purpose="account" />
       </div>
     </section>
   </main>;

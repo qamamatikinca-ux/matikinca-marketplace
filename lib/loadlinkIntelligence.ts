@@ -2,6 +2,7 @@
 
 import { supabase } from "@/lib/supabaseClient";
 
+export type SellerKind = "independent" | "fleet" | "dealership";
 export type LoadLinkPlan = "standard" | "pro" | "dealer";
 export type LoadLinkPlanState =
   | "standard" | "under_review" | "approved_for_payment" | "payment_pending"
@@ -29,6 +30,7 @@ export type LoadLinkIntelligenceState = {
   dealer_status?: string | null;
   dealer_profile_id?: string | null;
   dealer_ready?: boolean;
+  seller_kind?: SellerKind | null;
   driver_status?: string | null;
   capabilities: {
     can_post_vehicle: boolean;
@@ -119,4 +121,10 @@ export async function getPaystackManagementLink() {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(loadLinkHumanError(body?.error, "Plan management is not available right now."));
   return body as { link: string };
+}
+
+export async function chooseLoadLinkSellerKind(kind: SellerKind) {
+  const {error}=await supabase.rpc("loadlink_choose_seller_kind",{p_kind:kind});
+  if(error)throw new Error(loadLinkHumanError(error,"Your seller type could not be saved."));
+  window.dispatchEvent(new Event("loadlink-account-state-changed"));
 }

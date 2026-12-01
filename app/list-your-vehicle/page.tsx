@@ -107,7 +107,7 @@ export default function ListYourVehiclePage() {
         if (
           intelligence?.plan === "dealer" &&
           entitledPlanStates.has(String(intelligence.plan_state)) &&
-          !intelligence.dealer_ready
+          !intelligence.capabilities.can_post_vehicle
         ) {
           const gate: DealerPostingGate = !intelligence.dealer_profile_id
             ? "setup"
@@ -232,7 +232,7 @@ export default function ListYourVehiclePage() {
           </div>
         </section>;
       })() : null}
-      <div id="listing-form" className="scroll-mt-36"><LegacyVehicleListingPage key={draftDecision === "fresh" ? "fresh-draft" : "saved-draft"} entryMode={entryMode} initialPackage={initialPackage} resumeDraft={draftDecision !== "fresh"} embedded /></div>
+      {draftDecision !== "pending" ? <div id="listing-form" className="scroll-mt-36"><LegacyVehicleListingPage key={draftDecision === "fresh" ? "fresh-draft" : "saved-draft"} entryMode={entryMode} initialPackage={initialPackage} resumeDraft={draftDecision === "resume"} embedded /></div> : null}
       <style jsx global>{`
         [data-loadlink-vehicle-listing-shell="working-guided-flow-v11"] #vehicle-listing-form {
           padding-bottom: max(118px, calc(env(safe-area-inset-bottom) + 94px)) !important;

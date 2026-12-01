@@ -1,5 +1,6 @@
 "use client";
 
+import DealerSellerClassification from "@/components/DealerSellerClassification";
 import { VEHICLE_PLAN_RULES } from "@/lib/vehiclePlanBenefits";
 import { useEffect, useMemo, useState } from "react";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
@@ -56,7 +57,7 @@ const planDetails = {
     price: "R2 999",
     billing: "/ month",
     eyebrow: "Dealership",
-    description: "For dealerships that need a public showroom, inventory tools and a sales workspace.",
+    description: "For high-volume vehicle owners, fleets and dealerships. Public showroom access requires dealership approval.",
     features: DEALER_PLAN_BENEFITS,
   },
 } as const;
@@ -86,6 +87,7 @@ export default function PackagesPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<BusyAction>("");
   const [notice, setNotice] = useState("");
+  const [sellerChoice,setSellerChoice]=useState(false);
   const [tester, setTester] = useState(false);
 
   // The server decides eligibility: knowing an email is not sufficient.
@@ -281,6 +283,7 @@ export default function PackagesPage() {
         setNotice(fresh.account_reason || "This account cannot request a plan right now.");
         return;
       }
+      if(plan==="dealer"&&!fresh.seller_kind){setSellerChoice(true);return;}
       const freshPending = fresh.plan_request_state === "under_review" && (fresh.plan_request_plan === "pro" || fresh.plan_request_plan === "dealer")
         ? fresh.plan_request_plan
         : null;
@@ -454,6 +457,7 @@ export default function PackagesPage() {
           </section>
         ) : null}
 
+        {sellerChoice ? <div className="mt-5"><DealerSellerClassification darkMode={darkMode} onCancel={()=>setSellerChoice(false)} onSaved={()=>{setSellerChoice(false);void actSubscription("dealer");}} /></div> : null}
         {notice ? <div className={`mt-4 rounded-2xl border px-4 py-3 text-[12px] font-bold leading-5 ${softSurface}`} role="status" aria-live="polite">{notice}</div> : null}
 
         {tester ? <section className={`mt-5 rounded-[20px] border p-4 ${surface}`} aria-label="Internal package testing controls">

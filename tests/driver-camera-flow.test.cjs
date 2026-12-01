@@ -94,7 +94,7 @@ async function exerciseCamera(t, missing = false) {
  const component = load('components/DriverCameraCheck.tsx', id => {
   if (id === 'react') return react;
   if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-  if (id === 'next/link' || id.endsWith('/LoadLinkIcon') || id.endsWith('/CameraExample')) return () => null;
+  if (id === 'next/link' || id.endsWith('/LoadLinkIcon') || id.endsWith('/CameraExample') || id.endsWith('/SensitiveInformationNotice')) return () => null;
   if (id.endsWith('/cameraQuality')) return cameraQuality;
   if (id.endsWith('/supabaseClient')) return { supabase: {} };
   if (id.endsWith('/driverIdentityClient')) return { driverIdentityRequest: request };

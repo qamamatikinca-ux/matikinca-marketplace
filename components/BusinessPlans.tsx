@@ -1,5 +1,6 @@
 "use client";
 
+import DealerSellerClassification from "@/components/DealerSellerClassification";
 import { VEHICLE_PLAN_RULES } from "@/lib/vehiclePlanBenefits";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -39,7 +40,7 @@ const plans = [
     name: "Dealer",
     price: "R2 999",
     billing: "/month",
-    description: "For dealerships that need a public showroom, sales workspace and team tools.",
+    description: "For high-volume sellers, fleets and dealerships. Dealership showrooms require separate approval.",
     features: VEHICLE_PLAN_RULES.dealer.features,
   },
 ];
@@ -66,6 +67,7 @@ export default function BusinessPlans({
   const [state, setState] = useState<LoadLinkIntelligenceState | null>(null);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
+  const [sellerChoice,setSellerChoice]=useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
 
   useEffect(() => {
@@ -103,6 +105,7 @@ export default function BusinessPlans({
       }
       if (["blocked", "suspended"].includes(fresh.account_status)) throw new Error(fresh.account_reason || "This account cannot request a plan right now.");
 
+      if(plan==="dealer"&&!fresh.seller_kind){setSellerChoice(true);return;}
       const requestForPlan = fresh.plan_request_plan === plan;
       if (requestForPlan && ["approved_for_payment", "payment_pending", "payment_failed", "payment_syncing"].includes(String(fresh.plan_request_state)) && fresh.plan_request_id) {
         const payment = await startLoadLinkPayment(fresh.plan_request_id);
@@ -220,6 +223,7 @@ export default function BusinessPlans({
           </div>
         ) : null}
 
+        {sellerChoice ? <div className="mt-5"><DealerSellerClassification darkMode={darkMode} onCancel={()=>setSellerChoice(false)} onSaved={()=>{setSellerChoice(false);void act("dealer");}} /></div> : null}
         {notice ? <div role="status" className={`mt-4 rounded-[16px] border p-4 text-xs font-bold ${darkMode ? "border-white/10 bg-white/[.03]" : "border-black/10 bg-white"}`}>{notice}</div> : null}
       </div>
     </section>

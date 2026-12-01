@@ -1,4 +1,8 @@
 "use client";
+import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
+
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import DocumentUpload from "@/components/DocumentUpload";
 import LoadLinkImage from "@/components/LoadLinkImage";
@@ -8,7 +12,7 @@ import dynamic from "next/dynamic";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import LoadLinkVehicleWizardController20260825 from "@/components/LoadLinkVehicleWizardController20260825";
-import { VEHICLE_DRAFT_OWNER_KEY, readVehicleDraft, clearVehicleDraft, scopeVehicleDraft, isVehicleDraftActiveInTab, markVehicleDraftActiveInTab } from "@/lib/vehicleDraft";
+import { VEHICLE_DRAFT_OWNER_KEY, readVehicleDraft, clearVehicleDraft, scopeVehicleDraft, isVehicleDraftActiveInTab, markVehicleDraftActiveInTab, readVehicleWizardStep } from "@/lib/vehicleDraft";
 import { normalizeVehicleIdentity, validateVehicleVin, validateVehicleRegistration, validateEngineNumber, validateVehicleMeasurements } from "@/lib/vehicleDataValidation";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -160,8 +164,11 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const router = useRouter();
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [draftHydrated, setDraftHydrated] = useState(false);
+  const [wizardStep, setWizardStep] = useState(0);
   const [restoringDraftPhotos,setRestoringDraftPhotos]=useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [accountIdentity,setAccountIdentity]=useState<IdentityAccess|null>(null);
+  const [identityError,setIdentityError]=useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [listingFlowOpen, setListingFlowOpen] = useState(Boolean(entryMode));
   const [listingIntent, setListingIntent] = useState<ListingIntent | null>(entryMode === "mobile-unit" ? "mobile_unit" : null);
@@ -172,6 +179,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const [message, setMessage] = useState("");
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
   const [photoLimitToast, setPhotoLimitToast] = useState(false);
+  const [monthlyLimitNotice, setMonthlyLimitNotice] = useState<{limit:number;used:number}|null>(null);
   const [submittedListingId, setSubmittedListingId] = useState<string | null>(null);
   const [sellerType, setSellerType] = useState<SellerType>("private");
   const [vehicleCategory, setVehicleCategory] = useState<VehicleCategory | null>(entryMode === "mobile-unit" ? "mobile_unit" : null);
@@ -277,6 +285,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       scopeVehicleDraft(user.id);
       draftOwnerRef.current = user.id;
       setSignedIn(true);
+      try{setAccountIdentity(await getMyIdentityAccess());setIdentityError(false);}catch{setIdentityError(true);}
       void syncAccountState().catch(() => undefined);
       setPostedBy(String(user.user_metadata?.full_name || user.user_metadata?.name || ""));
 
@@ -312,6 +321,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     void requireAccount().catch(() => setAuthReady(true));
   }, [router]);
 
+  useEffect(()=>{if(!signedIn)return;let active=true;const sync=()=>void getMyIdentityAccess().then(value=>{if(active){setAccountIdentity(value);setIdentityError(false);}}).catch(()=>{if(active)setIdentityError(true);});window.addEventListener("focus",sync);return()=>{active=false;window.removeEventListener("focus",sync);};},[signedIn]);
   useEffect(() => {
     if (!signedIn) return;
     let active = true;
@@ -331,7 +341,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       const resumeCurrentTab = isVehicleDraftActiveInTab(draftOwnerRef.current);
       const d = resumeDraft || resumeCurrentTab ? readVehicleDraft() as Record<string, any> | null : null;
       setRestoringDraftPhotos(Boolean(d));
-      if (!d) { setDraftHydrated(true); return; }
+      if (!d) { setWizardStep(0); setDraftHydrated(true); return; }
+      setWizardStep(readVehicleWizardStep());
       setSellerType(d.sellerType || "private"); setVehicleCategory(d.vehicleCategory || null); setVehicleSubtype(d.vehicleSubtype || "");
       setYear(d.year || 2026); setBrand(d.brand || ""); setModelName(d.modelName || ""); setModelConfirmed(Boolean(d.modelConfirmed));
       setTitle(d.title || ""); setCity(d.city || "Johannesburg"); setBodyType(d.bodyType || ""); setTransmission(d.transmission || "");
@@ -673,11 +684,11 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     if (blocking) return blocking.message;
     if (sellerType === "dealership" && packageType === "dealer" && vehiclePhotos.length < 10) return "Dealer listings require at least 10 clear photos. Your Dealer package supports up to 30.";
     if (vehiclePhotos.length < 2) return "Upload at least two clear photos of the actual vehicle or unit.";
-    if (!documents.idDocument || !documents.registrationPaper || !documents.ownershipProof) return "Upload your ID, registration paper and proof of ownership or authority to list.";
-    if(sellerType==="private"&&(!sellerFaceMode||(sellerFaceMode==="camera"&&!sellerFaceEvidence)))
+    if(!accountIdentity?.full)return "Verify your profile before submitting this vehicle.";
+    if (!documents.registrationPaper || !documents.ownershipProof) return "Upload the registration paper and proof of ownership or authority to list.";
+    if(!accountIdentity?.full&&sellerType==="private"&&(!sellerFaceMode||(sellerFaceMode==="camera"&&!sellerFaceEvidence)))
       return "Complete the guided owner camera check or request private staff identity review.";
-    if(sellerType==="private"&&!sellerFaceConsentAt)return "Agree to the private seller identity verification before submitting.";
-    if ((vehicleCategory === "truck" || vehicleCategory === "bakkie_van") && !documents.driverLicence) return "Upload the driver’s licence for this vehicle listing.";
+    if(!accountIdentity?.full&&sellerType==="private"&&!sellerFaceConsentAt)return "Agree to the private seller identity verification before submitting.";
     if (transmissionCheck?.requiresModificationProof && !documents.modificationProof) return "Upload gearbox conversion or engineering paperwork.";
     if (sellerType === "dealership" && !dealerPost) {
       if (!dealershipName.trim() || !companyRegistrationNumber.trim() || !taxNumber.trim()) return "Enter the dealership and registration information.";
@@ -691,7 +702,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     const token=currentSubmissionId();
     const folder=token,photoUrls:string[]=[];
     for(let i=0;i<vehiclePhotos.length;i++)photoUrls.push(await uploadVehiclePhoto(vehiclePhotos[i],userId,folder,i));
-    const idPath=await uploadVerificationDocument(documents.idDocument!,userId,folder,"ID document");
+    const idPath=null;
     const registrationPath=await uploadVerificationDocument(documents.registrationPaper!,userId,folder,"Vehicle registration paper");
     const ownershipPath=await uploadVerificationDocument(documents.ownershipProof!,userId,folder,"Proof of ownership");
     const facePortraitPath=sellerType==="private"&&sellerFaceMode==="camera"&&sellerFaceEvidence?
@@ -735,9 +746,10 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     try {
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Your sign-in session could not be confirmed.");
+      const identity=await getMyIdentityAccess();if(!identity.full){setAccountIdentity(identity);return;}
       const intelligence = await getLoadLinkIntelligence();
       const effectivePackage: "standard"|"pro"|"dealer" = intelligence.capabilities.can_post_vehicle
-        && intelligence.plan === "dealer" && intelligence.dealer_ready ? "dealer"
+        && intelligence.plan === "dealer" ? "dealer"
         : intelligence.capabilities.can_post_vehicle && intelligence.plan === "pro" ? "pro" : "standard";
       const standardAccess = !intelligence.capabilities.can_post_vehicle ? await getVehicleListingAccess() : null;
       if (!intelligence.capabilities.can_post_vehicle && !(standardAccess?.allowed && standardAccess.plan === "manual")) {
@@ -746,7 +758,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           await submitPreliminaryVehicleReview(user.id);
           return;
         }
-        if (intelligence.plan === "dealer" && !intelligence.dealer_ready) throw new Error("Your Dealer plan is active, but the dealership must be approved before stock can be published.");
+        if (intelligence.plan === "dealer" && !intelligence.dealer_ready) throw new Error("Complete your seller setup or dealership verification before publishing vehicles.");
         if (["approved_for_payment","payment_pending"].includes(String(intelligence.plan_state))) throw new Error("Complete your approved plan payment before publishing a vehicle.");
         throw new Error("Standard requires R14 paid daily listing access. Visit Packages to purchase access, or upgrade to Pro or Dealer.");
       }
@@ -756,8 +768,10 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       if(preflight.error) throw preflight.error;
       const pre = preflight.data as {owned_duplicate?:boolean;monthly_used?:number;monthly_limit?:number|null;photo_limit?:number} | null;
       if(pre?.owned_duplicate) throw new Error("This vehicle is already listed on your account. Edit the existing listing instead.");
-      if(pre?.monthly_limit!==null&&pre?.monthly_limit!==undefined&&Number(pre.monthly_used||0)>=pre.monthly_limit)
-        throw new Error(`You have used all ${pre.monthly_limit} new vehicle listings for this month. See Packages for your options.`);
+      if(pre?.monthly_limit!==null&&pre?.monthly_limit!==undefined&&Number(pre.monthly_used||0)>=pre.monthly_limit) {
+        setMonthlyLimitNotice({limit:pre.monthly_limit,used:Number(pre.monthly_used||0)});
+        return;
+      }
       if(pre?.photo_limit && vehiclePhotos.length>pre.photo_limit)throw new Error(`Your package allows ${pre.photo_limit} photos per listing.`);
       const submissionId = currentSubmissionId();
       const ownerKey = getAccountOwnerKey(user.id); createdOwnerKey = ownerKey;
@@ -767,7 +781,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
         photoUrls.push(await uploadVehiclePhoto(vehiclePhotos[index], user.id, submissionId, index));
       }
 
-      const idPath = await uploadVerificationDocument(documents.idDocument!, user.id, folder, "ID document");
+      const idPath = null;
       const licencePath = documents.driverLicence ? await uploadVerificationDocument(documents.driverLicence, user.id, folder, "Driver's licence") : null;
       const registrationPath = await uploadVerificationDocument(documents.registrationPaper!, user.id, folder, "Vehicle registration paper");
       const ownershipPath = await uploadVerificationDocument(documents.ownershipProof!, user.id, folder, "Proof of ownership");
@@ -911,10 +925,13 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const textAreaClass = `${inputClass} min-h-32 py-4`;
   const categoryChosen = Boolean(vehicleCategory);
   const detailsReady = vehicleCategory === "truck" || vehicleCategory === "bakkie_van" ? modelConfirmed : Boolean(vehicleSubtype && brand.trim() && modelName.trim());
+  const activeWizardStep = detailsReady ? wizardStep : 0;
+  useEffect(() => { if (draftHydrated && !detailsReady && wizardStep !== 0) setWizardStep(0); }, [draftHydrated, detailsReady, wizardStep]);
 
   return (
     <main className={`min-h-screen transition-colors ${darkMode ? "bg-black text-white" : "bg-[#f4efe3] text-black"}`}>
       {boostRequestNotice ? <div role="status" className="fixed inset-x-4 top-4 z-[9999] mx-auto max-w-xl rounded-2xl border border-[#f6b800]/40 bg-[#131313] px-5 py-4 text-sm font-semibold text-white shadow-xl"><button type="button" onClick={() => setBoostRequestNotice("")} className="float-right ml-2 text-[#f6b800]">Close</button>{boostRequestNotice}</div> : null}
+      {monthlyLimitNotice ? <div className="fixed inset-x-3 bottom-[max(16px,env(safe-area-inset-bottom))] z-[12000] mx-auto max-w-md" role="status" aria-live="polite"><div className={`rounded-2xl border p-5 shadow-xl ${darkMode?"border-white/15 bg-[#141414] text-white":"border-black/10 bg-white text-black"}`}><h2 className="text-lg font-bold">Monthly listing limit reached</h2><p className="mt-2 text-sm leading-6">Your current package allows {monthlyLimitNotice.limit} new vehicle listings per month. You have used {monthlyLimitNotice.used}. {monthlyLimitNotice.limit <= 5 ? "Pro allows up to 10 new listings per month." : "The Dealer package offers unlimited new listings, subject to verification."}</p><p className="mt-2 text-xs">Your draft stays here. You can review packages and return to it.</p><div className="mt-4 flex flex-wrap gap-2"><a href="/packages" target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-[#f6b800] px-4 text-sm font-semibold text-black">View {monthlyLimitNotice.limit <= 5 ? "Pro" : "Dealer"} package</a><button type="button" onClick={()=>setMonthlyLimitNotice(null)} className="min-h-11 rounded-lg border border-current/20 px-4 text-sm font-semibold">Not now</button></div></div></div> : null}
       <PhotoLimitUpgradeToast open={photoLimitToast} onClose={() => setPhotoLimitToast(false)} limit={packageType === "dealer" ? 30 : packageType === "pro" ? 10 : 2} plan={packageType} />
       <SubmissionSuccess
         open={submissionSuccess}
@@ -1049,10 +1066,11 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
         <BusinessPlans darkMode={darkMode} selectable selectedPlan={null} onSelect={choosePlan} />
       </> : null}
 
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"}/> : null}
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <form id="vehicle-listing-form" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan && !accountIdentity?.full ? <div className="mx-auto max-w-5xl px-4 py-7">{identityError?<p role="alert">Your verification could not be checked. Reopen this page to retry.</p>:accountIdentity?<IdentityRequirementPanel level="full" access={accountIdentity} onReady={()=>void getMyIdentityAccess().then(setAccountIdentity)}/>:<p role="status">Checking your account…</p>}</div>:null}
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan && accountIdentity?.full ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"} activeStep={activeWizardStep} onStepChange={setWizardStep} ready={draftHydrated && categoryChosen} availableSteps={detailsReady ? 4 : 1}/> : null}
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan && accountIdentity?.full ? <form id="vehicle-listing-form" data-loadlink-guided-form="true" data-loadlink-wizard-ready="true" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
         {categoryChosen ? <>
-          <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+          <section hidden={activeWizardStep !== 0} aria-hidden={activeWizardStep !== 0} data-loadlink-wizard-step="1" data-loadlink-wizard-active={activeWizardStep === 0 ? "true" : "false"} style={activeWizardStep !== 0 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
             <SectionHeading step="01" title={`${categoryLabel(vehicleCategory!)} identity`} description={vehicleCategory === "truck" ? "Select the registration year, manufacturer and exact truck model." : vehicleCategory === "bakkie_van" ? "Choose a bakkie or van make and model, or enter one manually." : "Choose the unit type and enter the make and model exactly as shown on the registration papers."} />
             <div className="grid gap-5 p-5 md:grid-cols-3 md:p-7">
               {vehicleCategory !== "truck" && vehicleCategory !== "bakkie_van" ? <Field label={`${vehicleCategory === "trailer" ? "Trailer" : "Mobile unit"} type`}><select value={vehicleSubtype} onChange={(event) => { setVehicleSubtype(event.target.value); setBodyType(event.target.value); }} className={inputClass} required><option value="">Select type</option>{(vehicleCategory === "trailer" ? trailerTypes : mobileUnitTypes).map((item) => <option key={item}>{item}</option>)}</select></Field> : null}
@@ -1102,17 +1120,11 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           </section>
 
           {detailsReady ? <>
-            <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+            <section hidden={activeWizardStep !== 1} aria-hidden={activeWizardStep !== 1} data-loadlink-wizard-step="2" data-loadlink-wizard-active={activeWizardStep === 1 ? "true" : "false"} style={activeWizardStep !== 1 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="02" title="Vehicle details" description="Add the information buyers need before opening the full product view." />
-               <div data-loadlink-plan-entitlements="verified" className={`mx-5 mt-4 rounded-xl border px-4 py-3 text-xs leading-5 md:mx-7 ${darkMode?"border-white/15 bg-white/[.03]":"border-black/10 bg-white"}`}>
-                 <div className="flex flex-wrap items-center justify-between gap-2">
-                   <p className="font-semibold">{VEHICLE_PLAN_RULES[packageType].label} vehicle posting benefits</p>
-                   <a href="/packages" className="font-semibold underline underline-offset-2">Compare packages</a>
-                 </div>
-                 <p className={`mt-1 ${muted}`}>Up to {VEHICLE_PLAN_RULES[packageType].photoLimit} photos · {VEHICLE_PLAN_RULES[packageType].monthlyListings??"Unlimited"} new vehicle listings / month · {VEHICLE_PLAN_RULES[packageType].dailyMessages??"Unlimited"} messages / day</p>
-                 <p className={`mt-1 ${muted}`}>{verifiedAccess?.allowed && (verifiedAccess.plan === packageType || (packageType==="standard"&&verifiedAccess.plan==="manual"))
-                   ?`Active access confirmed: ${verifiedAccess.photoLimit} photos per listing.`
-                   :packageType==="standard"?"Standard vehicle publishing requires a paid daily listing credit.":"Selected benefits require an active approved plan before a listing can go live."}</p>
+               <div data-loadlink-plan-entitlements="verified" className={`flex flex-wrap items-center gap-x-2 px-5 pt-4 text-xs leading-5 md:px-7 ${muted}`}>
+                 <span>{VEHICLE_PLAN_RULES[packageType].label} · {VEHICLE_PLAN_RULES[packageType].monthlyListings??"Unlimited"} new listings/month · {VEHICLE_PLAN_RULES[packageType].photoLimit} photos</span>
+                 <a href="/packages" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">Packages</a>
                </div>
               <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7">
                 <Field label="Listing title" wide><input value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} required /></Field>
@@ -1216,20 +1228,22 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
                     initialFuel={fuelUseL100} onFuelChange={setFuelUseL100} posting />
                 </div>
               </div>
+              <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice /></div>
             </section>
 
-            <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+            <section hidden={activeWizardStep !== 2} aria-hidden={activeWizardStep !== 2} data-loadlink-wizard-step="3" data-loadlink-wizard-active={activeWizardStep === 2 ? "true" : "false"} style={activeWizardStep !== 2 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="03" title="Photos and verification" description="Upload clear product photos and the critical documents required for review." />
               <div className="p-5 md:p-7"><label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#f6b800]/50 bg-[#f6b800]/5 px-5 text-center"><span className="text-sm font-black uppercase">Upload vehicle photos</span><span className={`mt-2 text-xs ${muted}`}>{vehiclePhotoProgress || `Minimum 2 photos · up to ${packageType === "dealer" ? 30 : packageType === "pro" ? 10 : 2}`}</span><input type="file" accept="image/*" multiple onChange={handleVehiclePhotos} disabled={preparingVehiclePhotos || saving} className="hidden" /></label>{photoRecoveryNotice ? <p role="status" className="px-5 text-xs leading-5 opacity-65">{photoRecoveryNotice}</p> : null}{vehiclePreviews.length ? <div className="mt-4 flex snap-x gap-3 overflow-x-auto pb-2">{vehiclePreviews.map((preview, index) => <div key={preview} className="relative w-32 shrink-0 snap-start"><LoadLinkImage src={preview} alt={`Vehicle preview ${index + 1}`} className="aspect-square w-32 rounded-xl object-cover" /><button type="button" onClick={() => removeVehiclePhoto(index)} aria-label={`Remove vehicle photo ${index + 1}`} disabled={saving || preparingVehiclePhotos} className="mt-1 min-h-9 w-full rounded-md border border-current/15 text-xs font-semibold disabled:opacity-50">Remove</button></div>)}</div> : null}</div>
               {sellerType === "dealership" && !dealerPost ? <div className="grid gap-4 border-t border-current/10 p-5 md:grid-cols-2 md:p-7"><Field label="Dealership name"><input value={dealershipName} onChange={(event) => setDealershipName(event.target.value)} className={inputClass} required /></Field><Field label="Company registration number"><input value={companyRegistrationNumber} onChange={(event) => setCompanyRegistrationNumber(event.target.value)} className={inputClass} required /></Field><Field label="SARS tax number"><input value={taxNumber} onChange={(event) => setTaxNumber(event.target.value)} className={inputClass} required /></Field><DocumentInput label="CIPC company registration" required file={documents.companyRegistration} onChange={(file) => setDocument("companyRegistration", file)} /><DocumentInput label="SARS tax document" required file={documents.taxDocument} onChange={(file) => setDocument("taxDocument", file)} /><DocumentInput label="Proof of business address" required file={documents.businessAddress} onChange={(file) => setDocument("businessAddress", file)} /><DocumentInput label="Representative authority" required file={documents.representativeAuthority} onChange={(file) => setDocument("representativeAuthority", file)} /></div> : null}
-              <div className="grid gap-4 border-t border-current/10 p-5 md:grid-cols-2 md:p-7"><DocumentInput label="South African ID or passport" required file={documents.idDocument} onChange={(file) => setDocument("idDocument", file)} />{(vehicleCategory === "truck" || vehicleCategory === "bakkie_van") ? <DocumentInput label="Driver’s licence" required file={documents.driverLicence} onChange={(file) => setDocument("driverLicence", file)} /> : null}<DocumentInput label="Vehicle registration certificate" required file={documents.registrationPaper} onChange={(file) => setDocument("registrationPaper", file)} /><DocumentInput label="Proof of ownership or authority to list" required file={documents.ownershipProof} onChange={(file) => setDocument("ownershipProof", file)} /><DocumentInput label="Roadworthy certificate" file={documents.roadworthy} onChange={(file) => setDocument("roadworthy", file)} /><DocumentInput label="Operating licence" file={documents.operatingLicence} onChange={(file) => setDocument("operatingLicence", file)} />{transmissionCheck?.requiresModificationProof ? <DocumentInput label="Gearbox conversion paperwork" required file={documents.modificationProof} onChange={(file) => setDocument("modificationProof", file)} /> : null}</div>
-              {sellerType==="private"?<div className="border-t border-current/10 p-5 md:p-7">
+              <div className="grid gap-4 border-t border-current/10 p-5 md:grid-cols-2 md:p-7"><p className="md:col-span-2 text-sm font-semibold text-emerald-600">Account identity verified. Only vehicle-specific evidence is required.</p><DocumentInput label="Vehicle registration certificate" required file={documents.registrationPaper} onChange={(file) => setDocument("registrationPaper", file)} /><DocumentInput label="Proof of ownership or authority to list" required file={documents.ownershipProof} onChange={(file) => setDocument("ownershipProof", file)} /><DocumentInput label="Roadworthy certificate" file={documents.roadworthy} onChange={(file) => setDocument("roadworthy", file)} /><DocumentInput label="Operating licence" file={documents.operatingLicence} onChange={(file) => setDocument("operatingLicence", file)} />{transmissionCheck?.requiresModificationProof ? <DocumentInput label="Gearbox conversion paperwork" required file={documents.modificationProof} onChange={(file) => setDocument("modificationProof", file)} /> : null}</div>
+              {!accountIdentity?.full&&sellerType==="private"?<div className="border-t border-current/10 p-5 md:p-7">
                 <VehicleSellerCameraCheck darkMode={darkMode} disabled={saving||preparingVehiclePhotos}
                   onChange={(evidence,mode)=>{setSellerFaceEvidence(evidence);setSellerFaceMode(mode);setSellerFaceConsentAt(mode?evidence?.consentAt||new Date().toISOString():null)}}/>
               </div>:null}
+              <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice /></div>
             </section>
 
-            <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+            <section hidden={activeWizardStep !== 3} aria-hidden={activeWizardStep !== 3} data-loadlink-wizard-step="4" data-loadlink-wizard-active={activeWizardStep === 3 ? "true" : "false"} style={activeWizardStep !== 3 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="04" title="Contact and confirmation" description="Confirm the details before the product is added to LoadLink." />
               <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7"><Field label={sellerType === "dealership" ? "Dealership / contact name" : "Owner / company name"}><input value={postedBy} onChange={(event) => setPostedBy(event.target.value)} className={inputClass} required /></Field><Field label="Contact number"><input value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="0821234567" className={inputClass} required /></Field><Field label="WhatsApp number — optional"><input value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} placeholder="0821234567" className={inputClass} /></Field><Field label="Selected plan"><div className={`${inputClass} flex items-center`}>{packageType === "standard" ? "Standard — R14 per active listing day" : selectedPlan === "pro" ? "Pro — daily vehicle charge included" : "Dealer — daily vehicle charge included"}</div></Field></div>
               <div className="border-t border-current/10 p-5 md:p-7">
@@ -1247,6 +1261,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
               </div>
               <div className="grid gap-3 px-5 pb-5 md:px-7 md:pb-7"><CheckRow checked={confirmOwnership} onChange={setConfirmOwnership} label="I own this vehicle or have written authority from the owner to list it." /><CheckRow checked={confirmAccuracy} onChange={setConfirmAccuracy} label="I confirm that the details, mileage, ownership history and uploaded documents are accurate." /></div>
               <div className={`border-t border-[#f6b800]/25 p-5 md:p-7 ${darkMode?"bg-[#111] text-white":"bg-[#f8f9fa] text-black"}`}>{preReviewSubmitted?<div role="status" className={`mb-4 rounded-xl border p-4 text-sm font-bold leading-6 ${darkMode?"border-emerald-500/35 bg-emerald-900/15 text-emerald-200":"border-emerald-500/30 bg-emerald-50 text-emerald-900"}`}>Your vehicle details and documents were sent to the Control Centre for preliminary review. Your plan is still awaiting approval; this vehicle is not published. Your draft stays saved until you can publish.</div>:null}{message ? <div role="alert" className={`mb-4 rounded-xl border p-4 text-sm font-semibold leading-6 ${darkMode?"border-red-500/40 bg-red-500/10 text-red-200":"border-red-600/30 bg-red-50 text-red-900"}`}>{message}</div> : null}<button type="submit" disabled={saving || preparingVehiclePhotos || preReviewSubmitted} className="flex h-14 w-full items-center justify-center rounded-2xl bg-[#f6b800] px-6 text-sm font-black uppercase tracking-[0.12em] text-black disabled:opacity-50">{preReviewSubmitted ? "Sent to Control Centre" : saving ? "Submitting vehicle…" : dealershipId ? "Add to dealership inventory" : "Submit vehicle for verification"}</button><p className={`mt-3 text-center text-xs leading-5 ${darkMode?"text-white/55":"text-black/55"}`}>The product will appear in the dealership slider when linked to an approved dealership. Analytics remains available only on Pro listings.</p></div>
+            <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice purpose="listing" /></div>
             </section>
           </> : null}
         </> : null}

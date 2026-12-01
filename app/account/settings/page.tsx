@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import LoadLinkImage from "@/components/LoadLinkImage";
 
@@ -410,7 +412,8 @@ export default function AccountSettingsPage() {
               </div></details>
 
               <button type="submit" disabled={saving || !dirty} className="mt-6 h-11 rounded-xl bg-[#f6b800] px-5 text-xs font-semibold text-black disabled:opacity-40">{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>
-            </form>
+            <SensitiveInformationNotice purpose="account" />
+          </form>
           </div>
         ) : null}
 

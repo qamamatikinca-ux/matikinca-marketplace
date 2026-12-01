@@ -411,14 +411,20 @@ export default function LegalPage() {
           <div id="privacy-policy" className="scroll-mt-8 border-t border-black/10 pt-8">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Privacy Policy</p>
             <p className="mt-2 max-w-4xl text-sm leading-6 text-black/60">
-              The current policy pack establishes the privacy baseline below. It also identifies a standalone Privacy Policy covering POPIA, verification information, documents, messages, account and security data, retention, deletion requests and data-subject rights as part of the recommended launch policy set.
+              This policy explains how LoadLink (LOADLINKZA, registration 2026/917107/07) handles personal information under South Africa’s Protection of Personal Information Act, 2013 (POPIA).
             </p>
           </div>
 
           <PolicySection number="20" title="Privacy and Personal Information">
             <p>LoadLink processes personal information to operate, secure and improve the platform and provide requested services.</p>
             <p>Depending on the services used, this may include information relating to accounts, contact information, identity or verification, listings, vehicles or businesses, messages, payments and transaction records, security activity, devices, customer support, and reports or investigations.</p>
-            <p>LoadLink will process personal information in accordance with its Privacy Policy and applicable South African data-protection requirements.</p>
+            <p>LoadLink is the responsible party for information it processes to operate the marketplace. We use information to provide requested services, administer accounts and subscriptions, check identity and ownership, prevent fraud, handle complaints and comply with applicable law. We rely on an applicable lawful ground for each purpose, including contractual necessity, legal obligations, legitimate interests or consent where appropriate.</p>
+            <p>Depending on the action, we may request identity documents, legal names, contact details, company registration and representative authority, driver and vehicle records, selfies or short camera recordings. Information required for verification is identified on the relevant form; declining to provide required evidence may prevent the corresponding activity, not ordinary browsing. Where a camera check is offered, its purpose and review process are explained before capture.</p>
+            <p>Facial evidence and any biometric processing are subject to the additional protections applicable to special personal information. Current camera evidence supports authorised review and is not a guarantee of identity, document authenticity or spoof-resistant liveness. We do not treat submission or a camera result as approval. Where applicable, consent is obtained before capture; users can ask about an alternative review or withdrawal of consent.</p>
+            <p>Identity evidence is not intended for public profiles or listings. A public driver portrait, listing photographs and business details intended for publication are distinct from private verification evidence. We restrict verification access to authorised personnel and use service providers only for necessary services under applicable confidentiality and security obligations. Any future external identity or biometric check must be disclosed before submission and activated only after the applicable lawful basis, operator terms, cross-border safeguards and any required authorisation have been established.</p>
+            <p>We retain information only as long as justified by its purpose, applicable legal obligations, fraud prevention or active disputes. Users may request deletion; some records may need to be retained lawfully. Automatic deletion of existing verification evidence is not currently available. We will assess retention requests and securely remove or de-identify records when no lawful retention purpose remains.</p>
+            <p>Under POPIA, users may request access to and correction or deletion of their personal information, object to certain processing, withdraw consent where applicable, and challenge verification decisions. Requests can be submitted through the <Link href="/help#contact-support" className="font-semibold underline">Help Centre</Link> or to <a href="mailto:loadlinksouthafrica@gmail.com" className="font-semibold underline">loadlinksouthafrica@gmail.com</a>, for the attention of the Information Officer. We may verify the requester’s identity before responding. Users may also complain to the <a href="https://inforegulator.org.za/" className="font-semibold underline">Information Regulator of South Africa</a>.</p>
+            <p>LoadLink will investigate suspected security compromises and notify affected persons and the Information Regulator where required by POPIA.</p>
             <p>Users must not collect, publish or misuse another person's personal information through LoadLink in an unlawful manner.</p>
           </PolicySection>
 
@@ -461,7 +467,7 @@ export default function LegalPage() {
             <p>
               Support: <a className="font-black underline underline-offset-4" href="mailto:loadlinksouthafrica@gmail.com">loadlinksouthafrica@gmail.com</a>
             </p>
-            <p>Legal and Privacy: a dedicated address is to be created before public launch.</p>
+            <p>Legal and privacy requests: contact the support address above for the attention of the Information Officer.</p>
             <p>Nothing in this section prevents a user from exercising any right available under applicable South African law.</p>
           </PolicySection>
 

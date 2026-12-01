@@ -36,9 +36,6 @@ export async function POST(request: NextRequest) {
     if (["blocked", "suspended"].includes(String(state.account_status))) {
       return Response.json({ error: state.account_reason || "This account cannot start a payment right now." }, { status: 403 });
     }
-    if (["active", "trialing", "grace_period", "cancelled"].includes(String(state.plan_state))) {
-      return Response.json({ error: "This account already has vehicle-listing access. LoadLink will not charge it for the same plan again." }, { status: 409 });
-    }
 
     const body = await request.json();
     const requestId = String(body?.plan_request_id || "");
@@ -57,6 +54,8 @@ export async function POST(request: NextRequest) {
     }
 
     const planCode = String(req.data.recommended_plan || "");
+    if(planCode==="dealer"&&!state.seller_kind)return Response.json({error:"Choose your seller type before paying."},{status:409});
+    if(["active","trial","trialing","grace_period","cancelled"].includes(String(state.plan_state))&&(state.plan===planCode||state.plan==="dealer"))return Response.json({error:"This plan is already active on your account."},{status:409});
     if (!["pro", "dealer"].includes(planCode)) return Response.json({ error: "This plan cannot be paid online." }, { status: 400 });
 
     const plan = await admin.from("subscription_plans").select("price_cents,currency").eq("code", planCode).eq("is_active", true).maybeSingle();

@@ -10,5 +10,5 @@ export function normalizeDriverPhone(value: string) {
  return n ? `+${n}` : "";
 }
 export function identityReadyForSubmission(value: DriverIdentityState | null) {
- return Boolean(value?.emailVerified && value.phoneVerified && value.identityReady && value.check && ["pending_review", "manual_match"].includes(value.check.status));
+ return Boolean(value?.emailVerified && value.identityReady && value.check && ["pending_review", "manual_match"].includes(value.check.status));
 }

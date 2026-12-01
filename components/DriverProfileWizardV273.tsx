@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 
 import { useRouter } from "next/navigation";
@@ -184,7 +186,7 @@ export default function DriverProfileWizardV273() {
     }
     if (current === 3 && form.prdp_required && !form.prdp_expiry) return "Add your PrDP expiry date.";
     if (current === 4) {
-      if (!identityReadyForSubmission(verification)) return "Complete the phone, email and identity check in Verification before continuing.";
+      if (!identityReadyForSubmission(verification)) return "Confirm your email and complete the identity check before continuing.";
       if (form.citizenship_status === "foreign_national" && !documentMap.work_authorisation) return "Upload evidence of your work authorisation before continuing.";
       if (!documentMap.portrait) return "Upload a clear profile photo of yourself before continuing.";
       if (!documentMap.identity) return "Upload your ID or passport before continuing.";
@@ -414,7 +416,7 @@ export default function DriverProfileWizardV273() {
             <ReviewRow label="Vehicles" value={form.vehicle_types || "—"} onEdit={() => setStep(2)} />
             <ReviewRow label="Availability" value={form.availability || "—"} onEdit={() => setStep(3)} />
             <ReviewRow label="PrDP" value={form.prdp_required ? `Required${form.prdp_expiry ? ` · expires ${form.prdp_expiry}` : ""}` : "Not marked as required"} onEdit={() => setStep(3)} />
-            <ReviewRow label="Verification" value={identityReadyForSubmission(verification) ? `Phone and email verified · ${verification?.check?.mode === "manual" ? "Staff identity review requested" : "Camera evidence saved"}` : "Verification required"} onEdit={() => setStep(4)} />
+            <ReviewRow label="Verification" value={identityReadyForSubmission(verification) ? `Email verified · ${verification?.check?.mode === "manual" ? "Staff identity review requested" : "Camera evidence saved"}` : "Verification required"} onEdit={() => setStep(4)} />
             <ReviewRow label="Documents" value={`${documentMap.identity ? "ID added" : "ID missing"} · ${documentMap.drivers_licence ? "Licence added" : "Licence missing"}${form.prdp_required ? ` · ${documentMap.prdp ? "PrDP added" : "PrDP missing"}` : ""}`} onEdit={() => setStep(4)} />
           </div>
           {submitted ? <div className="mt-5 rounded-[16px] border border-[#f6b800]/35 bg-[#f6b800]/10 p-4 text-xs font-bold">Your profile is already with LoadLink for review. You can still correct your saved details if LoadLink requests changes.</div> : null}
@@ -424,6 +426,7 @@ export default function DriverProfileWizardV273() {
           {step > 1 ? <button type="button" disabled={busy || Boolean(uploadingType) || verificationBusy} onClick={() => { setMessage(""); setStep((current) => current - 1); }} className="h-12 rounded-full border border-current/12 px-5 text-xs font-black disabled:opacity-40">Back</button> : null}
           {step < 5 ? <button type="button" disabled={busy || Boolean(uploadingType) || verificationBusy} onClick={() => void continueStep()} className="h-12 flex-1 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-40">{busy ? "Saving…" : "Continue"}</button> : <button type="button" disabled={busy || Boolean(uploadingType) || verificationBusy || submitted} onClick={() => void submit()} className="h-12 flex-1 rounded-full bg-[#f6b800] px-5 text-sm font-black tracking-[-.02em] text-black disabled:opacity-45">{busy ? "Submitting…" : submitted ? "Review in progress" : "Submit profile for review"}</button>}
         </div>
+        <SensitiveInformationNotice purpose={step === 4 ? "verification" : "driver"} />
       </section>
     </div>
   </main>;

@@ -74,8 +74,7 @@ export default function LoadLinkVehicleRuntime() {
     void syncUser();
     applyVehicleEnhancements();
 
-    const observer = new MutationObserver(() => applyVehicleEnhancements());
-    observer.observe(document.body, { childList: true, subtree: true });
+    // Bind dates on interaction rather than scanning the whole page on each change.
 
     const prepareTarget = (event: Event) => {
       const element = event.target instanceof Element ? event.target : null;
@@ -92,7 +91,6 @@ export default function LoadLinkVehicleRuntime() {
 
     return () => {
       active = false;
-      observer.disconnect();
       document.removeEventListener("pointerdown", prepareTarget, true);
       document.removeEventListener("focusin", prepareTarget, true);
       authListener.subscription.unsubscribe();

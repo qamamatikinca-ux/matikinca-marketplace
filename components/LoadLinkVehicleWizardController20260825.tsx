@@ -1,36 +1,19 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { clearVehicleDraft, readVehicleWizardStep, saveVehicleWizardStep, VEHICLE_DRAFT_OWNER_KEY, VEHICLE_SUBMISSION_KEY } from "@/lib/vehicleDraft";
+import { clearVehicleDraft, saveVehicleWizardStep, VEHICLE_DRAFT_OWNER_KEY, VEHICLE_SUBMISSION_KEY } from "@/lib/vehicleDraft";
 import { clearVehiclePhotos as clearVehiclePhotoDraft } from "@/lib/vehiclePhotoDraft";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const STEP_LABELS = ["Type", "Vehicle details", "Photos & documents", "Review"] as const;
 const FORM_ID = "vehicle-listing-form";
 type ListingKind = "vehicle" | "mobile-unit";
 
 function getWizardSections() {
-  const form = document.getElementById(FORM_ID) as HTMLFormElement | null;
+  const form = document.querySelector<HTMLFormElement>(`form#${FORM_ID}`);
   if (!form) return { form: null, sections: [] as HTMLElement[] };
   const sections = Array.from(form.querySelectorAll<HTMLElement>(":scope > section")).slice(0, STEP_LABELS.length);
   return { form, sections };
-}
-
-function revealStep(step: number) {
-  const { form, sections } = getWizardSections();
-  if (!form || !sections.length) return false;
-  const safeStep = Math.max(0, Math.min(step, sections.length - 1));
-
-  sections.forEach((section, index) => {
-    const active = index === safeStep;
-    section.hidden = !active;
-    section.setAttribute("aria-hidden", active ? "false" : "true");
-    section.dataset.loadlinkWizardStep = String(index + 1);
-    section.dataset.loadlinkWizardActive = active ? "true" : "false";
-  });
-
-  form.dataset.loadlinkWizardReady = "true";
-  return true;
 }
 
 function firstInvalidControl(section: HTMLElement) {
@@ -49,11 +32,9 @@ function confirmationButton(section: HTMLElement) {
   return Array.from(section.querySelectorAll<HTMLButtonElement>("button")).find((button) => /confirm (truck model|vehicle details)/i.test(button.textContent || "")) || null;
 }
 
-export default function LoadLinkVehicleWizardController20260825({ darkMode, listingKind = "vehicle" }: { darkMode: boolean; listingKind?: ListingKind }) {
+export default function LoadLinkVehicleWizardController20260825({ darkMode, listingKind = "vehicle", activeStep, onStepChange, ready: formReady, availableSteps }: { darkMode: boolean; listingKind?: ListingKind; activeStep:number; onStepChange:(step:number)=>void; ready:boolean; availableSteps:number }) {
   const pathname = usePathname();
   const onListingRoute = pathname === "/list-your-vehicle" || pathname === "/list-your-truck";
-  const [activeStep, setActiveStep] = useState(() => typeof window === "undefined" ? 0 : readVehicleWizardStep());
-  const [formReady, setFormReady] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const lastStep = STEP_LABELS.length - 1;
   const listingLabel = listingKind === "mobile-unit" ? "mobile unit" : "vehicle";
@@ -63,46 +44,8 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
     if (onListingRoute && formReady) saveVehicleWizardStep(activeStep);
   }, [activeStep, formReady, onListingRoute]);
 
-  const applyStep = useCallback(() => {
-    const { sections } = getWizardSections();
-    if (sections.length && activeStep >= sections.length) {
-      setActiveStep(Math.max(0, sections.length - 1));
-      return true;
-    }
-    const ready = revealStep(activeStep);
-    setFormReady(ready);
-    return ready;
-  }, [activeStep]);
-
-  useLayoutEffect(() => {
-    if (!onListingRoute) return;
-    let frame = 0;
-    const sync = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => applyStep());
-    };
-    sync();
-    const observer = new MutationObserver(sync);
-    // Observe only structural changes, not photo previews, file inputs or face-scan frames.
-    observer.observe(document.getElementById("listing-form") || document.body, { childList: true, subtree: false });
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      const { form, sections } = getWizardSections();
-      sections.forEach((section) => {
-        section.hidden = false;
-        section.removeAttribute("aria-hidden");
-        delete section.dataset.loadlinkWizardStep;
-        delete section.dataset.loadlinkWizardActive;
-      });
-      if (form) delete form.dataset.loadlinkWizardReady;
-    };
-  }, [applyStep, onListingRoute]);
-
   useEffect(() => {
     if (!formReady) return;
-    revealStep(activeStep);
     const { sections } = getWizardSections();
     const section = sections[activeStep];
     if (!section) return;
@@ -118,12 +61,11 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
       const { sections } = getWizardSections();
       const index = sections.findIndex(section => section.contains(event.target as Node));
       if (index < 0) return;
-      revealStep(index);
-      setActiveStep(index);
+      onStepChange(index);
     };
     form.addEventListener("invalid", showInvalid, true);
     return () => form.removeEventListener("invalid", showInvalid, true);
-  }, [onListingRoute, formReady]);
+  }, [onListingRoute, formReady, onStepChange]);
 
   const progress = useMemo(() => `${Math.round(((activeStep + 1) / STEP_LABELS.length) * 100)}%`, [activeStep]);
 
@@ -139,14 +81,14 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
       return;
     }
 
-    if (activeStep === 0 && confirmationButton(section) && !section.querySelector('[data-loadlink-model-confirmed="true"]')) {
+    if (activeStep === 0 && availableSteps < 2 && confirmationButton(section)) {
       confirmationButton(section)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     if (activeStep === 0 && sections.length < 2) return;
 
-    if (activeStep + 1 >= sections.length) return;
-    setActiveStep((step) => Math.min(lastStep, step + 1));
+    if (activeStep + 1 >= availableSteps) return;
+    onStepChange(Math.min(lastStep, activeStep + 1));
   }
 
   // The inline Next control and the sticky wizard footer use the same step transition.
@@ -156,7 +98,7 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
     return()=>window.removeEventListener("loadlink-vehicle-next-step",go);
   });
   function goBack() {
-    setActiveStep((step) => Math.max(0, step - 1));
+    onStepChange(Math.max(0, activeStep - 1));
   }
 
   function submitFromReview() {
@@ -173,11 +115,11 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
     const openStep = (event: Event) => {
       const target = (event as CustomEvent<{ step?: number }>).detail?.step;
       if (typeof target !== "number" || !Number.isInteger(target)) return;
-      setActiveStep(Math.min(lastStep, Math.max(0, target)));
+      onStepChange(Math.min(availableSteps - 1, lastStep, Math.max(0, target)));
     };
     window.addEventListener("loadlink-vehicle-open-step", openStep);
     return () => window.removeEventListener("loadlink-vehicle-open-step", openStep);
-  }, [lastStep]);
+  }, [lastStep, availableSteps, onStepChange]);
 
   async function confirmCancelListing() {
     try {
@@ -194,7 +136,7 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
     window.location.href = "/list-your-vehicle";
   }
 
-  if (!onListingRoute) return null;
+  if (!onListingRoute || !formReady) return null;
   return (
     <>
       <section
@@ -244,6 +186,11 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
       ) : null}
 
       <style jsx global>{`
+        body form#vehicle-listing-form[data-loadlink-guided-form="true"] > section[hidden],
+        body form#vehicle-listing-form[data-loadlink-guided-form="true"][data-loadlink-wizard-ready="true"] > section:not([data-loadlink-wizard-active="true"]),
+        body form#vehicle-listing-form[data-loadlink-guided-form="true"]:not([data-loadlink-wizard-ready="true"]) > section:not(:first-of-type) {
+          display: none !important;
+        }
         [data-loadlink-vehicle-listing-shell] #vehicle-listing-form [class*="text-[#b88900]"],
         [data-loadlink-vehicle-listing-shell] #vehicle-listing-form [class*="text-[#f6b800]"] {
           color: inherit !important;

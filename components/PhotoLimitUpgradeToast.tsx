@@ -36,11 +36,11 @@ export default function PhotoLimitUpgradeToast({
           <div className="min-w-0 flex-1">
             <h2 className="ll-toast-title text-sm font-black">{plan === "standard" ? "Standard" : plan === "pro" ? "Pro" : "Dealer"} includes {limit} photos</h2>
             <p className="ll-toast-detail mt-1 text-xs font-semibold leading-5 opacity-60">
-              We kept the first {limit} photos. Compare packages for higher limits and additional listing features.
+              We kept the first {limit} photos. {plan === "dealer" ? "Remove a photo to add another." : "Upgrade for a higher photo allowance."}
             </p>
             <div className="mt-3 flex gap-2">
-              <Link href="/account/packages" className="flex h-10 flex-1 items-center justify-center rounded-[14px] bg-black px-4 text-xs font-black text-white">
-                View upgrade
+              <Link href="/packages" className="flex h-10 flex-1 items-center justify-center rounded-[14px] bg-black px-4 text-xs font-black text-white">
+                View {plan === "standard" ? "Pro" : plan === "pro" ? "Dealer" : "packages"}
               </Link>
               <button type="button" onClick={onClose} className="h-10 border border-current/15 px-4 text-xs font-black">
                 Not now

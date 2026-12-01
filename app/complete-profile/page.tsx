@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import AuthShell from "@/components/AuthShell";
@@ -150,7 +152,8 @@ export default function CompleteProfilePage() {
           </div>
           <p className={`text-[11px] font-semibold leading-5 ${darkMode ? "text-white/42" : "text-black/42"}`}>Your progress is saved on this device while you finish. If the browser closes, come back after signing in and continue where you stopped.</p>
           <button type="submit" disabled={saving} className="h-13 rounded-2xl bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">{saving ? "Saving profile…" : "Finish profile"}</button>
-        </form>
+        <SensitiveInformationNotice purpose="account" />
+          </form>
       )}
       {message ? <p role="alert" className={`mt-4 rounded-2xl border px-4 py-3 text-sm font-semibold ${darkMode ? "border-white/10 bg-white/[.03] text-white/70" : "border-black/10 bg-black/[.02] text-black/70"}`}>{message}</p> : null}
     </AuthShell>
