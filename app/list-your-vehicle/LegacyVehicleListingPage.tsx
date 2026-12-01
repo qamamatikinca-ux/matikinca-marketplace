@@ -1216,6 +1216,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
                     initialFuel={fuelUseL100} onFuelChange={setFuelUseL100} posting />
                 </div>
               </div>
+              <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice /></div>
             </section>
 
             <section className={`overflow-hidden rounded-2xl border ${surface}`}>

@@ -32,3 +32,24 @@ test("privacy policy does not imply current camera guidance is official liveness
   assert.match(policy, /Automatic deletion of existing verification evidence is not currently available/);
   assert.match(policy, /Information Regulator of South Africa/);
 });
+
+test("guided wizard observes the actual form, with new sections hidden until active", () => {
+  const source = read("components/LoadLinkVehicleWizardController20260825.tsx");
+  assert.match(source, /observer\.observe\(form, \{ childList: true, subtree: false \}\)/);
+  assert.doesNotMatch(source, /section\.hidden = false/);
+  assert.match(source, /section:not\(\[data-loadlink-wizard-active="true"\]\)/);
+  assert.match(read("app/list-your-vehicle/LegacyVehicleListingPage.tsx"), /data-loadlink-guided-form="true"/);
+});
+test("verification entry is account aware and does not offer unsupported OTP", () => {
+  const source=read("app/verify/page.tsx");
+  assert.match(source, /from\("verification_requests"\)/);
+  assert.match(source, /status==="verified"/);
+  assert.match(source, /\["pending","under_review"\]/);
+  assert.doesNotMatch(source, /verifyOtp|sendOtp|Check verification status|Company registration document/);
+  assert.match(source, /accountCheck === "ready" && step === "documents"/);
+});
+test("notification bubble cannot cover posting or verification forms", () => {
+  const source=read("components/NotificationCenter.tsx");
+  assert.match(source,/if \(!signedIn \|\| !user \|\| formRoute\) return/);
+  assert.match(source,/if \(authLoading \|\| !signedIn \|\| formRoute/);
+});
