@@ -1,5 +1,6 @@
 "use client";
 
+import PassportCountrySelect from "@/components/PassportCountrySelect";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import DocumentUpload from "@/components/DocumentUpload";
@@ -24,7 +25,7 @@ export default function VerifyPage() {
   const [returnTo,setReturnTo]=useState("/");
   useEffect(()=>{const path=new URLSearchParams(window.location.search).get("return");if(path&&/^\/(?:list-your-vehicle|jobs|contracts|messages|dealer|packages)(?:[/?#]|$)/.test(path)&&!path.includes("\\"))setReturnTo(path);},[]);
   const [phone,setPhone]=useState("");
-  const [lockedName,setLockedName]=useState(false);
+  const [lockedName,setLockedName]=useState(false);const [lockedPhone,setLockedPhone]=useState(false);
   const [confirmed,setConfirmed]=useState(false);
   const [fullName, setFullName] = useState("");
   const [idType, setIdType] = useState("south_african_id");
@@ -54,6 +55,7 @@ export default function VerifyPage() {
         const [identity,profile]=await Promise.all([supabase.rpc("loadlink_my_identity_access"),supabase.from("profiles").select("phone").eq("id",user.id).maybeSingle()]);
         if(!active)return;
         if(identity.data?.legal_name){setFullName(String(identity.data.legal_name));setLockedName(true);}
+        setLockedPhone(identity.data?.contact_locked===true);
         setPhone(String(identity.data?.contact_number||profile.data?.phone||"").replace(/^\+27/,"0").replace(/\D/g,"").slice(0,10));
         setMessage(result.data?.rejection_reason||"");
         setAccountCheck("ready");
@@ -79,7 +81,7 @@ export default function VerifyPage() {
     if (busy || accountCheck !== "ready" || step!=="documents") return;
     if(!detailsValid()){setStep("details");setMessage("Check your legal name and identity details.");return;}
     if(idType==="south_african_id" && !/^\d{13}$/.test(documentNumber)){setMessage("Enter your 13-digit South African ID number.");return;}
-    if(idType==="passport" && (!/^[A-Z0-9]{4,20}$/.test(documentNumber)||!/^[A-Z]{2}$/.test(issuer))){setMessage("Enter your passport number and two-letter issuing country code.");return;}
+    if(idType==="passport" && (!/^[A-Z0-9]{4,20}$/.test(documentNumber)||!/^[A-Z]{2}$/.test(issuer))){setMessage("Enter your passport number and choose its issuing country.");return;}
     if (!idFile || !selfie) { setMessage("Add your identity document and a clear selfie."); return; }
     setBusy(true); setMessage("");
     try {
@@ -146,8 +148,8 @@ export default function VerifyPage() {
                 <label className="block text-sm font-semibold">Full legal name<input required className={input} autoComplete="name" maxLength={160} readOnly={lockedName} value={fullName} onChange={e=>setFullName(e.target.value)}/></label>
                 <label className="block text-sm font-semibold">Identity document<select className={input} value={idType} onChange={e=>{setIdType(e.target.value);setDocumentNumber("");setIssuer("");}}><option value="south_african_id">South African ID (13 digits)</option><option value="passport">Passport (South African or foreign national)</option></select></label>
                 <label className="block text-sm font-semibold">{idType==="south_african_id"?"South African ID number":"Passport number"}<input required className={input} value={documentNumber} onChange={e=>setDocumentNumber(idType==="south_african_id"?e.target.value.replace(/\D/g,"").slice(0,13):e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20))} type={idType==="south_african_id"?"tel":"text"} maxLength={idType==="south_african_id"?13:20} pattern={idType==="south_african_id"?"[0-9]{13}":"[A-Za-z0-9]{4,20}"} inputMode={idType==="south_african_id"?"numeric":"text"} autoComplete="off" spellCheck={false}/></label>
-                {idType==="passport"?<label className="block text-sm font-semibold">Issuing country code<input required className={input} maxLength={2} value={issuer} onChange={e=>setIssuer(e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,2))} placeholder="ZA" autoComplete="off"/></label>:null}
-                <label className="block text-sm font-semibold">South African contact number<input required className={input} type="tel" inputMode="tel" maxLength={10} pattern="0[0-9]{9}" autoComplete="tel-national" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))}/></label>
+                {idType==="passport"?<label className="block text-sm font-semibold">Passport issuing country<PassportCountrySelect className={input} value={issuer} onChange={setIssuer}/></label>:null}
+                <label className="block text-sm font-semibold">South African contact number<input required className={input} type="tel" inputMode="tel" maxLength={10} pattern="0[0-9]{9}" autoComplete="tel-national" readOnly={lockedPhone} value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))}/></label>
                 <p className="text-xs leading-5 opacity-70">Your legal name and contact number will be reused for future vehicle listings. These details may appear on your listings. Your ID number and documents remain private.</p>
                 <label className="flex items-start gap-3 text-sm leading-5"><input type="checkbox" required checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[#f6b800]"/><span>I confirm these details are correct. For security, I cannot edit them myself after submission; corrections must go through LoadLink support.</span></label>
                 {message?<p role="alert" className="text-sm leading-5">{message}</p>:null}

@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 
+import PassportCountrySelect from "@/components/PassportCountrySelect";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import {supabase} from "@/lib/supabaseClient";
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess,type IdentityLevel} from "@/lib/identityAccess";
@@ -30,7 +31,7 @@ export default function IdentityRequirementPanel({level,access,onReady}:{level:I
  <label className="mt-3 block text-sm font-semibold">Full legal name<input className="mt-2 min-h-11 w-full rounded-lg border border-current/15 bg-transparent px-3 font-normal" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" maxLength={160}/></label>
  <label className="mt-3 block text-sm font-semibold">Document type<select className="mt-2 min-h-11 w-full rounded-lg border border-current/15 bg-transparent px-3 font-normal" value={type} onChange={e=>{setType(e.target.value);setNumber("");setIssuer("");}}><option value="south_african_id">South African ID</option><option value="passport">Passport (South African or foreign national)</option></select></label>
  <label className="mt-3 block text-sm font-semibold">{type==="south_african_id"?"ID number":"Passport number"}<input className="mt-2 min-h-11 w-full rounded-lg border border-current/15 bg-transparent px-3 font-normal" value={number} onChange={e=>setNumber(type==="south_african_id"?e.target.value.replace(/\D/g,"").slice(0,13):e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20))} type={type==="south_african_id"?"tel":"text"} maxLength={type==="south_african_id"?13:20} inputMode={type==="south_african_id"?"numeric":"text"} autoComplete="off" spellCheck={false}/></label>
- {type==="passport"?<label className="mt-3 block text-sm font-semibold">Issuing country code<input className="mt-2 min-h-11 w-full rounded-lg border border-current/15 bg-transparent px-3 font-normal" value={issuer} onChange={e=>setIssuer(e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,2))} placeholder="ZA" maxLength={2} autoComplete="off"/></label>:null}
+ {type==="passport"?<label className="mt-3 block text-sm font-semibold">Passport issuing country<PassportCountrySelect className="mt-2 min-h-11 w-full rounded-lg border border-current/15 bg-transparent px-3 font-normal" value={issuer} onChange={setIssuer}/></label>:null}
  <label className="mt-3 flex items-start gap-2 text-xs leading-5"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[#f6b800]"/>I confirm these details are correct. For security, changes must be requested through LoadLink support.</label><button type="button" onClick={()=>void save()} disabled={busy||!confirmed||!name.trim()||!number} className="mt-4 min-h-11 w-full rounded-lg bg-[#f6b800] px-4 text-sm font-semibold !text-black disabled:opacity-45">{busy?"Saving…":"Save identity details"}</button><SensitiveInformationNotice/></>}
  {message?<p role="alert" className="mt-3 text-sm">{message}</p>:null}</section>;
 }

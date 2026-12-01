@@ -323,7 +323,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   }, [router]);
 
   useEffect(()=>{if(!signedIn)return;let active=true;const sync=()=>void getMyIdentityAccess().then(value=>{if(active){setAccountIdentity(value);setIdentityError(false);}}).catch(()=>{if(active)setIdentityError(true);});window.addEventListener("focus",sync);return()=>{active=false;window.removeEventListener("focus",sync);};},[signedIn]);
-  useEffect(()=>{if(!draftHydrated||!accountIdentity?.full||dealerPost)return;setPostedBy(accountIdentity.legalName||"");if(accountIdentity.contactNumber)setContactNumber(accountIdentity.contactNumber);},[draftHydrated,accountIdentity,dealerPost]);
+  useEffect(()=>{if(!draftHydrated||!accountIdentity?.full||dealerPost)return;setPostedBy(accountIdentity.legalName||"");if(accountIdentity.contactNumber)setContactNumber(accountIdentity.contactNumber.replace(/^\+27/,"0").replace(/\D/g,"").slice(0,10));},[draftHydrated,accountIdentity,dealerPost]);
   useEffect(() => {
     if (!signedIn) return;
     let active = true;
@@ -749,6 +749,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Your sign-in session could not be confirmed.");
       const identity=await getMyIdentityAccess();if(!identity.full){setAccountIdentity(identity);return;}
+      if(!dealerPost&&whatsappNumber&&whatsappNumber!==contactNumber){setMessage("Use your saved contact number for WhatsApp enquiries.");return;}
       if(!dealerPost&&!identity.contactLocked){await supabase.rpc("loadlink_save_identity_contact",{p_phone:contactNumber.trim()}).then(({error})=>{if(error)throw error;});setAccountIdentity(await getMyIdentityAccess());}
       const intelligence = await getLoadLinkIntelligence();
       const effectivePackage: "standard"|"pro"|"dealer" = intelligence.capabilities.can_post_vehicle
@@ -953,7 +954,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           setSellerType("private");
           if (selectedPlan === "dealer") { setSelectedPlan(null); setPackageType("standard"); }
         } else {
-          setSellerType("dealership");
+          router.push("/dealer");return;
         }
         setMessage("");
       }} /> : null}
@@ -1232,7 +1233,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
 
             <section hidden={activeWizardStep !== 3} aria-hidden={activeWizardStep !== 3} data-loadlink-wizard-step="4" data-loadlink-wizard-active={activeWizardStep === 3 ? "true" : "false"} style={activeWizardStep !== 3 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="04" title="Contact and confirmation" description="Confirm the details before the product is added to LoadLink." />
-              <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7"><Field label={sellerType === "dealership" ? "Dealership / contact name" : "Owner / company name"}><input value={postedBy} readOnly className={inputClass} required /></Field><Field label="Contact number"><input value={contactNumber} readOnly={dealerPost||accountIdentity?.contactLocked} onChange={(event) => setContactNumber(event.target.value.replace(/\D/g,"").slice(0,10))} type="tel" inputMode="tel" maxLength={10} placeholder="0821234567" className={inputClass} required /></Field><Field label="WhatsApp number — optional"><input value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} placeholder="0821234567" className={inputClass} /></Field><p className={`text-xs leading-5 md:col-span-2 ${muted}`}>{dealerPost?"Contact details come from your dealership profile.":"Your legal name is taken from your verified identity and cannot be edited here. Your contact number is locked once saved; contact LoadLink support for corrections."}</p><Field label="Selected plan"><div className={`${inputClass} flex items-center`}>{packageType === "standard" ? "Standard — R14 per active listing day" : selectedPlan === "pro" ? "Pro — daily vehicle charge included" : "Dealer — daily vehicle charge included"}</div></Field></div>
+              <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7"><Field label={sellerType === "dealership" ? "Dealership / contact name" : "Owner / company name"}><input value={postedBy} readOnly className={inputClass} required /></Field><Field label="Contact number"><input value={contactNumber} readOnly={dealerPost||accountIdentity?.contactLocked} onChange={(event) => setContactNumber(event.target.value.replace(/\D/g,"").slice(0,10))} type="tel" inputMode="tel" maxLength={10} placeholder="0821234567" className={inputClass} required /></Field>{dealerPost?<Field label="WhatsApp number — optional"><input value={whatsappNumber} readOnly className={inputClass}/></Field>:<label className="flex items-center gap-3 text-sm md:col-span-2"><input type="checkbox" checked={Boolean(whatsappNumber)&&whatsappNumber===contactNumber} onChange={event=>setWhatsappNumber(event.target.checked?contactNumber:"")} className="accent-[#f6b800]"/>Allow WhatsApp enquiries on my contact number</label>}<p className={`text-xs leading-5 md:col-span-2 ${muted}`}>{dealerPost?"Contact details come from your dealership profile.":"Your legal name is taken from your verified identity and cannot be edited here. Your contact number is locked once saved; contact LoadLink support for corrections."}</p><Field label="Selected plan"><div className={`${inputClass} flex items-center`}>{packageType === "standard" ? "Standard — R14 per active listing day" : selectedPlan === "pro" ? "Pro — daily vehicle charge included" : "Dealer — daily vehicle charge included"}</div></Field></div>
               <div className="border-t border-current/10 p-5 md:p-7">
                 <h3 className="text-base font-black">Listing checks</h3>
                 <p className={`mt-1 text-xs ${muted}`}>These checks help improve accuracy. They do not verify ownership or guarantee the vehicle&apos;s condition.</p>

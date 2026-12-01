@@ -29,7 +29,7 @@ AS $function$
 declare uid uuid:=auth.uid();
 begin
  if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then return jsonb_build_object('basic',false,'full',false,'status','not_started'); end if;
- return jsonb_build_object('basic',private.loadlink_basic_identity_ready(uid),'full',private.loadlink_full_identity_ready(uid),'status',coalesce((select status from public.verification_requests where user_id=uid),'not_started'),'legal_name',coalesce((select full_name from public.verification_requests where user_id=uid and status='verified'),(select full_name from private.loadlink_basic_identity_details where user_id=uid)),'contact_number',coalesce((select phone from private.loadlink_identity_contacts where user_id=uid),(select nullif(phone,'') from public.verification_requests where user_id=uid and status='verified'),''),'contact_locked',exists(select 1 from private.loadlink_identity_contacts where user_id=uid));
+ return jsonb_build_object('basic',private.loadlink_basic_identity_ready(uid),'full',private.loadlink_full_identity_ready(uid),'status',coalesce((select status from public.verification_requests where user_id=uid),'not_started'),'legal_name',coalesce((select full_name from public.verification_requests where user_id=uid and status='verified'),(select full_name from private.loadlink_basic_identity_details where user_id=uid)),'contact_number',coalesce((select phone from private.loadlink_identity_contacts where user_id=uid),(select nullif(phone,'') from public.verification_requests where user_id=uid and status='verified'),(select nullif(phone,'') from public.profiles where id=uid),''),'contact_locked',exists(select 1 from private.loadlink_identity_contacts where user_id=uid));
 end $function$
 ;
 CREATE OR REPLACE FUNCTION public.loadlink_submit_basic_identity(p_name text, p_type text, p_number text, p_issuer text)
@@ -225,13 +225,13 @@ grant execute on function public.loadlink_submit_identity_with_contact(text,text
 create or replace function private.loadlink_lock_vehicle_seller_details() returns trigger language plpgsql security definer set search_path='' as $$
 declare legal_name text; locked_phone text;
 begin
- if auth.uid() is null or new.listing_kind is distinct from 'vehicle' or new.dealership_id is not null then return new; end if;
+ if auth.uid() is null or new.user_id is distinct from auth.uid() or new.listing_kind is distinct from 'vehicle' or new.dealership_id is not null then return new; end if;
  select full_name into legal_name from public.verification_requests where user_id=auth.uid() and status='verified';
  select phone into locked_phone from private.loadlink_identity_contacts where user_id=auth.uid();
  if legal_name is not null then new.posted_by:=legal_name; end if;
- if locked_phone is not null then new.contact_number:=locked_phone; end if;
+ if locked_phone is not null then new.contact_number:=locked_phone; if nullif(new.whatsapp_number,'') is not null then new.whatsapp_number:=locked_phone; end if; end if;
  return new;
 end $$;
 revoke all on function private.loadlink_lock_vehicle_seller_details() from public,anon,authenticated;
 drop trigger if exists loadlink_z_lock_vehicle_seller_details on public.job_listings;
-create trigger loadlink_z_lock_vehicle_seller_details before insert or update of posted_by,contact_number on public.job_listings for each row execute function private.loadlink_lock_vehicle_seller_details();
+create trigger loadlink_z_lock_vehicle_seller_details before insert or update of posted_by,contact_number,whatsapp_number on public.job_listings for each row execute function private.loadlink_lock_vehicle_seller_details();
