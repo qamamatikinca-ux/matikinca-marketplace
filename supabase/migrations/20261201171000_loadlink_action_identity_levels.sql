@@ -50,9 +50,13 @@ create or replace function private.loadlink_require_action_identity() returns tr
 language plpgsql security definer set search_path='' as $$
 declare uid uuid:=auth.uid(); kind text;
 begin
+ if tg_table_name='listing_guest_messages' then
+   if new.message_kind is distinct from 'application' then return new; end if;
+ end if;
  if uid is null and session_user in ('postgres','supabase_admin') then return new; end if;
  if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'Sign in to continue' using errcode='28000'; end if;
  if tg_table_name='job_listings' then kind:=lower(coalesce(new.listing_kind,'job'));
+ elsif tg_table_name='driver_vacancies' then kind:=lower(coalesce(new.listing_term,'job'));
  else
   if new.message_kind is distinct from 'application' then return new; end if;
   select j.listing_kind into kind from public.listing_guest_threads t join public.job_listings j on j.id=t.listing_id where t.id=new.thread_id;
@@ -69,6 +73,8 @@ drop trigger if exists loadlink_z_identity_action_gate on public.job_listings;
 create trigger loadlink_z_identity_action_gate before insert on public.job_listings for each row execute function private.loadlink_require_action_identity();
 drop trigger if exists loadlink_z_identity_application_gate on public.listing_guest_messages;
 create trigger loadlink_z_identity_application_gate before insert on public.listing_guest_messages for each row execute function private.loadlink_require_action_identity();
+drop trigger if exists loadlink_z_driver_vacancy_identity_gate on public.driver_vacancies;
+create trigger loadlink_z_driver_vacancy_identity_gate before insert on public.driver_vacancies for each row execute function private.loadlink_require_action_identity();
 -- Vehicle evidence refers to the approved account, instead of collecting ID and facial evidence again.
 alter table public.vehicle_verifications add column if not exists account_verification_id uuid references public.verification_requests(id) on delete set null;
 alter table public.vehicle_verifications alter column id_document_path drop not null;
@@ -89,6 +95,7 @@ begin
   end if;
   if public.loadlink_account_is_restricted(auth.uid()) then raise exception 'ACCOUNT_ACCESS_RESTRICTED'; end if;
 
+  if split_part(coalesce(new.registration_document_path,''),'/',1)<>auth.uid()::text or split_part(coalesce(new.ownership_document_path,''),'/',1)<>auth.uid()::text or not exists(select 1 from storage.objects where bucket_id='vehicle-verification' and name=new.registration_document_path) or not exists(select 1 from storage.objects where bucket_id='vehicle-verification' and name=new.ownership_document_path) then raise exception 'Upload your own registration and ownership documents'; end if;
   select id into new.account_verification_id from public.verification_requests where user_id=auth.uid() and status='verified';
   if new.account_verification_id is not null then
     new.id_document_path:=null;new.face_portrait_path:=null;new.face_video_path:=null;new.face_consent_at:=null;new.face_review_mode:='manual';
@@ -137,6 +144,8 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.vehicle_prelisting_reviews r WHERE r.user_id=new.user_id AND r.request_token=new.request_token) THEN RETURN new; END IF;
  IF (SELECT count(*) FROM public.vehicle_prelisting_reviews r WHERE r.user_id=new.user_id AND r.created_at>now()-interval '1 day')>=3
  THEN RAISE EXCEPTION 'Please contact LoadLink support before sending more than three vehicle review requests in a day'; END IF;
+ IF NOT private.loadlink_full_identity_ready(auth.uid()) THEN RAISE EXCEPTION 'FULL_IDENTITY_REQUIRED' USING ERRCODE='42501'; END IF;
+ IF split_part(coalesce(new.registration_document_path,''),'/',1)<>auth.uid()::text OR split_part(coalesce(new.ownership_document_path,''),'/',1)<>auth.uid()::text OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='vehicle-verification' AND name=new.registration_document_path) OR NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='vehicle-verification' AND name=new.ownership_document_path) THEN RAISE EXCEPTION 'Upload your own registration and ownership documents'; END IF;
  SELECT id INTO new.account_verification_id FROM public.verification_requests WHERE user_id=auth.uid() AND status='verified';
  IF new.account_verification_id IS NOT NULL THEN new.id_document_path:=NULL;new.face_consent_at:=NULL;new.face_portrait_path:=NULL;new.face_video_path:=NULL;new.face_mode:='manual'; END IF;
  IF new.account_verification_id IS NULL AND new.seller_type='private' AND (new.face_consent_at IS NULL OR new.face_mode='camera' AND (new.face_portrait_path IS NULL OR new.face_video_path IS NULL))

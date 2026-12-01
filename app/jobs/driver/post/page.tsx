@@ -1,4 +1,6 @@
 "use client";
+import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -24,7 +26,7 @@ function DriverVacancyForm(){
   const router=useRouter();const query=useSearchParams();const {darkMode,toggleTheme}=useLoadLinkTheme();
   const term=query.get("term")==="contract"?"contract":"job";
   const [step,setStep]=useState(1);const [form,setForm]=useState<VacancyInput>(EMPTY);
-  const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
+  const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
   const [accountId,setAccountId]=useState("");
   const update=<K extends keyof VacancyInput>(key:K,value:VacancyInput[K])=>setForm(s=>({...s,[key]:value}));
   const page=darkMode?"bg-black text-white":"bg-[#f4efe3] text-black";
@@ -51,6 +53,7 @@ function DriverVacancyForm(){
     setBusy(true);setError("");
     try{
       const {data:{user}}=await supabase.auth.getUser();if(!user||user.id!==accountId)throw Error("Sign in again to publish.");
+      const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       const payload={user_id:user.id,listing_term:term,title:form.title.trim(),company_name:form.company_name.trim(),
         city:form.city.trim(),province:form.province.trim(),employment_type:form.employment_type,
         licence_code:form.licence_code,requires_prdp:form.requires_prdp,min_years_experience:Number(form.min_years_experience),
@@ -105,7 +108,7 @@ function DriverVacancyForm(){
           {step<4?<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black" type="button" onClick={next} disabled={!ready}>Continue</button>
           :<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black disabled:opacity-50" type="submit" disabled={busy}>{busy?"Publishing…":"Publish driver opportunity"}</button>}
         </div>
-      <SensitiveInformationNotice purpose="business" />
+      {identityNeeded?<IdentityRequirementPanel level={term==="contract"?"full":"basic"} access={identityNeeded} onReady={()=>setIdentityNeeded(null)}/>:null}<SensitiveInformationNotice purpose="business" />
           </form>
     </section>
   </main>;

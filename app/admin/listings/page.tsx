@@ -35,6 +35,7 @@ type QueueItem = {
   created_at?: string | null;
   expires_at?: string | null;
   vehicle_verification_status?: string | null;
+  account_verification_id?:string|null;
   id_document_path?: string | null;
   licence_document_path?: string | null;
   registration_document_path?: string | null;
@@ -49,7 +50,7 @@ type QueueItem = {
   face_consent_at?: string | null;
 };
 
-type VehiclePreReview={id:string;title:string;owner_email?:string|null;status:string;created_at?:string|null;details?:Record<string,unknown>|null;photos?:string[];id_path?:string;registration_path?:string;ownership_path?:string;portrait_path?:string;video_path?:string;face_mode?:string;notes?:string|null;seller_type?:string};
+type VehiclePreReview={id:string;account_verification_id?:string|null;title:string;owner_email?:string|null;status:string;created_at?:string|null;details?:Record<string,unknown>|null;photos?:string[];id_path?:string;registration_path?:string;ownership_path?:string;portrait_path?:string;video_path?:string;face_mode?:string;notes?:string|null;seller_type?:string};
 const statusOptions: ModerationStatus[] = ["pending", "all", "approved", "rejected"];
 const kindOptions: ListingKind[] = ["all", "job", "contract", "vehicle"];
 
@@ -235,7 +236,7 @@ export default function AdminListingsPage() {
                   {photos.length ? <p className="mt-3 text-xs font-black text-black/40">{photos.length} photo{photos.length === 1 ? "" : "s"}</p> : null}
 
                   {item.listing_kind==="vehicle"&&!item.dealership_id?<p className="mt-3 rounded-xl border border-[#f6b800]/45 bg-[#fff9e9] p-3 text-xs font-semibold text-[#54400d]">
-                    Owner identity: {item.face_consent_at?item.face_review_mode==="camera"?"Guided camera evidence received — staff comparison required":"Manual identity review requested — verify uploaded ID and ownership documents":"Identity evidence or consent not yet recorded"}
+                    Owner identity: {item.account_verification_id?"Approved account identity on file":item.face_consent_at?item.face_review_mode==="camera"?"Guided camera evidence received — staff comparison required":"Manual identity review requested — verify uploaded ID and ownership documents":"Identity evidence or consent not yet recorded"}
                   </p>:null}
                   {documents.length ? <div className="mt-4 flex flex-wrap gap-2">{documents.map(([documentLabel, path]) => <button key={`${documentLabel}-${path}`} type="button" onClick={() => void openVerificationDocument(path)} className="rounded-xl border border-black/12 bg-[#f7f5ef] px-3 py-2 text-[11px] font-black">View {documentLabel}</button>)}</div> : null}
 

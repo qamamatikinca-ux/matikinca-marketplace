@@ -1,4 +1,6 @@
 "use client";
+import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -165,6 +167,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const [wizardStep, setWizardStep] = useState(0);
   const [restoringDraftPhotos,setRestoringDraftPhotos]=useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [accountIdentity,setAccountIdentity]=useState<IdentityAccess|null>(null);
+  const [identityError,setIdentityError]=useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [listingFlowOpen, setListingFlowOpen] = useState(Boolean(entryMode));
   const [listingIntent, setListingIntent] = useState<ListingIntent | null>(entryMode === "mobile-unit" ? "mobile_unit" : null);
@@ -281,6 +285,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       scopeVehicleDraft(user.id);
       draftOwnerRef.current = user.id;
       setSignedIn(true);
+      try{setAccountIdentity(await getMyIdentityAccess());setIdentityError(false);}catch{setIdentityError(true);}
       void syncAccountState().catch(() => undefined);
       setPostedBy(String(user.user_metadata?.full_name || user.user_metadata?.name || ""));
 
@@ -316,6 +321,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     void requireAccount().catch(() => setAuthReady(true));
   }, [router]);
 
+  useEffect(()=>{if(!signedIn)return;let active=true;const sync=()=>void getMyIdentityAccess().then(value=>{if(active){setAccountIdentity(value);setIdentityError(false);}}).catch(()=>{if(active)setIdentityError(true);});window.addEventListener("focus",sync);return()=>{active=false;window.removeEventListener("focus",sync);};},[signedIn]);
   useEffect(() => {
     if (!signedIn) return;
     let active = true;
@@ -678,11 +684,11 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     if (blocking) return blocking.message;
     if (sellerType === "dealership" && packageType === "dealer" && vehiclePhotos.length < 10) return "Dealer listings require at least 10 clear photos. Your Dealer package supports up to 30.";
     if (vehiclePhotos.length < 2) return "Upload at least two clear photos of the actual vehicle or unit.";
-    if (!documents.idDocument || !documents.registrationPaper || !documents.ownershipProof) return "Upload your ID, registration paper and proof of ownership or authority to list.";
-    if(sellerType==="private"&&(!sellerFaceMode||(sellerFaceMode==="camera"&&!sellerFaceEvidence)))
+    if(!accountIdentity?.full)return "Verify your profile before submitting this vehicle.";
+    if (!documents.registrationPaper || !documents.ownershipProof) return "Upload the registration paper and proof of ownership or authority to list.";
+    if(!accountIdentity?.full&&sellerType==="private"&&(!sellerFaceMode||(sellerFaceMode==="camera"&&!sellerFaceEvidence)))
       return "Complete the guided owner camera check or request private staff identity review.";
-    if(sellerType==="private"&&!sellerFaceConsentAt)return "Agree to the private seller identity verification before submitting.";
-    if ((vehicleCategory === "truck" || vehicleCategory === "bakkie_van") && !documents.driverLicence) return "Upload the driver’s licence for this vehicle listing.";
+    if(!accountIdentity?.full&&sellerType==="private"&&!sellerFaceConsentAt)return "Agree to the private seller identity verification before submitting.";
     if (transmissionCheck?.requiresModificationProof && !documents.modificationProof) return "Upload gearbox conversion or engineering paperwork.";
     if (sellerType === "dealership" && !dealerPost) {
       if (!dealershipName.trim() || !companyRegistrationNumber.trim() || !taxNumber.trim()) return "Enter the dealership and registration information.";
@@ -696,7 +702,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     const token=currentSubmissionId();
     const folder=token,photoUrls:string[]=[];
     for(let i=0;i<vehiclePhotos.length;i++)photoUrls.push(await uploadVehiclePhoto(vehiclePhotos[i],userId,folder,i));
-    const idPath=await uploadVerificationDocument(documents.idDocument!,userId,folder,"ID document");
+    const idPath=null;
     const registrationPath=await uploadVerificationDocument(documents.registrationPaper!,userId,folder,"Vehicle registration paper");
     const ownershipPath=await uploadVerificationDocument(documents.ownershipProof!,userId,folder,"Proof of ownership");
     const facePortraitPath=sellerType==="private"&&sellerFaceMode==="camera"&&sellerFaceEvidence?
@@ -740,6 +746,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     try {
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Your sign-in session could not be confirmed.");
+      const identity=await getMyIdentityAccess();if(!identity.full){setAccountIdentity(identity);return;}
       const intelligence = await getLoadLinkIntelligence();
       const effectivePackage: "standard"|"pro"|"dealer" = intelligence.capabilities.can_post_vehicle
         && intelligence.plan === "dealer" ? "dealer"
@@ -774,7 +781,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
         photoUrls.push(await uploadVehiclePhoto(vehiclePhotos[index], user.id, submissionId, index));
       }
 
-      const idPath = await uploadVerificationDocument(documents.idDocument!, user.id, folder, "ID document");
+      const idPath = null;
       const licencePath = documents.driverLicence ? await uploadVerificationDocument(documents.driverLicence, user.id, folder, "Driver's licence") : null;
       const registrationPath = await uploadVerificationDocument(documents.registrationPaper!, user.id, folder, "Vehicle registration paper");
       const ownershipPath = await uploadVerificationDocument(documents.ownershipProof!, user.id, folder, "Proof of ownership");
@@ -1059,8 +1066,9 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
         <BusinessPlans darkMode={darkMode} selectable selectedPlan={null} onSelect={choosePlan} />
       </> : null}
 
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"} activeStep={activeWizardStep} onStepChange={setWizardStep} ready={draftHydrated && categoryChosen} availableSteps={detailsReady ? 4 : 1}/> : null}
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <form id="vehicle-listing-form" data-loadlink-guided-form="true" data-loadlink-wizard-ready="true" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan && !accountIdentity?.full ? <div className="mx-auto max-w-5xl px-4 py-7">{identityError?<p role="alert">Your verification could not be checked. Reopen this page to retry.</p>:accountIdentity?<IdentityRequirementPanel level="full" access={accountIdentity} onReady={()=>void getMyIdentityAccess().then(setAccountIdentity)}/>:<p role="status">Checking your account…</p>}</div>:null}
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan && accountIdentity?.full ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"} activeStep={activeWizardStep} onStepChange={setWizardStep} ready={draftHydrated && categoryChosen} availableSteps={detailsReady ? 4 : 1}/> : null}
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan && accountIdentity?.full ? <form id="vehicle-listing-form" data-loadlink-guided-form="true" data-loadlink-wizard-ready="true" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
         {categoryChosen ? <>
           <section hidden={activeWizardStep !== 0} aria-hidden={activeWizardStep !== 0} data-loadlink-wizard-step="1" data-loadlink-wizard-active={activeWizardStep === 0 ? "true" : "false"} style={activeWizardStep !== 0 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
             <SectionHeading step="01" title={`${categoryLabel(vehicleCategory!)} identity`} description={vehicleCategory === "truck" ? "Select the registration year, manufacturer and exact truck model." : vehicleCategory === "bakkie_van" ? "Choose a bakkie or van make and model, or enter one manually." : "Choose the unit type and enter the make and model exactly as shown on the registration papers."} />
@@ -1227,8 +1235,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
               <SectionHeading step="03" title="Photos and verification" description="Upload clear product photos and the critical documents required for review." />
               <div className="p-5 md:p-7"><label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#f6b800]/50 bg-[#f6b800]/5 px-5 text-center"><span className="text-sm font-black uppercase">Upload vehicle photos</span><span className={`mt-2 text-xs ${muted}`}>{vehiclePhotoProgress || `Minimum 2 photos · up to ${packageType === "dealer" ? 30 : packageType === "pro" ? 10 : 2}`}</span><input type="file" accept="image/*" multiple onChange={handleVehiclePhotos} disabled={preparingVehiclePhotos || saving} className="hidden" /></label>{photoRecoveryNotice ? <p role="status" className="px-5 text-xs leading-5 opacity-65">{photoRecoveryNotice}</p> : null}{vehiclePreviews.length ? <div className="mt-4 flex snap-x gap-3 overflow-x-auto pb-2">{vehiclePreviews.map((preview, index) => <div key={preview} className="relative w-32 shrink-0 snap-start"><LoadLinkImage src={preview} alt={`Vehicle preview ${index + 1}`} className="aspect-square w-32 rounded-xl object-cover" /><button type="button" onClick={() => removeVehiclePhoto(index)} aria-label={`Remove vehicle photo ${index + 1}`} disabled={saving || preparingVehiclePhotos} className="mt-1 min-h-9 w-full rounded-md border border-current/15 text-xs font-semibold disabled:opacity-50">Remove</button></div>)}</div> : null}</div>
               {sellerType === "dealership" && !dealerPost ? <div className="grid gap-4 border-t border-current/10 p-5 md:grid-cols-2 md:p-7"><Field label="Dealership name"><input value={dealershipName} onChange={(event) => setDealershipName(event.target.value)} className={inputClass} required /></Field><Field label="Company registration number"><input value={companyRegistrationNumber} onChange={(event) => setCompanyRegistrationNumber(event.target.value)} className={inputClass} required /></Field><Field label="SARS tax number"><input value={taxNumber} onChange={(event) => setTaxNumber(event.target.value)} className={inputClass} required /></Field><DocumentInput label="CIPC company registration" required file={documents.companyRegistration} onChange={(file) => setDocument("companyRegistration", file)} /><DocumentInput label="SARS tax document" required file={documents.taxDocument} onChange={(file) => setDocument("taxDocument", file)} /><DocumentInput label="Proof of business address" required file={documents.businessAddress} onChange={(file) => setDocument("businessAddress", file)} /><DocumentInput label="Representative authority" required file={documents.representativeAuthority} onChange={(file) => setDocument("representativeAuthority", file)} /></div> : null}
-              <div className="grid gap-4 border-t border-current/10 p-5 md:grid-cols-2 md:p-7"><DocumentInput label="South African ID or passport" required file={documents.idDocument} onChange={(file) => setDocument("idDocument", file)} />{(vehicleCategory === "truck" || vehicleCategory === "bakkie_van") ? <DocumentInput label="Driver’s licence" required file={documents.driverLicence} onChange={(file) => setDocument("driverLicence", file)} /> : null}<DocumentInput label="Vehicle registration certificate" required file={documents.registrationPaper} onChange={(file) => setDocument("registrationPaper", file)} /><DocumentInput label="Proof of ownership or authority to list" required file={documents.ownershipProof} onChange={(file) => setDocument("ownershipProof", file)} /><DocumentInput label="Roadworthy certificate" file={documents.roadworthy} onChange={(file) => setDocument("roadworthy", file)} /><DocumentInput label="Operating licence" file={documents.operatingLicence} onChange={(file) => setDocument("operatingLicence", file)} />{transmissionCheck?.requiresModificationProof ? <DocumentInput label="Gearbox conversion paperwork" required file={documents.modificationProof} onChange={(file) => setDocument("modificationProof", file)} /> : null}</div>
-              {sellerType==="private"?<div className="border-t border-current/10 p-5 md:p-7">
+              <div className="grid gap-4 border-t border-current/10 p-5 md:grid-cols-2 md:p-7"><p className="md:col-span-2 text-sm font-semibold text-emerald-600">Account identity verified. Only vehicle-specific evidence is required.</p><DocumentInput label="Vehicle registration certificate" required file={documents.registrationPaper} onChange={(file) => setDocument("registrationPaper", file)} /><DocumentInput label="Proof of ownership or authority to list" required file={documents.ownershipProof} onChange={(file) => setDocument("ownershipProof", file)} /><DocumentInput label="Roadworthy certificate" file={documents.roadworthy} onChange={(file) => setDocument("roadworthy", file)} /><DocumentInput label="Operating licence" file={documents.operatingLicence} onChange={(file) => setDocument("operatingLicence", file)} />{transmissionCheck?.requiresModificationProof ? <DocumentInput label="Gearbox conversion paperwork" required file={documents.modificationProof} onChange={(file) => setDocument("modificationProof", file)} /> : null}</div>
+              {!accountIdentity?.full&&sellerType==="private"?<div className="border-t border-current/10 p-5 md:p-7">
                 <VehicleSellerCameraCheck darkMode={darkMode} disabled={saving||preparingVehiclePhotos}
                   onChange={(evidence,mode)=>{setSellerFaceEvidence(evidence);setSellerFaceMode(mode);setSellerFaceConsentAt(mode?evidence?.consentAt||new Date().toISOString():null)}}/>
               </div>:null}

@@ -1,4 +1,6 @@
 "use client";
+import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -77,6 +79,7 @@ export default function ListJobPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const submission = useRef("");
@@ -256,6 +259,7 @@ export default function ListJobPage() {
       if (!locationLabel.trim()) throw new Error(`Choose the ${postName} location.`);
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
+      const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       const photoUrls = await upload(auth.user.id);
       const rpcName = isContract ? "loadlink_submit_contract_v2" : "loadlink_submit_job_v2";
       const result = await supabase.rpc(rpcName, {
@@ -418,6 +422,7 @@ export default function ListJobPage() {
               {step > 1 ? <button type="button" onClick={() => { setMessage(""); setStep((value) => value - 1); }} className={`h-12 rounded-[16px] border px-5 text-xs font-black ${darkMode ? "border-white/14 bg-white/[.035]" : "border-black/10 bg-white/[.30]"}`}>Back</button> : null}
               {step < 5 ? <button type="button" onClick={next} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black transition active:scale-[.99]">Continue</button> : <button type="submit" disabled={saving || submitted} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black disabled:opacity-45">{submitted ? "Submitted" : saving ? "Submitting…" : `Submit ${postName}`}</button>}
             </div>
+            {identityNeeded ? <IdentityRequirementPanel level={isContract?"full":"basic"} access={identityNeeded} onReady={()=>{setIdentityNeeded(null);setMessage("Identity details saved. Continue with your submission.");}}/> : null}
             {step >= 2 ? <SensitiveInformationNotice purpose="listing" /> : null}
           </section>
         </form>

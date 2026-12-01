@@ -1,4 +1,6 @@
 "use client";
+import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
+import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
@@ -21,6 +23,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
  const [customDraft,setCustomDraft]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
  const [handoffError,setHandoffError]=useState("");
+ const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
  const [preview,setPreview]=useState(false);
  useEffect(()=>{
   let mounted=true;
@@ -63,7 +66,8 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
   if(busy || !prepared.trim() || !identityLoaded) return;
   setBusy(true);
   setHandoffError("");
-  void supabase.auth.getUser().then(({data:{user}})=>{
+  void supabase.auth.getUser().then(async ({data:{user}})=>{
+   if(user){const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,kind==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}}setIdentityNeeded(null);
    const draft: LoadLinkApplication = {
     listing_id: listingId, kind, listing_title: title, city, advertised_rate: rate,
     vehicle, applicant_name: name || "LoadLink member", company, email, phone,
@@ -115,6 +119,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
      </div>
      <p className="text-[11px] leading-5 opacity-55">Your application opens as a preview card in LoadLink Messages. It is not sent until you choose Send application. Private documents are never attached automatically.</p>
      <SensitiveInformationNotice purpose="listing" />
+     {identityNeeded?<IdentityRequirementPanel level={kind==="contract"?"full":"basic"} access={identityNeeded} onReady={()=>setIdentityNeeded(null)}/>:null}
      {handoffError ? <p role="alert" className="text-xs text-red-500">{handoffError}</p> : null}
     </div>
     <footer className="grid shrink-0 grid-cols-[1fr_1.45fr] gap-2 border-t border-current/10 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
