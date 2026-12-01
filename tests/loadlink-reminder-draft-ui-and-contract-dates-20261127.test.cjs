@@ -60,7 +60,7 @@ test("saved draft prompt is compact, detailed, delayed and never shown over mess
  assert.match(p,/if\(pathname!=="\/"\|\|!visible\)return null;/);
  assert.match(p,/1800/);
  assert.match(p,/readVehicleWizardStep/);
- assert.match(p,/saved listing/);
- assert.match(p,/bottom-\[max\(96px,env\(safe-area-inset-bottom\)\)\]/);
+ assert.match(p,/Unfinished listing/);
+ assert.match(p,/bottom-\[max\(86px,env\(safe-area-inset-bottom\)\)\]/);
  assert.doesNotMatch(p,/Continue your vehicle listing\?/);
 });
