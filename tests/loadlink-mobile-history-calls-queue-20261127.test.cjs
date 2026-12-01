@@ -77,10 +77,13 @@ test("price determination uses bounded real costs and does not invent a price",(
  assert.match(ui,/Not enough matching advertised sales/);
  assert.match(ui,/Never overwrites an asking price supplied by the seller/);
 });
-test("resume listing popup shows meaningful identity, stage and saved time",()=>{
+test("resume listing popup shows meaningful identity, stage and safe resume or dismissal",()=>{
  const toast=read("components/VehicleDraftResumeToast.tsx");
- assert.match(toast,/Continue your vehicle listing/);
+ assert.match(toast,/Unfinished listing/);
+ assert.match(toast,/draft.brand,draft.modelName,draft.title/);
  assert.match(toast,/readVehicleWizardStep/);
- assert.match(toast,/Keep editing/);
+ assert.match(toast,/Continue listing/);
+ assert.match(toast,/Later/);
+ assert.doesNotMatch(toast,/clearVehicleDraft/);
  assert.doesNotMatch(toast,/Continue your vehicle listing\?/);
 });
