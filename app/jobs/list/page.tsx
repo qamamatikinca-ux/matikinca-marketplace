@@ -322,7 +322,7 @@ export default function ListJobPage() {
           <p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>{isContract ? "Add the opportunity in five clear steps." : "Job posting is free. Add what you need and when you need it."}</p>
         </div>
 
-          {!(((step>1&&!party)||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={((step>1&&!party)||identityNeeded)?(1+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step===1?1:step+3)} total={8} label={((step>1&&!party)||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): labels[step-1]} complete={submitted}/>:null}
+          {!(((step>1&&!party)||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={((step>1&&!party)||identityNeeded)?(1+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step===1?1:step+3)} total={8} label={submitted?"Submitted":((step>1&&!party)||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): labels[step-1]} complete={submitted}/>:null}
         {(step>1&&!party)||identityNeeded?<PostingPartySetup onStage={setSetupStage} darkMode={darkMode} level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
 
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>

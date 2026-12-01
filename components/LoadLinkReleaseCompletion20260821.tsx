@@ -109,7 +109,7 @@ export default function LoadLinkReleaseCompletion20260821() {
   const account=useLoadLinkAccount();
   const ownTarget=(value:ReviewTarget|null)=>Boolean(value?.userId&&value.userId===account.user?.id);
   const path=usePathname()||"";
-  const reviewRequest=useRef(0);
+  const reviewRequest=useRef(0);const reviewSession=useRef(0);
   const panelRef=useRef<HTMLElement|null>(null);
   const previousFocus=useRef<HTMLElement|null>(null);
   const [listings, setListings] = useState<ListingRow[]>([]);
@@ -125,7 +125,7 @@ export default function LoadLinkReleaseCompletion20260821() {
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewNotice, setReviewNotice] = useState("");
 
-  const closeReview=useCallback(()=>{reviewRequest.current++;setTarget(null);setReviews([]);setReviewsLoading(false);},[]);
+  const closeReview=useCallback(()=>{reviewSession.current++;reviewRequest.current++;setReviewBusy(false);setTarget(null);setReviews([]);setReviewsLoading(false);},[]);
   useEffect(()=>{closeReview();},[path,closeReview]);
   const modalOpen=Boolean(target);
   useEffect(()=>{if(!modalOpen)return;const body=document.body;const y=window.scrollY;const previous={position:body.style.position,top:body.style.top,width:body.style.width,overflow:body.style.overflow};body.style.position="fixed";body.style.top=-y+"px";body.style.width="100%";body.style.overflow="hidden";
@@ -365,7 +365,7 @@ export default function LoadLinkReleaseCompletion20260821() {
 
   const openReview = useCallback((nextTarget: ReviewTarget, tab: "view" | "write") => {
     previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    reviewRequest.current++;setReviews([]);setReviewsLoading(true);
+    reviewSession.current++;reviewRequest.current++;setReviewBusy(false);setReviews([]);setReviewsLoading(true);
     setTarget(nextTarget);
     setReviewTab(nextTarget.userId===account.user?.id?"view":tab);
     setRating(5);
@@ -429,10 +429,12 @@ export default function LoadLinkReleaseCompletion20260821() {
 
   async function submitReview() {
     if (!target || reviewBusy) return;
+    const session=reviewSession.current;const stillOpen=()=>reviewSession.current===session;
     setReviewNotice("");
     setReviewBusy(true);
     try {
       const { data: authData } = await supabase.auth.getUser();
+      if(!stillOpen())return;
       const user = authData.user;
       if (!user) {
         window.location.assign(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`);
@@ -461,11 +463,13 @@ export default function LoadLinkReleaseCompletion20260821() {
       } else {
         throw new Error("This account is not linked to a reviewable LoadLink profile yet.");
       }
+      if(!stillOpen())return;
       setReviewNotice("Review published.");
       setReviewBody("");
       setRating(5);
       setReviewTab("view");
       await loadReviews(target);
+      if(!stillOpen())return;
       if (target.userId) {
         const { data } = await supabase.from("profile_reviews").select("rating").eq("target_user_id", target.userId).eq("status", "published");
         const values = (data || []).map((row) => numeric(row.rating));
@@ -475,9 +479,9 @@ export default function LoadLinkReleaseCompletion20260821() {
         }));
       }
     } catch (error) {
-      setReviewNotice(error instanceof Error ? error.message : "Review could not be saved right now.");
+      if(stillOpen())setReviewNotice(error instanceof Error ? error.message : "Review could not be saved right now.");
     } finally {
-      setReviewBusy(false);
+      if(stillOpen())setReviewBusy(false);
     }
   }
 

@@ -34,7 +34,7 @@ function DriverVacancyForm(){
   const [published,setPublished]=useState(false);const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
   const [accountId,setAccountId]=useState("");const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const update=<K extends keyof VacancyInput>(key:K,value:VacancyInput[K])=>setForm(s=>({...s,[key]:value}));
-  const page=darkMode?"bg-black text-white":"bg-[#f4efe3] text-black";
+  const page=darkMode?"bg-black text-white":"bg-[#f6f7f8] text-black";
   const surface=darkMode?"border-white/15 bg-[#101010]":"border-black/10 bg-white";
   const input=`mt-2 h-12 w-full rounded-[15px] border px-4 text-base font-normal outline-none focus:border-[#f6b800] ${darkMode?"border-white/20 bg-[#181818] text-white":"border-black/15 bg-[#fafafa] text-black"}`;
   useEffect(()=>{let active=true;(async()=>{const {data:{user}}=await supabase.auth.getUser();
@@ -77,7 +77,7 @@ function DriverVacancyForm(){
       <Link href={term==="contract"?"/contracts/post":"/jobs/list"} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold"><span aria-hidden="true">←</span> Posting choices</Link>
       <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Post a driver {term==="contract"?"contract":"job"}</h1>
       <p className="mt-2 mb-5 text-sm opacity-70">Hire a driver for your truck or fleet.</p>
-          {!((!party||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={(!party||identityNeeded)?(0+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step+3)} total={7} complete={published} label={(!party||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): ["Role & location","Qualifications","Work & payment","Review"][step-1]} />:null}
+          {!((!party||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={(!party||identityNeeded)?(0+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step+3)} total={7} complete={published} label={published?"Submitted":(!party||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): ["Role & location","Qualifications","Work & payment","Review"][step-1]} />:null}
       {ready&&(!party||identityNeeded)?<PostingPartySetup onStage={setSetupStage} darkMode={darkMode} level={term==="contract"?"full":"basic"} onReady={next=>{setParty(next);update("company_name",next.name);setIdentityNeeded(null);setError("");}}/>:<form onSubmit={submit} className={`space-y-5 rounded-[18px] border p-5 sm:p-7 ${surface}`}>
         {!ready?<p role="status">Loading your account…</p>:step===1?<div className="grid gap-4">
           <h2 className="text-xl font-black">Who are you hiring?</h2>
@@ -111,7 +111,7 @@ function DriverVacancyForm(){
         {error?<p role="alert" className="rounded-xl border border-red-500/30 p-3 text-xs font-bold text-red-600">{error}</p>:null}
         <div className="flex gap-3">{step>1?<button type="button" className="h-12 rounded-xl border border-current/20 px-5 text-sm font-bold" onClick={()=>{setStep(s=>s-1);setError("")}}>Back</button>:null}
           {step<4?<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black" type="button" onClick={next} disabled={!ready}>Continue</button>
-          :<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black disabled:opacity-50" type="submit" disabled={busy}>{busy?"Publishing…":"Publish driver opportunity"}</button>}
+          :<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black disabled:opacity-50" type="submit" disabled={busy||published}>{published?"Submitted":busy?"Publishing…":"Publish driver opportunity"}</button>}
         </div>
       {step===1?<SensitiveInformationNotice purpose="listing"/>:null}
           </form>}
