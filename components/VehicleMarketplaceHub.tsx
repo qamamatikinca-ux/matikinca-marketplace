@@ -1,4 +1,5 @@
 "use client";
+import ListingHeart from "@/components/ListingHeart";
 
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
 import {vehiclePriceSignal} from "@/lib/vehicleMarketGuide";
@@ -515,8 +516,9 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                     data-listing-card="true"
                     data-loadlink-vehicle-card="true"
                     data-listing-id={row.id}
-                    className={`min-w-0 overflow-hidden rounded-[22px] border shadow-[0_10px_32px_rgba(0,0,0,.07)] ${surface}`}
+                    className={`relative min-w-0 overflow-hidden rounded-[22px] border shadow-[0_10px_32px_rgba(0,0,0,.07)] ${surface}`}
                   >
+                    <ListingHeart id={String(row.id)}/>
                     <Link href={href} onClick={() => markSeen(String(row.id))} className="group relative block w-full overflow-hidden bg-black text-left">
                       <div className="aspect-[16/11] w-full overflow-hidden sm:aspect-[16/10]">
                         {row.photos?.[0]
@@ -526,7 +528,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                       <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent to-black/45" />
                       <span className="absolute left-3 top-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase tracking-[.08em] text-black">{offer}</span>
                       {row.photos?.length ? <span className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1.5 text-[10px] font-semibold text-white">{row.photos.length} photo{row.photos.length === 1 ? "" : "s"}</span> : null}
-                      {isActiveVehiclePromotion(row) ? <span className="absolute right-3 top-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase text-black">Promoted</span> : null}
+                      {isActiveVehiclePromotion(row) ? <span className="absolute left-3 bottom-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase text-black">Promoted</span> : null}
                       {wasSeen ? <span className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-[10px] font-black text-white backdrop-blur">Seen</span> : null}
                     </Link>
 

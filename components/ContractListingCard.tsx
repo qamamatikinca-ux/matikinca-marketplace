@@ -1,4 +1,6 @@
 "use client";
+import ListingHeart from "@/components/ListingHeart";
+import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
 import {useState} from "react";
 import Link from "next/link";
 import LoadLinkImage from "@/components/LoadLinkImage";
@@ -6,7 +8,7 @@ import ListingReportDialog from "@/components/ListingReportDialog";
 import ContractApplicationDraft from "@/components/ContractApplicationDraft";
 
 export type ContractListingRow={
- id:string;title?:string|null;city?:string|null;vehicle_group?:string|null;
+ id:string;user_id?:string|null;title?:string|null;city?:string|null;vehicle_group?:string|null;
  rate?:string|null;posted_by?:string|null;description?:string|null;photos?:string[]|null;
  created_at?:string|null;work_starts_at?:string|null;listing_kind?:string|null;
  contact_number?:string|null;whatsapp_number?:string|null;poster_photo?:string|null;
@@ -41,6 +43,7 @@ function formatRate(rate:string|null|undefined){
  return raw;
 }
 export default function ContractListingCard({row,darkMode,expandedDefault=false}:{row:ContractListingRow;darkMode:boolean;expandedDefault?:boolean}){
+ const account=useLoadLinkAccount();const isOwner=Boolean(account.user?.id&&row.user_id===account.user.id);const canAct=account.ready&&!isOwner;
  const [reportOpen,setReportOpen]=useState(false);
  const [applyOpen,setApplyOpen]=useState(false);
  const [photo,setPhoto]=useState(0);
@@ -60,6 +63,7 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
    <Link href={`/contracts/${row.id}`} aria-label="Open contract details" className="block aspect-[4/3] overflow-hidden md:aspect-[16/9]">
     <LoadLinkImage src={photos[photo]||"/images/contracts-1.jpg"} alt={row.title||"Transport contract"} className="h-full w-full object-cover"/>
    </Link>
+   {!isOwner?<ListingHeart id={row.id} ownerId={row.user_id}/>:null}
    {photos.length>1?<div className="absolute bottom-3 left-3 flex gap-2">
       <button type="button" onClick={()=>setPhoto(i=>(i+photos.length-1)%photos.length)} className="h-9 w-9 rounded-full bg-black/75 text-white" aria-label="Previous contract photo">‹</button>
       <button type="button" onClick={()=>setPhoto(i=>(i+1)%photos.length)} className="h-9 w-9 rounded-full bg-black/75 text-white" aria-label="Next contract photo">›</button>
@@ -84,20 +88,20 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
     <summary className="cursor-pointer list-none px-4 py-4 text-sm font-black uppercase tracking-wide">View full details</summary>
     <div className={`border-t p-4 ${darkMode?"border-white/10":"border-black/10"}`}>
      {details?<p className={`whitespace-pre-wrap break-words text-sm leading-7 ${darkMode?"text-white/70":"text-black/65"}`}>{details}</p>:<p className="text-sm opacity-60">Contact the poster for the full contract requirements.</p>}
-     <div className="mt-4 grid gap-2 sm:grid-cols-2">
+     {canAct?<div className="mt-4 grid gap-2 sm:grid-cols-2">
       <Link href={`/messages?listing=${encodeURIComponent(row.id)}`} className="flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] px-4 text-sm font-black text-black">Message on LoadLink</Link>
       {row.contact_number?<a href={`tel:${row.contact_number}`} className={`flex min-h-12 items-center justify-center rounded-xl border px-4 text-sm font-black ${darkMode?"border-white/15":"border-black/15"}`}>Call poster</a>:null}
-     </div>
+     </div>:null}
      {!expandedDefault?<Link href={`/contracts/${row.id}`} className="mt-4 inline-flex text-xs font-bold underline underline-offset-4">Open contract page</Link>:null}
     </div>
    </details>
-   <button type="button" onClick={()=>setApplyOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-center text-sm font-black text-black">Apply with LoadLink profile</button>
+   {canAct?<button type="button" onClick={()=>setApplyOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-center text-sm font-black text-black">Apply with LoadLink profile</button>:isOwner?<Link href="/my-posts" className="mt-3 flex min-h-12 items-center justify-center rounded-xl border border-current/15 text-sm font-semibold">Manage post</Link>:null}
    <div className={`mt-4 grid grid-cols-2 overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
     <button type="button" onClick={()=>void share()} className={`flex min-h-12 items-center justify-center border-r text-xs font-black uppercase ${darkMode?"border-white/10":"border-black/10"}`}>Share</button>
-    <button type="button" onClick={()=>setReportOpen(true)} className="min-h-12 text-xs font-black uppercase text-red-500">Report</button>
+    {canAct?<button type="button" onClick={()=>setReportOpen(true)} className="min-h-12 text-xs font-black uppercase text-red-500">Report</button>:null}
    </div>
   </div>
-  {applyOpen?<ContractApplicationDraft listingId={row.id} title={row.title||"Transport contract"} city={row.city||""} rate={row.rate||""} vehicle={requested||row.vehicle_group||""} darkMode={darkMode} onClose={()=>setApplyOpen(false)}/>:null}
-  {reportOpen?<ListingReportDialog listingId={row.id} title={row.title||"Contract"} darkMode={darkMode} onClose={()=>setReportOpen(false)}/>:null}
+  {canAct&&applyOpen?<ContractApplicationDraft listingId={row.id} title={row.title||"Transport contract"} city={row.city||""} rate={row.rate||""} vehicle={requested||row.vehicle_group||""} darkMode={darkMode} onClose={()=>setApplyOpen(false)}/>:null}
+  {canAct&&reportOpen?<ListingReportDialog listingId={row.id} title={row.title||"Contract"} darkMode={darkMode} onClose={()=>setReportOpen(false)}/>:null}
  </article>;
 }

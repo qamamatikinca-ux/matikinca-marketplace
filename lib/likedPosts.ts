@@ -1,0 +1,39 @@
+"use client";
+import {useEffect,useSyncExternalStore} from "react";
+import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
+import {supabase} from "@/lib/supabaseClient";
+type Snapshot={owner:string;ids:readonly string[];ready:boolean;error:boolean};
+const empty:Snapshot={owner:"",ids:[],ready:false,error:false};
+let current=empty;
+let request:Promise<void>|null=null;
+const listeners=new Set<()=>void>();
+function emit(next:Snapshot){current=next;listeners.forEach(fn=>fn());}
+function subscribe(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn);};}
+function load(owner:string,force=false){
+ if(!owner){if(current.owner)emit(empty);return Promise.resolve();}
+ if(current.owner!==owner){emit({...empty,owner});request=null;}
+ if(request)return request;
+ if(current.ready&&!force)return Promise.resolve();
+ const task=Promise.resolve(supabase.from("saved_marketplace_items").select("entity_id").eq("user_id",owner).eq("entity_type","listing").order("created_at",{ascending:false})).then(({data,error})=>{
+  if(current.owner!==owner)return;
+  if(error){emit({...current,error:true,ready:true});return;}
+  emit({owner,ids:(data||[]).map(row=>String(row.entity_id)),ready:true,error:false});
+ }).catch(()=>{if(current.owner===owner)emit({...current,error:true,ready:true});}).finally(()=>{if(request===task)request=null;});
+ request=task;return task;
+}
+export function useLikedPosts(){
+ const account=useLoadLinkAccount();
+ const owner=account.user&&!account.user.is_anonymous?account.user.id:"";
+ const state=useSyncExternalStore(subscribe,()=>current,()=>empty);
+ useEffect(()=>{if(account.ready)void load(owner);},[owner,account.ready]);
+ return {owner,authReady:account.ready,ids:state.owner===owner?state.ids:empty.ids,ready:account.ready&&(!owner||state.owner===owner&&state.ready),error:state.owner===owner&&state.error,reload:()=>load(owner,true)};
+}
+export async function setListingLiked(owner:string,id:string,liked:boolean){
+ const {data,error}=await supabase.rpc("loadlink_set_listing_liked",{p_listing_id:id,p_liked:liked});
+ if(error||data!==liked)throw Error("Could not update liked posts. Please try again.");
+ if(current.owner===owner){
+  const ids=liked?[id,...current.ids.filter(x=>x!==id)]:current.ids.filter(x=>x!==id);
+  emit({...current,ids});
+ }
+ window.dispatchEvent(new Event("loadlink-liked-listings-updated"));
+}
