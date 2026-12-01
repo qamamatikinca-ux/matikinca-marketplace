@@ -10,7 +10,7 @@ import dynamic from "next/dynamic";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import LoadLinkVehicleWizardController20260825 from "@/components/LoadLinkVehicleWizardController20260825";
-import { VEHICLE_DRAFT_OWNER_KEY, readVehicleDraft, clearVehicleDraft, scopeVehicleDraft, isVehicleDraftActiveInTab, markVehicleDraftActiveInTab } from "@/lib/vehicleDraft";
+import { VEHICLE_DRAFT_OWNER_KEY, readVehicleDraft, clearVehicleDraft, scopeVehicleDraft, isVehicleDraftActiveInTab, markVehicleDraftActiveInTab, readVehicleWizardStep } from "@/lib/vehicleDraft";
 import { normalizeVehicleIdentity, validateVehicleVin, validateVehicleRegistration, validateEngineNumber, validateVehicleMeasurements } from "@/lib/vehicleDataValidation";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -162,6 +162,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const router = useRouter();
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [draftHydrated, setDraftHydrated] = useState(false);
+  const [wizardStep, setWizardStep] = useState(0);
   const [restoringDraftPhotos,setRestoringDraftPhotos]=useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
@@ -334,7 +335,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       const resumeCurrentTab = isVehicleDraftActiveInTab(draftOwnerRef.current);
       const d = resumeDraft || resumeCurrentTab ? readVehicleDraft() as Record<string, any> | null : null;
       setRestoringDraftPhotos(Boolean(d));
-      if (!d) { setDraftHydrated(true); return; }
+      if (!d) { setWizardStep(0); setDraftHydrated(true); return; }
+      setWizardStep(readVehicleWizardStep());
       setSellerType(d.sellerType || "private"); setVehicleCategory(d.vehicleCategory || null); setVehicleSubtype(d.vehicleSubtype || "");
       setYear(d.year || 2026); setBrand(d.brand || ""); setModelName(d.modelName || ""); setModelConfirmed(Boolean(d.modelConfirmed));
       setTitle(d.title || ""); setCity(d.city || "Johannesburg"); setBodyType(d.bodyType || ""); setTransmission(d.transmission || "");
@@ -916,6 +918,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   const textAreaClass = `${inputClass} min-h-32 py-4`;
   const categoryChosen = Boolean(vehicleCategory);
   const detailsReady = vehicleCategory === "truck" || vehicleCategory === "bakkie_van" ? modelConfirmed : Boolean(vehicleSubtype && brand.trim() && modelName.trim());
+  const activeWizardStep = detailsReady ? wizardStep : 0;
 
   return (
     <main className={`min-h-screen transition-colors ${darkMode ? "bg-black text-white" : "bg-[#f4efe3] text-black"}`}>
@@ -1055,10 +1058,10 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
         <BusinessPlans darkMode={darkMode} selectable selectedPlan={null} onSelect={choosePlan} />
       </> : null}
 
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"}/> : null}
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <form id="vehicle-listing-form" data-loadlink-guided-form="true" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"} activeStep={activeWizardStep} onStepChange={setWizardStep} ready={draftHydrated && categoryChosen} availableSteps={detailsReady ? 4 : 1}/> : null}
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <form id="vehicle-listing-form" data-loadlink-guided-form="true" data-loadlink-wizard-ready="true" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
         {categoryChosen ? <>
-          <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+          <section hidden={activeWizardStep !== 0} aria-hidden={activeWizardStep !== 0} data-loadlink-wizard-step="1" data-loadlink-wizard-active={activeWizardStep === 0 ? "true" : "false"} style={activeWizardStep !== 0 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
             <SectionHeading step="01" title={`${categoryLabel(vehicleCategory!)} identity`} description={vehicleCategory === "truck" ? "Select the registration year, manufacturer and exact truck model." : vehicleCategory === "bakkie_van" ? "Choose a bakkie or van make and model, or enter one manually." : "Choose the unit type and enter the make and model exactly as shown on the registration papers."} />
             <div className="grid gap-5 p-5 md:grid-cols-3 md:p-7">
               {vehicleCategory !== "truck" && vehicleCategory !== "bakkie_van" ? <Field label={`${vehicleCategory === "trailer" ? "Trailer" : "Mobile unit"} type`}><select value={vehicleSubtype} onChange={(event) => { setVehicleSubtype(event.target.value); setBodyType(event.target.value); }} className={inputClass} required><option value="">Select type</option>{(vehicleCategory === "trailer" ? trailerTypes : mobileUnitTypes).map((item) => <option key={item}>{item}</option>)}</select></Field> : null}
@@ -1108,7 +1111,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           </section>
 
           {detailsReady ? <>
-            <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+            <section hidden={activeWizardStep !== 1} aria-hidden={activeWizardStep !== 1} data-loadlink-wizard-step="2" data-loadlink-wizard-active={activeWizardStep === 1 ? "true" : "false"} style={activeWizardStep !== 1 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="02" title="Vehicle details" description="Add the information buyers need before opening the full product view." />
                <div data-loadlink-plan-entitlements="verified" className={`flex flex-wrap items-center gap-x-2 px-5 pt-4 text-xs leading-5 md:px-7 ${muted}`}>
                  <span>{VEHICLE_PLAN_RULES[packageType].label} · {VEHICLE_PLAN_RULES[packageType].monthlyListings??"Unlimited"} new listings/month · {VEHICLE_PLAN_RULES[packageType].photoLimit} photos</span>
@@ -1219,7 +1222,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
               <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice /></div>
             </section>
 
-            <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+            <section hidden={activeWizardStep !== 2} aria-hidden={activeWizardStep !== 2} data-loadlink-wizard-step="3" data-loadlink-wizard-active={activeWizardStep === 2 ? "true" : "false"} style={activeWizardStep !== 2 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="03" title="Photos and verification" description="Upload clear product photos and the critical documents required for review." />
               <div className="p-5 md:p-7"><label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#f6b800]/50 bg-[#f6b800]/5 px-5 text-center"><span className="text-sm font-black uppercase">Upload vehicle photos</span><span className={`mt-2 text-xs ${muted}`}>{vehiclePhotoProgress || `Minimum 2 photos · up to ${packageType === "dealer" ? 30 : packageType === "pro" ? 10 : 2}`}</span><input type="file" accept="image/*" multiple onChange={handleVehiclePhotos} disabled={preparingVehiclePhotos || saving} className="hidden" /></label>{photoRecoveryNotice ? <p role="status" className="px-5 text-xs leading-5 opacity-65">{photoRecoveryNotice}</p> : null}{vehiclePreviews.length ? <div className="mt-4 flex snap-x gap-3 overflow-x-auto pb-2">{vehiclePreviews.map((preview, index) => <div key={preview} className="relative w-32 shrink-0 snap-start"><LoadLinkImage src={preview} alt={`Vehicle preview ${index + 1}`} className="aspect-square w-32 rounded-xl object-cover" /><button type="button" onClick={() => removeVehiclePhoto(index)} aria-label={`Remove vehicle photo ${index + 1}`} disabled={saving || preparingVehiclePhotos} className="mt-1 min-h-9 w-full rounded-md border border-current/15 text-xs font-semibold disabled:opacity-50">Remove</button></div>)}</div> : null}</div>
               {sellerType === "dealership" && !dealerPost ? <div className="grid gap-4 border-t border-current/10 p-5 md:grid-cols-2 md:p-7"><Field label="Dealership name"><input value={dealershipName} onChange={(event) => setDealershipName(event.target.value)} className={inputClass} required /></Field><Field label="Company registration number"><input value={companyRegistrationNumber} onChange={(event) => setCompanyRegistrationNumber(event.target.value)} className={inputClass} required /></Field><Field label="SARS tax number"><input value={taxNumber} onChange={(event) => setTaxNumber(event.target.value)} className={inputClass} required /></Field><DocumentInput label="CIPC company registration" required file={documents.companyRegistration} onChange={(file) => setDocument("companyRegistration", file)} /><DocumentInput label="SARS tax document" required file={documents.taxDocument} onChange={(file) => setDocument("taxDocument", file)} /><DocumentInput label="Proof of business address" required file={documents.businessAddress} onChange={(file) => setDocument("businessAddress", file)} /><DocumentInput label="Representative authority" required file={documents.representativeAuthority} onChange={(file) => setDocument("representativeAuthority", file)} /></div> : null}
@@ -1231,7 +1234,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
               <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice /></div>
             </section>
 
-            <section className={`overflow-hidden rounded-2xl border ${surface}`}>
+            <section hidden={activeWizardStep !== 3} aria-hidden={activeWizardStep !== 3} data-loadlink-wizard-step="4" data-loadlink-wizard-active={activeWizardStep === 3 ? "true" : "false"} style={activeWizardStep !== 3 ? {display:"none"} : undefined} className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="04" title="Contact and confirmation" description="Confirm the details before the product is added to LoadLink." />
               <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7"><Field label={sellerType === "dealership" ? "Dealership / contact name" : "Owner / company name"}><input value={postedBy} onChange={(event) => setPostedBy(event.target.value)} className={inputClass} required /></Field><Field label="Contact number"><input value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="0821234567" className={inputClass} required /></Field><Field label="WhatsApp number — optional"><input value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} placeholder="0821234567" className={inputClass} /></Field><Field label="Selected plan"><div className={`${inputClass} flex items-center`}>{packageType === "standard" ? "Standard — R14 per active listing day" : selectedPlan === "pro" ? "Pro — daily vehicle charge included" : "Dealer — daily vehicle charge included"}</div></Field></div>
               <div className="border-t border-current/10 p-5 md:p-7">
@@ -1249,6 +1252,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
               </div>
               <div className="grid gap-3 px-5 pb-5 md:px-7 md:pb-7"><CheckRow checked={confirmOwnership} onChange={setConfirmOwnership} label="I own this vehicle or have written authority from the owner to list it." /><CheckRow checked={confirmAccuracy} onChange={setConfirmAccuracy} label="I confirm that the details, mileage, ownership history and uploaded documents are accurate." /></div>
               <div className={`border-t border-[#f6b800]/25 p-5 md:p-7 ${darkMode?"bg-[#111] text-white":"bg-[#f8f9fa] text-black"}`}>{preReviewSubmitted?<div role="status" className={`mb-4 rounded-xl border p-4 text-sm font-bold leading-6 ${darkMode?"border-emerald-500/35 bg-emerald-900/15 text-emerald-200":"border-emerald-500/30 bg-emerald-50 text-emerald-900"}`}>Your vehicle details and documents were sent to the Control Centre for preliminary review. Your plan is still awaiting approval; this vehicle is not published. Your draft stays saved until you can publish.</div>:null}{message ? <div role="alert" className={`mb-4 rounded-xl border p-4 text-sm font-semibold leading-6 ${darkMode?"border-red-500/40 bg-red-500/10 text-red-200":"border-red-600/30 bg-red-50 text-red-900"}`}>{message}</div> : null}<button type="submit" disabled={saving || preparingVehiclePhotos || preReviewSubmitted} className="flex h-14 w-full items-center justify-center rounded-2xl bg-[#f6b800] px-6 text-sm font-black uppercase tracking-[0.12em] text-black disabled:opacity-50">{preReviewSubmitted ? "Sent to Control Centre" : saving ? "Submitting vehicle…" : dealershipId ? "Add to dealership inventory" : "Submit vehicle for verification"}</button><p className={`mt-3 text-center text-xs leading-5 ${darkMode?"text-white/55":"text-black/55"}`}>The product will appear in the dealership slider when linked to an approved dealership. Analytics remains available only on Pro listings.</p></div>
+            <div className="px-5 pb-5 md:px-7"><SensitiveInformationNotice purpose="listing" /></div>
             </section>
           </> : null}
         </> : null}
