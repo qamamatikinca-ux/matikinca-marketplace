@@ -33,6 +33,7 @@ export default function NotificationCenter() {
   const seenBrowserNotifications = useRef(new Set<string>());
 
   const signedIn = isAuthenticatedUser(user);
+  const formRoute = /^\/(?:list-your-vehicle|list-your-truck|verify|verification-status|complete-profile|driver-profile|contracts\/post|jobs\/list)(?:\/|$)/.test(pathname);
   const unread = useMemo(() => notifications.filter((item) => !item.is_read).length, [notifications]);
 
   const loadNotifications = useCallback(async () => {
@@ -74,7 +75,7 @@ export default function NotificationCenter() {
   }, []);
 
   useEffect(() => {
-    if (!signedIn || !user) return;
+    if (!signedIn || !user || formRoute) return;
     const firstLoad = window.setTimeout(() => void loadNotifications(), 0);
     const timer = window.setInterval(loadNotifications, 30_000);
     const onFocus = () => void loadNotifications();
@@ -104,7 +105,7 @@ export default function NotificationCenter() {
       window.removeEventListener("focus", onFocus);
       void supabase.removeChannel(channel);
     };
-  }, [loadNotifications, signedIn, user]);
+  }, [loadNotifications, signedIn, user, formRoute]);
 
   async function markRead(id: string) {
     setNotifications((current) => current.map((item) => item.id === id ? { ...item, is_read: true } : item));
@@ -120,7 +121,7 @@ export default function NotificationCenter() {
     window.dispatchEvent(new Event("loadlink-notifications-updated"));
   }
 
-  if (authLoading || !signedIn || pathname.startsWith("/login") || pathname.startsWith("/auth") || pathname.startsWith("/messages") || pathname.startsWith("/vehicles/") || pathname.startsWith("/account/settings")) return null;
+  if (authLoading || !signedIn || formRoute || pathname.startsWith("/login") || pathname.startsWith("/auth") || pathname.startsWith("/messages") || pathname.startsWith("/vehicles/") || pathname.startsWith("/account/settings")) return null;
 
   const border = darkMode ? "border-white/10" : "border-black/[.08]";
   const muted = darkMode ? "text-white/54" : "text-black/52";

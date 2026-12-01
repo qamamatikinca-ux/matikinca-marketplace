@@ -10,7 +10,7 @@ const FORM_ID = "vehicle-listing-form";
 type ListingKind = "vehicle" | "mobile-unit";
 
 function getWizardSections() {
-  const form = document.getElementById(FORM_ID) as HTMLFormElement | null;
+  const form = document.querySelector<HTMLFormElement>(`form#${FORM_ID}`);
   if (!form) return { form: null, sections: [] as HTMLElement[] };
   const sections = Array.from(form.querySelectorAll<HTMLElement>(":scope > section")).slice(0, STEP_LABELS.length);
   return { form, sections };
@@ -81,22 +81,13 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => applyStep());
     };
-    sync();
+    applyStep();
+    const { form } = getWizardSections();
     const observer = new MutationObserver(sync);
-    // Observe only structural changes, not photo previews, file inputs or face-scan frames.
-    observer.observe(document.getElementById("listing-form") || document.body, { childList: true, subtree: false });
-
+    if (form) observer.observe(form, { childList: true, subtree: false });
     return () => {
       window.cancelAnimationFrame(frame);
       observer.disconnect();
-      const { form, sections } = getWizardSections();
-      sections.forEach((section) => {
-        section.hidden = false;
-        section.removeAttribute("aria-hidden");
-        delete section.dataset.loadlinkWizardStep;
-        delete section.dataset.loadlinkWizardActive;
-      });
-      if (form) delete form.dataset.loadlinkWizardReady;
     };
   }, [applyStep, onListingRoute]);
 
@@ -244,6 +235,11 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
       ) : null}
 
       <style jsx global>{`
+        body form#vehicle-listing-form[data-loadlink-guided-form="true"] > section[hidden],
+        body form#vehicle-listing-form[data-loadlink-guided-form="true"][data-loadlink-wizard-ready="true"] > section:not([data-loadlink-wizard-active="true"]),
+        body form#vehicle-listing-form[data-loadlink-guided-form="true"]:not([data-loadlink-wizard-ready="true"]) > section:not(:first-of-type) {
+          display: none !important;
+        }
         [data-loadlink-vehicle-listing-shell] #vehicle-listing-form [class*="text-[#b88900]"],
         [data-loadlink-vehicle-listing-shell] #vehicle-listing-form [class*="text-[#f6b800]"] {
           color: inherit !important;

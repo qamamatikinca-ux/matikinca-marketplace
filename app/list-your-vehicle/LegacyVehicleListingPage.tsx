@@ -1056,7 +1056,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       </> : null}
 
       {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"}/> : null}
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <form id="vehicle-listing-form" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan ? <form id="vehicle-listing-form" data-loadlink-guided-form="true" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
         {categoryChosen ? <>
           <section className={`overflow-hidden rounded-2xl border ${surface}`}>
             <SectionHeading step="01" title={`${categoryLabel(vehicleCategory!)} identity`} description={vehicleCategory === "truck" ? "Select the registration year, manufacturer and exact truck model." : vehicleCategory === "bakkie_van" ? "Choose a bakkie or van make and model, or enter one manually." : "Choose the unit type and enter the make and model exactly as shown on the registration papers."} />
@@ -1110,15 +1110,9 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           {detailsReady ? <>
             <section className={`overflow-hidden rounded-2xl border ${surface}`}>
               <SectionHeading step="02" title="Vehicle details" description="Add the information buyers need before opening the full product view." />
-               <div data-loadlink-plan-entitlements="verified" className={`mx-5 mt-4 rounded-xl border px-4 py-3 text-xs leading-5 md:mx-7 ${darkMode?"border-white/15 bg-white/[.03]":"border-black/10 bg-white"}`}>
-                 <div className="flex flex-wrap items-center justify-between gap-2">
-                   <p className="font-semibold">{VEHICLE_PLAN_RULES[packageType].label} vehicle posting benefits</p>
-                   <a href="/packages" className="font-semibold underline underline-offset-2">Compare packages</a>
-                 </div>
-                 <p className={`mt-1 ${muted}`}>Up to {VEHICLE_PLAN_RULES[packageType].photoLimit} photos · {VEHICLE_PLAN_RULES[packageType].monthlyListings??"Unlimited"} new vehicle listings / month · {VEHICLE_PLAN_RULES[packageType].dailyMessages??"Unlimited"} messages / day</p>
-                 <p className={`mt-1 ${muted}`}>{verifiedAccess?.allowed && (verifiedAccess.plan === packageType || (packageType==="standard"&&verifiedAccess.plan==="manual"))
-                   ?`Active access confirmed: ${verifiedAccess.photoLimit} photos per listing.`
-                   :packageType==="standard"?"Standard vehicle publishing requires a paid daily listing credit.":"Selected benefits require an active approved plan before a listing can go live."}</p>
+               <div data-loadlink-plan-entitlements="verified" className={`flex flex-wrap items-center gap-x-2 px-5 pt-4 text-xs leading-5 md:px-7 ${muted}`}>
+                 <span>{VEHICLE_PLAN_RULES[packageType].label} · {VEHICLE_PLAN_RULES[packageType].monthlyListings??"Unlimited"} new listings/month · {VEHICLE_PLAN_RULES[packageType].photoLimit} photos</span>
+                 <a href="/packages" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">Packages</a>
                </div>
               <div className="grid gap-5 p-5 md:grid-cols-2 md:p-7">
                 <Field label="Listing title" wide><input value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} required /></Field>
