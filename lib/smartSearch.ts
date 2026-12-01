@@ -47,7 +47,7 @@ export function expandToken(token: string) {
 
 export function tokenMatches(searchable: string, token: string) {
   const clean = normaliseSearch(searchable);
-  return expandToken(token).some((candidate) => clean.includes(candidate));
+  return expandToken(token).some((candidate) => candidate.length<=2 ? clean.split(/\s+/).includes(candidate) : clean.includes(candidate));
 }
 
 export function flexibleMatch(searchable: string, query: string) {

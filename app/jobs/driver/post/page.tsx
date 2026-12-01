@@ -39,12 +39,12 @@ function DriverVacancyForm(){
   useEffect(()=>{let active=true;(async()=>{const {data:{user}}=await supabase.auth.getUser();
     if(!active)return;if(!user){router.replace(loginHref(`/jobs/driver/post?term=${term}`));return;}
     setAccountId(user.id);const key=`loadlink-driver-vacancy-draft:${user.id}:${term}`;
-    try{const draft=JSON.parse(localStorage.getItem(key)||"null");if(draft)setForm({...EMPTY,...draft});}catch{}
+    try{const draft=JSON.parse(localStorage.getItem(key)||"null");if(draft){setForm({...EMPTY,...(draft.form||draft)});setStep(Math.min(4,Math.max(1,Number(draft.step)||1)));}}catch{}
     const {data:profile}=await supabase.from("profiles").select("company_name,full_name").eq("id",user.id).maybeSingle();
     setForm(s=>({...s,company_name:s.company_name||String(profile?.company_name||profile?.full_name||"")}));
     setReady(true);
   })();return()=>{active=false}},[router,term]);
-  useEffect(()=>{if(accountId&&ready)localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify(form))},[accountId,term,form,ready]);
+  useEffect(()=>{if(accountId&&ready)localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step}))},[accountId,term,form,step,ready]);
   function validate(current:number){
     if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()||!resolveSouthAfricanLocation(form.city)))return "Choose a driver position and a recognised South African city or town.";
     if(current===2&&(!form.licence_code||!Number.isInteger(Number(form.min_years_experience))||Number(form.min_years_experience)<0||Number(form.min_years_experience)>60))return "Confirm the licence and valid experience requirement.";
