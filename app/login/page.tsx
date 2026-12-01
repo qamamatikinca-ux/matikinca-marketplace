@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -129,7 +131,8 @@ export default function LoginPage() {
         <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
 
         <button type="submit" disabled={busy || !email.trim() || !password} className="h-11 bg-[#f6b800] px-5 text-sm font-black text-black active:scale-[.99] disabled:opacity-45">{busy ? "Signing in…" : "Sign in"}</button>
-      </form>
+      <SensitiveInformationNotice purpose="account" />
+          </form>
 
       {message ? <p role="status" aria-live="polite" className={`mt-3 text-center text-[11px] font-semibold leading-5 ${darkMode ? "text-white/68" : "text-black/65"}`}>{message}</p> : null}
     </AuthLandingShell>

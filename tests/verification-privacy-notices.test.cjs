@@ -9,7 +9,7 @@ test("sensitive verification forms link directly to the actual privacy policy", 
   assert.match(notice, /rel="noopener noreferrer"/);
   assert.match(read("app/legal/page.tsx"), /id="privacy-policy"/);
   for (const path of ["app/verify/page.tsx", "app/list-your-vehicle/LegacyVehicleListingPage.tsx", "components/dealer/DealerVerification.tsx", "components/DriverProfileWizardV273.tsx"]) {
-    assert.match(read(path), /<SensitiveInformationNotice\s*\/>/);
+    assert.match(read(path), /<SensitiveInformationNotice(?:\s+[^>]*)?\s*\/>/);
   }
   for (const path of ["components/VehicleSellerCameraCheck.tsx", "components/DriverCameraCheck.tsx"]) {
     assert.match(read(path), /<SensitiveInformationNotice biometric\s*\/>/);
@@ -33,13 +33,9 @@ test("privacy policy does not imply current camera guidance is official liveness
   assert.match(policy, /Information Regulator of South Africa/);
 });
 
-test("guided wizard observes the actual form, with new sections hidden until active", () => {
-  const source = read("components/LoadLinkVehicleWizardController20260825.tsx");
-  assert.match(source, /observer\.observe\(form, \{ childList: true, subtree: false \}\)/);
-  assert.doesNotMatch(source, /section\.hidden = false/);
-  assert.match(source, /section:not\(\[data-loadlink-wizard-active="true"\]\)/);
-  assert.match(read("app/list-your-vehicle/LegacyVehicleListingPage.tsx"), /data-loadlink-guided-form="true"/);
-});
+test("vehicle wizard visibility is owned by React for all four steps",()=>{const source=read("app/list-your-vehicle/LegacyVehicleListingPage.tsx");for(let i=0;i<4;i++){assert.ok(source.includes("hidden={activeWizardStep !== "+i+"}"));assert.ok(source.includes("data-loadlink-wizard-step=\""+(i+1)+"\""));}const controller=read("components/LoadLinkVehicleWizardController20260825.tsx");assert.doesNotMatch(controller,/MutationObserver|section\.hidden\s*=/);assert.match(controller,/onStepChange/);});
+test("all driver steps and other personal information forms include a privacy notice",()=>{assert.match(read("components/DriverProfileWizardV273.tsx"),/<SensitiveInformationNotice purpose=\{step === 4/);for(const path of ["app/complete-profile/page.tsx","app/jobs/list/page.tsx","app/contracts/post/page.tsx","app/jobs/driver/post/page.tsx","app/login/page.tsx","app/signup/page.tsx","app/account/settings/page.tsx"])assert.match(read(path),/<SensitiveInformationNotice purpose=/);});
+test("driver portal hero is before private profile summary",()=>{const source=read("app/driver-portal/page.tsx");assert.ok(source.indexOf("Find a driver or build your profile")<source.indexOf("<OwnDriverProfileCard"));assert.match(source,/<OwnDriverProfileCard darkMode=\{darkMode\} compact/);});
 test("verification entry is account aware and does not offer unsupported OTP", () => {
   const source=read("app/verify/page.tsx");
   assert.match(source, /from\("verification_requests"\)/);

@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import LoadLinkImage from "@/components/LoadLinkImage";
 import PostingIntentCards, { type PostingIntent } from "@/components/PostingIntentCards";
 
@@ -416,6 +418,7 @@ export default function ListJobPage() {
               {step > 1 ? <button type="button" onClick={() => { setMessage(""); setStep((value) => value - 1); }} className={`h-12 rounded-[16px] border px-5 text-xs font-black ${darkMode ? "border-white/14 bg-white/[.035]" : "border-black/10 bg-white/[.30]"}`}>Back</button> : null}
               {step < 5 ? <button type="button" onClick={next} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black transition active:scale-[.99]">Continue</button> : <button type="submit" disabled={saving || submitted} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black disabled:opacity-45">{submitted ? "Submitted" : saving ? "Submitting…" : `Submit ${postName}`}</button>}
             </div>
+            {step >= 2 ? <SensitiveInformationNotice purpose="listing" /> : null}
           </section>
         </form>
       </section>

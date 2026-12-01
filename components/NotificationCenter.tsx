@@ -33,7 +33,7 @@ export default function NotificationCenter() {
   const seenBrowserNotifications = useRef(new Set<string>());
 
   const signedIn = isAuthenticatedUser(user);
-  const formRoute = /^\/(?:list-your-vehicle|list-your-truck|verify|verification-status|complete-profile|driver-profile|contracts\/post|jobs\/list)(?:\/|$)/.test(pathname);
+  const formRoute = /^\/(?:list-your-vehicle|list-your-truck|verify|verification-status|complete-profile|driver-profile|driver-portal|jobs\/driver\/post|contracts\/post|jobs\/list)(?:\/|$)/.test(pathname);
   const unread = useMemo(() => notifications.filter((item) => !item.is_read).length, [notifications]);
 
   const loadNotifications = useCallback(async () => {

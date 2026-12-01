@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -103,7 +105,8 @@ function DriverVacancyForm(){
           {step<4?<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black" type="button" onClick={next} disabled={!ready}>Continue</button>
           :<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black disabled:opacity-50" type="submit" disabled={busy}>{busy?"Publishing…":"Publish driver opportunity"}</button>}
         </div>
-      </form>
+      <SensitiveInformationNotice purpose="business" />
+          </form>
     </section>
   </main>;
 }
