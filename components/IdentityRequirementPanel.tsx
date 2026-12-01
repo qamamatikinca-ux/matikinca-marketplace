@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useState} from "react";
 
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PassportCountrySelect from "@/components/PassportCountrySelect";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import {supabase} from "@/lib/supabaseClient";
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess,type IdentityLevel} from "@/lib/identityAccess";
-export default function IdentityRequirementPanel({level,access,onReady}:{level:IdentityLevel;access?:IdentityAccess|null;onReady:()=>void}){
+export default function IdentityRequirementPanel({level,access,onReady,embedded=false}:{level:IdentityLevel;access?:IdentityAccess|null;onReady:()=>void;embedded?:boolean}){
  const [name,setName]=useState(""),[type,setType]=useState("south_african_id"),[number,setNumber]=useState(""),[issuer,setIssuer]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [finished,setFinished]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
@@ -24,8 +25,9 @@ export default function IdentityRequirementPanel({level,access,onReady}:{level:I
  useEffect(()=>{if(level!=="full"||!["pending","under_review"].includes(access?.status||""))return;let active=true;const refresh=()=>void getMyIdentityAccess().then(value=>{if(active&&value.full){setFinished(true);onReady();}}).catch(()=>{});const timer=window.setInterval(refresh,15000);window.addEventListener("focus",refresh);return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",refresh);};},[level,access?.status,onReady]);
  if(finished)return null;
  const pending=access?.status==="pending"||access?.status==="under_review";
- return <section className="mx-auto max-w-md rounded-xl border border-current/10 px-4 py-5" aria-label="Identity required">
+ return <section className={embedded?"":"mx-auto max-w-md rounded-xl border border-current/10 px-4 py-5"} aria-label="Identity required">
 
+ {pending&&level==="full"?<LoadLinkTruckProgress step={1} total={1} complete scope="Document submission" label="Received"/>:null}
  <h2 className="text-xl font-semibold">{level==="full"?(pending?"Verification pending":"Verify your profile"):"Confirm your identity details"}</h2>
  <p className="mt-2 text-sm leading-6 opacity-75">{level==="full"?(pending?"Your documents have been received. We’ll notify you once they’re reviewed.":"Verify once to list vehicles and post contracts. You won’t need to enter your personal details again."): "Enter your legal name and ID or passport number. These details are saved for future posts."}</p>
  {level==="full"?<><a href={`/verify?return=${encodeURIComponent(typeof window==="undefined"?"/":window.location.pathname+window.location.search+window.location.hash)}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-[#f6b800] px-4 text-sm font-semibold !text-black">{pending?"View submission":"Verify profile"}</a><p className="mt-3 text-xs leading-5 opacity-65">Your identity documents are private and never appear on your public profile.</p><a href="/" className="mt-3 inline-flex min-h-10 items-center text-sm font-medium">Back to marketplace</a></>:<>

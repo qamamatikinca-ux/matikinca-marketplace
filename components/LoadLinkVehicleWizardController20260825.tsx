@@ -1,9 +1,10 @@
 "use client";
 
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import { usePathname } from "next/navigation";
 import { clearVehicleDraft, saveVehicleWizardStep, VEHICLE_DRAFT_OWNER_KEY, VEHICLE_SUBMISSION_KEY } from "@/lib/vehicleDraft";
 import { clearVehiclePhotos as clearVehiclePhotoDraft } from "@/lib/vehiclePhotoDraft";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 const STEP_LABELS = ["Type", "Vehicle details", "Photos & documents", "Review"] as const;
 const FORM_ID = "vehicle-listing-form";
@@ -67,7 +68,7 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
     return () => form.removeEventListener("invalid", showInvalid, true);
   }, [onListingRoute, formReady, onStepChange]);
 
-  const progress = useMemo(() => `${Math.round(((activeStep + 1) / STEP_LABELS.length) * 100)}%`, [activeStep]);
+
 
   function goNext() {
     const { sections } = getWizardSections();
@@ -145,16 +146,7 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
         data-loadlink-source-wizard="jobs-style-working-v3"
       >
         <div className="mx-auto max-w-5xl">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[.12em] opacity-45">Step {activeStep + 1} of {STEP_LABELS.length}</p>
-              <p className="mt-1 text-sm font-bold">{STEP_LABELS[activeStep]}</p>
-            </div>
-            <span className="text-[11px] font-semibold opacity-45">{progress}</span>
-          </div>
-          <div className={`mt-3 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/10"}`}>
-            <div className="h-full rounded-full bg-[#f6b800] transition-[width] duration-300" style={{ width: progress }} />
-          </div>
+          <LoadLinkTruckProgress step={activeStep+1} total={STEP_LABELS.length} label={STEP_LABELS[activeStep]} scope="Vehicle listing"/>
         </div>
       </section>
 

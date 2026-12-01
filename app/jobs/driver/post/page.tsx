@@ -1,5 +1,6 @@
 "use client";
-import PostingPartySetup, {type PostingParty} from "@/components/PostingPartySetup";
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
+import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, DRIVER_ROLES} from "@/components/PostingSelect";
 
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
@@ -30,8 +31,8 @@ function DriverVacancyForm(){
   const router=useRouter();const query=useSearchParams();const {darkMode,toggleTheme}=useLoadLinkTheme();
   const term=query.get("term")==="contract"?"contract":"job";
   const [step,setStep]=useState(1);const [form,setForm]=useState<VacancyInput>(EMPTY);
-  const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
-  const [accountId,setAccountId]=useState("");const [party,setParty]=useState<PostingParty|null>(null);
+  const [published,setPublished]=useState(false);const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
+  const [accountId,setAccountId]=useState("");const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const update=<K extends keyof VacancyInput>(key:K,value:VacancyInput[K])=>setForm(s=>({...s,[key]:value}));
   const page=darkMode?"bg-black text-white":"bg-[#f4efe3] text-black";
   const surface=darkMode?"border-white/15 bg-[#101010]":"border-black/10 bg-white";
@@ -44,7 +45,7 @@ function DriverVacancyForm(){
     setForm(s=>({...s,company_name:s.company_name||String(profile?.company_name||profile?.full_name||"")}));
     setReady(true);
   })();return()=>{active=false}},[router,term]);
-  useEffect(()=>{if(accountId&&ready)localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step}))},[accountId,term,form,step,ready]);
+  useEffect(()=>{if(accountId&&ready&&!published)localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step}))},[accountId,term,form,step,ready,published]);
   function validate(current:number){
     if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()||!resolveSouthAfricanLocation(form.city)))return "Choose a driver position and a recognised South African city or town.";
     if(current===2&&(!form.licence_code||!Number.isInteger(Number(form.min_years_experience))||Number(form.min_years_experience)<0||Number(form.min_years_experience)>60))return "Confirm the licence and valid experience requirement.";
@@ -52,7 +53,7 @@ function DriverVacancyForm(){
     return "";
   }
   function next(){const problem=validate(step);if(problem){setError(problem);return;}setError("");setStep(s=>Math.min(4,s+1))}
-  async function submit(event:FormEvent){event.preventDefault();if(busy||!accountId||!party||identityNeeded)return;
+  async function submit(event:FormEvent){event.preventDefault();if(busy||published||!accountId||!party||identityNeeded)return;
     for(const stage of [1,2,3]){const problem=validate(stage);if(problem){setStep(stage);setError(problem);return;}}
     setBusy(true);setError("");
     try{
@@ -65,8 +66,8 @@ function DriverVacancyForm(){
         duration:form.duration.trim(),description:form.description.trim()};
       const {data,error:dbError}=await supabase.from("driver_vacancies").insert(payload).select("id").single();
       if(dbError)throw dbError;
-      localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);
-      router.replace(`/jobs/driver/${data.id}`);
+      setPublished(true);localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);
+      window.setTimeout(()=>router.replace(`/jobs/driver/${data.id}`),450);
     }catch(e){setError(e instanceof Error?e.message:"Could not publish this driver opportunity. Your draft is saved.");}
     finally{setBusy(false)}
   }
@@ -76,13 +77,12 @@ function DriverVacancyForm(){
       <Link href={term==="contract"?"/contracts/post":"/jobs/list"} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold"><span aria-hidden="true">←</span> Posting choices</Link>
       <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Post a driver {term==="contract"?"contract":"job"}</h1>
       <p className="mt-2 mb-5 text-sm opacity-70">Hire a driver for your truck or fleet.</p>
-      <div className="mb-3 flex justify-between text-xs font-semibold opacity-70"><span>Step {party&&!identityNeeded?step+1:1} of 5</span><span>{party&&!identityNeeded?["Role & location","Qualifications","Work & payment","Review"][step-1]:"Posting account"}</span></div>
-      <div className="mb-5 h-1 overflow-hidden rounded-full bg-current/10"><div className="h-full rounded-full bg-[#f6b800] transition-[width] duration-200" style={{width:`${(party&&!identityNeeded?step+1:1)*20}%`}}/></div>
-      {ready&&(!party||identityNeeded)?<PostingPartySetup darkMode={darkMode} level={term==="contract"?"full":"basic"} onReady={next=>{setParty(next);update("company_name",next.name);setIdentityNeeded(null);setError("");}}/>:<form onSubmit={submit} className={`space-y-5 rounded-[18px] border p-5 sm:p-7 ${surface}`}>
+          {!((!party||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={(!party||identityNeeded)?(0+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step+3)} total={7} complete={published} label={(!party||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): ["Role & location","Qualifications","Work & payment","Review"][step-1]} />:null}
+      {ready&&(!party||identityNeeded)?<PostingPartySetup onStage={setSetupStage} darkMode={darkMode} level={term==="contract"?"full":"basic"} onReady={next=>{setParty(next);update("company_name",next.name);setIdentityNeeded(null);setError("");}}/>:<form onSubmit={submit} className={`space-y-5 rounded-[18px] border p-5 sm:p-7 ${surface}`}>
         {!ready?<p role="status">Loading your account…</p>:step===1?<div className="grid gap-4">
           <h2 className="text-xl font-black">Who are you hiring?</h2>
           <label className="block text-xs font-bold">{party?.kind==="organisation"?"Organisation":"Employer"}<input className={input} value={form.company_name} readOnly/></label>
-          <button type="button" onClick={()=>setParty(null)} className="text-left text-xs font-semibold">Change posting account</button>
+          <button type="button" onClick={()=>{clearPostingPartyChoice();setSetupStage("loading");setParty(null);}} className="text-left text-xs font-semibold">Change posting account</button>
           <label className="block text-xs font-bold">Driver position<PostingSelect required className={input} value={form.title} onChange={value=>update("title",value)} options={DRIVER_ROLES}/></label>
           <div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-bold">City or operating area<SouthAfricaLocationInput value={form.city} className={input} darkMode={darkMode} allowAllSouthAfrica={false} onChange={(value,selected)=>{setForm(old=>({...old,city:value,province:selected?.province||""}));}}/></label><label className="block text-xs font-bold">Province<PostingSelect required value={form.province} onChange={value=>update("province",value)} options={SOUTH_AFRICAN_PROVINCES} className={input}/></label></div>
           <label className="block text-xs font-bold">Engagement type<select className={input} value={form.employment_type} onChange={e=>update("employment_type",e.target.value as VacancyInput["employment_type"])}>

@@ -1,5 +1,6 @@
 "use client";
-import PostingPartySetup, {type PostingParty} from "@/components/PostingPartySetup";
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
+import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
 
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
@@ -82,7 +83,7 @@ export default function ListJobPage() {
   const [previews, setPreviews] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
-  const [party,setParty]=useState<PostingParty|null>(null);
+  const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const [vehicleNeeded,setVehicleNeeded]=useState("");
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -321,9 +322,8 @@ export default function ListJobPage() {
           <p className={`mt-2 max-w-xl text-sm font-semibold leading-6 ${muted}`}>{isContract ? "Add the opportunity in five clear steps." : "Job posting is free. Add what you need and when you need it."}</p>
         </div>
 
-          <div className={`mb-3 flex items-center justify-between text-[10px] font-black ${muted}`}><span>Step {step} of 5</span><span>{(step>1&&!party)||identityNeeded?"Posting account":labels[step - 1]}</span></div>
-          <div className={`mb-5 h-1 overflow-hidden rounded-full ${darkMode ? "bg-white/10" : "bg-black/8"}`}><div className="h-full rounded-full bg-[#f6b800] transition-[width] duration-300" style={{ width: `${step * 20}%` }} /></div>
-        {(step>1&&!party)||identityNeeded?<PostingPartySetup darkMode={darkMode} level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
+          {!(((step>1&&!party)||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={((step>1&&!party)||identityNeeded)?(1+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step===1?1:step+3)} total={8} label={((step>1&&!party)||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): labels[step-1]} complete={submitted}/>:null}
+        {(step>1&&!party)||identityNeeded?<PostingPartySetup onStage={setSetupStage} darkMode={darkMode} level={isContract?"full":"basic"} onReady={next=>{setParty(next);setPostedBy(next.name);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
 
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
             {step === 1 ? (
@@ -389,7 +389,7 @@ export default function ListJobPage() {
                   <Field label={party?.kind==="organisation"?"Organisation":"Your name"}><input value={postedBy} readOnly placeholder="Your name or company" className={input} /></Field>
                   <Field label="Contact number"><input value={contact} readOnly type="tel" inputMode="numeric" autoComplete="tel" placeholder="0821234567" className={input} /></Field>
                 </div>
-                <button type="button" onClick={()=>setParty(null)} className="mt-3 text-xs font-semibold">Change posting account</button>
+                <button type="button" onClick={()=>{clearPostingPartyChoice();setSetupStage("loading");setParty(null);}} className="mt-3 text-xs font-semibold">Change posting account</button>
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
                   <span className="text-xs font-black">Photos — optional</span>
                   <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>

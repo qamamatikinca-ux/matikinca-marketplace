@@ -1,5 +1,7 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
+import Link from "next/link";
 import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess,type IdentityLevel} from "@/lib/identityAccess";
@@ -9,13 +11,32 @@ type Org={name:string;registration:string;phone:string;email:string;kind:string}
 const empty:Org={name:"",registration:"",phone:"",email:"",kind:"registered_company"};
 const validPhone=(v:string)=>/^0[0-9]{9}$/.test(v);
 const normalPhone=(v:string)=>v.replace(/^\+27/,"0").replace(/\D/g,"").slice(0,10);
-export default function PostingPartySetup({level,onReady,darkMode=false}:{darkMode?:boolean;level:IdentityLevel;onReady:(party:PostingParty)=>void}){
- const [kind,setKind]=useState<PostingParty["kind"]|"">(""),[stage,setStage]=useState<"choose"|"identity"|"details">("choose");
+export type PostingSetupStage="loading"|"choose"|"identity"|"details"|"received";
+function choiceKey(id:string){return "loadlink-posting-choice:"+id+":"+window.location.pathname+window.location.search;}
+export function clearPostingPartyChoice(){try{const suffix=":"+window.location.pathname+window.location.search;for(let i=sessionStorage.length-1;i>=0;i--){const k=sessionStorage.key(i);if(k?.startsWith("loadlink-posting-choice:")&&k.endsWith(suffix))sessionStorage.removeItem(k);}}catch{}}
+export default function PostingPartySetup({level,onReady,onStage,darkMode=false}:{darkMode?:boolean;level:IdentityLevel;onReady:(party:PostingParty)=>void;onStage?:(stage:PostingSetupStage)=>void}){
+ const [kind,setKind]=useState<PostingParty["kind"]|"">(""),[stage,setStage]=useState<PostingSetupStage>("loading");
+ const [retry,setRetry]=useState(0);const [accountId,setAccountId]=useState("");const readyRef=useRef(onReady);readyRef.current=onReady;
+ const stageRef=useRef(onStage);stageRef.current=onStage;useEffect(()=>{stageRef.current?.(stage);},[stage]);
  const [identity,setIdentity]=useState<IdentityAccess|null>(null),[org,setOrg]=useState<Org>(empty),[phone,setPhone]=useState(""),[authority,setAuthority]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const field=`mt-2 h-12 min-h-12 w-full rounded-[15px] border px-4 text-base !font-normal outline-none focus:border-[#f6b800] ${darkMode?"border-white/15 bg-[#181818] text-white":"border-black/15 bg-white text-black"}`;
- useEffect(()=>{let alive=true;void Promise.all([getMyIdentityAccess(),supabase.rpc("loadlink_my_posting_organisation")]).then(([id,result])=>{if(!alive)return;setIdentity(id);setPhone(normalPhone(id.contactNumber||""));if(!result.error&&result.data?.name)setOrg({...empty,...result.data});}).catch(()=>{});return()=>{alive=false;};},[]);
- async function check(){if(!kind||busy)return;setBusy(true);setError("");try{const id=await getMyIdentityAccess();setIdentity(id);const number=normalPhone(id.contactNumber||"");setPhone(number);if(identityLevelReady(id,level)&&kind==="individual"&&id.legalName&&validPhone(number)){onReady({kind,name:id.legalName,legalName:id.legalName,contact:number});return;}setStage(identityLevelReady(id,level)?"details":"identity");}catch{setError("Could not check your account. Please try again.");}finally{setBusy(false);}}
- async function finish(){if(busy||!kind)return;setBusy(true);setError("");try{const id=await getMyIdentityAccess();if(!identityLevelReady(id,level)){setIdentity(id);setStage("identity");return;}if(!id.legalName)throw Error("Your legal name is missing. Please contact LoadLink support.");
+ function applyIdentity(id:IdentityAccess,selected:PostingParty["kind"]|"",allowBasicPending=false){
+  setIdentity(id);const number=normalPhone(id.contactNumber||"");setPhone(number);
+  if(!id.full&&["pending","under_review"].includes(id.status)&&(!identityLevelReady(id,level)||!allowBasicPending)){setStage("received");return;}
+  if(!selected){setStage("choose");return;}
+  if(!identityLevelReady(id,level)){setStage("identity");return;}
+  if(selected==="individual"&&id.legalName&&validPhone(number)){readyRef.current({kind:selected,name:id.legalName,legalName:id.legalName,contact:number});return;}
+  setStage("details");
+ }
+ useEffect(()=>{let alive=true;setStage("loading");setError("");void (async()=>{try{
+  const {data:{user},error}=await supabase.auth.getUser();if(error||!user)throw Error("Sign in again to continue.");
+  const [id,result]=await Promise.all([getMyIdentityAccess(),supabase.rpc("loadlink_my_posting_organisation")]);if(!alive)return;
+  setAccountId(user.id);let saved:PostingParty["kind"]|""="";try{const value=sessionStorage.getItem(choiceKey(user.id));if(value==="individual"||value==="organisation")saved=value;}catch{}
+  setKind(saved);if(!result.error&&result.data?.name)setOrg({...empty,...result.data});applyIdentity(id,saved);
+ }catch{if(alive)setError("Could not check your account. Please try again.");}})();return()=>{alive=false;};},[level,retry]);
+ useEffect(()=>{if(stage!=="received")return;let alive=true;let running=false;const refresh=async()=>{if(running)return;running=true;try{const id=await getMyIdentityAccess();if(alive&&(id.full||!["pending","under_review"].includes(id.status)))applyIdentity(id,kind);}catch{}finally{running=false;}};const timer=window.setInterval(refresh,15000);window.addEventListener("focus",refresh);return()=>{alive=false;window.clearInterval(timer);window.removeEventListener("focus",refresh);};},[stage,kind,level]);
+ async function check(){if(busy)return;setBusy(true);setError("");try{const id=await getMyIdentityAccess();if(kind&&accountId)try{sessionStorage.setItem(choiceKey(accountId),kind);}catch{}applyIdentity(id,kind,true);}catch{setError("Could not check your account. Please try again.");}finally{setBusy(false);}}
+ async function finish(){if(busy||!kind)return;setBusy(true);setError("");try{const id=await getMyIdentityAccess();if(!identityLevelReady(id,level)){applyIdentity(id,kind);return;}if(!id.legalName)throw Error("Your legal name is missing. Please contact LoadLink support.");
  if(kind==="individual"){if(!validPhone(phone))throw Error("Enter a valid South African contact number.");onReady({kind,name:id.legalName,legalName:id.legalName,contact:phone});return;}
  if(org.name.trim().toLowerCase()===id.legalName.trim().toLowerCase())throw Error("Use the organisation’s registered name, or choose posting for yourself.");
  if(!org.name.trim()||!validPhone(org.phone)||!org.email.trim()||!authority||org.kind==="registered_company"&&!org.registration.trim())throw Error("Complete the required organisation details and confirm your authority.");
@@ -24,7 +45,7 @@ export default function PostingPartySetup({level,onReady,darkMode=false}:{darkMo
  onReady({kind,name:String(result.data.name),legalName:id.legalName,contact:String(result.data.phone)});
  }catch(e){setError(e instanceof Error?e.message:"Could not save your details.");}finally{setBusy(false);}}
  return <section className={`rounded-[18px] border p-5 sm:p-7 ${darkMode?"border-white/15 bg-[#101010]":"border-black/10 bg-white"}`} aria-label="Posting account">
- {stage==="choose"?<><h2 className="text-xl font-bold">Who are you posting for?</h2><fieldset className="mt-4 grid gap-2"><legend className="sr-only">Posting as</legend>{([{value:"individual",label:"Myself / sole trader"},{value:"organisation",label:"An organisation"}] as const).map(item=><label key={item.value} className="flex min-h-12 items-center gap-3 rounded-lg border border-current/15 px-3 py-3 text-sm font-medium"><input type="radio" name="posting-party" checked={kind===item.value} onChange={()=>setKind(item.value)} className="accent-[#f6b800]"/>{item.label}</label>)}</fieldset><button type="button" disabled={!kind||busy} onClick={()=>void check()} className="mt-5 min-h-12 w-full rounded-xl bg-[#f6b800] text-sm font-semibold !text-black disabled:opacity-45">{busy?"Checking…":"Continue"}</button></>:stage==="identity"?<><button type="button" onClick={()=>setStage("choose")} className="mb-3 inline-flex min-h-10 items-center text-sm font-semibold">← Back</button><IdentityRequirementPanel level={level} access={identity} onReady={()=>{void check();}}/></>:<>
+ {stage==="loading"?<div role="status" className="py-3 text-sm">{error?<button type="button" onClick={()=>setRetry(x=>x+1)} className="min-h-11 font-semibold">Try again</button>:"Checking posting account…"}</div>:stage==="received"?<><LoadLinkTruckProgress step={1} total={1} complete scope="Document submission" label="Received"/><h2 className="text-xl font-bold">We’ve received your documents</h2><p className="mt-2 text-sm leading-6 opacity-70">Your identity is under review. We’ll notify you when the review is complete.</p>{level==="basic"&&identity?.basic?<button type="button" disabled={busy} onClick={()=>void check()} className="mt-5 min-h-12 w-full rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Continue posting</button>:<Link href="/" className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Continue browsing</Link>}<Link href="/verify" className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold">View verification</Link></>:stage==="choose"?<><h2 className="text-xl font-bold">Who are you posting for?</h2><fieldset className="mt-4 grid gap-2"><legend className="sr-only">Posting as</legend>{([{value:"individual",label:"Myself / sole trader"},{value:"organisation",label:"An organisation"}] as const).map(item=><label key={item.value} className="flex min-h-12 items-center gap-3 rounded-lg border border-current/15 px-3 py-3 text-sm font-medium"><input type="radio" name="posting-party" checked={kind===item.value} onChange={()=>setKind(item.value)} className="accent-[#f6b800]"/>{item.label}</label>)}</fieldset><button type="button" disabled={!kind||busy} onClick={()=>void check()} className="mt-5 min-h-12 w-full rounded-xl bg-[#f6b800] text-sm font-semibold !text-black disabled:opacity-45">{busy?"Checking…":"Continue"}</button></>:stage==="identity"?<><button type="button" onClick={()=>{clearPostingPartyChoice();setKind("");setStage("choose");}} className="mb-3 inline-flex min-h-10 items-center text-sm font-semibold">← Back</button><IdentityRequirementPanel embedded level={level} access={identity} onReady={()=>{void check();}}/></>:<>
  <h2 className="text-xl font-semibold">{kind==="organisation"?"Organisation details":"Your posting details"}</h2>
  <p className="mt-2 text-sm opacity-70">{kind==="organisation"?"Representative: ":""}{identity?.legalName}</p>
  {kind==="organisation"?<>
