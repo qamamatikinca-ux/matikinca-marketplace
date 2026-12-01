@@ -20,7 +20,9 @@ test("monthly limit prompt uses server values before sensitive documents are upl
   const source = read("app/list-your-vehicle/LegacyVehicleListingPage.tsx");
   const check = source.indexOf("setMonthlyLimitNotice({limit:pre.monthly_limit");
   assert.ok(check > source.indexOf('supabase.rpc("loadlink_vehicle_preflight"'));
-  assert.ok(check < source.indexOf('const idPath = await uploadVerificationDocument', check));
+  const registrationUpload = source.indexOf('const registrationPath = await uploadVerificationDocument', check);
+  assert.ok(registrationUpload > check);
+  assert.doesNotMatch(source, /uploadVerificationDocument\(documents\.idDocument/);
   assert.match(source, /monthlyLimitNotice\.limit <= 5 \? "Pro" : "Dealer"/);
   assert.match(source, /setMonthlyLimitNotice\(null\)/);
   assert.match(source, /href="\/packages" target="_blank"/);
