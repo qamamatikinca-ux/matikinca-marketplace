@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     // Read eligibility from the trusted processor, not a browser completion flag.
     const checked = await client.functions.invoke("loadlink-driver-identity", { body: { action: "status" } });
     if (checked.error) return NextResponse.json({ error: "Verification status could not be checked. Please retry shortly." }, { status: 503 });
-    if (!identityReadyForSubmission(checked.data)) return NextResponse.json({ error: "Complete your email, phone and identity check in the Verification step before submitting." }, { status: 400 });
+    if (!identityReadyForSubmission(checked.data)) return NextResponse.json({ error: "Complete your email and identity check in the Verification step before submitting." }, { status: 400 });
     const { data: stored, error: storedError } = await client.from("driver_profiles").select("phone,email").eq("user_id", userData.user.id).single();
     const submitted = payload as Record<string, unknown>;
     if (storedError || submitted.phone !== stored.phone || submitted.email !== stored.email) return NextResponse.json({ error: "Your contact details changed. Save and verify them before submitting." }, { status: 409 });
@@ -61,18 +61,18 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      console.error("[LoadLink driver submit]", { userId: userData.user.id, code: error.code, message: error.message, details: error.details });
+      console.error("[LoadLink driver submit]", { code: error.code });
       return NextResponse.json({ error: friendlySubmitError(error.message) }, { status: 400 });
     }
 
     if (!data || data.ok !== true || data.status !== "pending") {
-      console.error("[LoadLink driver submit] Unexpected response", { userId: userData.user.id, data });
+      console.error("[LoadLink driver submit] Unexpected response");
       return NextResponse.json({ error: "LoadLink did not confirm the submission. Refresh and check your profile status before retrying." }, { status: 409 });
     }
 
     return NextResponse.json({ ok: true, status: "pending", profileId: data.profileId });
   } catch (error) {
-    console.error("[LoadLink driver submit] Route failure", error);
+    console.error("[LoadLink driver submit] Route failure");
     return NextResponse.json({ error: "LoadLink could not submit the driver profile. Please refresh, check your profile status, and retry." }, { status: 500 });
   }
 }

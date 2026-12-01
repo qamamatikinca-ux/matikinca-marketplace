@@ -23,7 +23,8 @@ export default function VerifyPage() {
   const [retry,setRetry]=useState(0);
   const [fullName, setFullName] = useState("");
   const [idType, setIdType] = useState("south_african_id");
-  const [last4, setLast4] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [issuer, setIssuer] = useState("");
   const [idFile, setIdFile] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
   const [message, setMessage] = useState("");
@@ -48,9 +49,7 @@ export default function VerifyPage() {
         const status=String(result.data?.status||"");
         if(status==="verified"){setAccountCheck("verified");return;}
         if(["pending","under_review"].includes(status)){setAccountCheck("pending");return;}
-        // Existing server requires a confirmed phone. Do not collect evidence
-        // from an account that cannot submit until the future provider is available.
-        if(!user.phone_confirmed_at||!user.phone){setAccountCheck("unavailable");return;}
+        if(!user.email_confirmed_at&&!user.phone_confirmed_at){setAccountCheck("unavailable");return;}
         setFullName(String(user.user_metadata?.full_name||user.user_metadata?.name||""));
         setMessage(result.data?.rejection_reason||"");
         setAccountCheck("ready");
@@ -71,6 +70,8 @@ export default function VerifyPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || accountCheck !== "ready") return;
+    if(idType==="south_african_id" && !/^\d{13}$/.test(documentNumber)){setMessage("Enter your 13-digit South African ID number.");return;}
+    if(idType==="passport" && (!/^[A-Z0-9]{4,20}$/.test(documentNumber)||!/^[A-Z]{2}$/.test(issuer))){setMessage("Enter your passport number and two-letter issuing country code.");return;}
     if (!idFile || !selfie) { setMessage("Add your identity document and a clear selfie."); return; }
     setBusy(true); setMessage("");
     try {
@@ -80,20 +81,21 @@ export default function VerifyPage() {
       if(existing.error)throw existing.error;
       if(existing.data?.status==="verified"){setAccountCheck("verified");return;}
       if(["pending","under_review"].includes(String(existing.data?.status))){setAccountCheck("pending");return;}
-      if(!user.phone_confirmed_at||!user.phone){setAccountCheck("unavailable");return;}
+      if(!user.email_confirmed_at&&!user.phone_confirmed_at){setAccountCheck("unavailable");return;}
       const [idPath, selfiePath] = await Promise.all([
         upload(idFile, user.id, "identity"),
         upload(selfie, user.id, "selfie"),
       ]);
-      const { error } = await supabase.rpc("loadlink_submit_my_verification", {
+      const { error } = await supabase.rpc("loadlink_submit_manual_identity", {
         p_full_name: fullName.trim(),
         p_id_type: idType,
-        p_last4: last4,
+        p_document_number: documentNumber,
+        p_issuer: idType==="south_african_id"?"ZA":issuer,
         p_id_path: idPath,
         p_selfie_path: selfiePath,
-        p_company_path: null,
       });
       if (error) throw error;
+      setDocumentNumber("");setIssuer("");setIdFile(null);setSelfie(null);
       setStep("done");
       setAccountCheck("pending");
       setSubmissionSuccess(true);
@@ -124,10 +126,10 @@ export default function VerifyPage() {
           {accountCheck==="guest"?<><p className="text-sm">Sign in to continue.</p><Link href={loginHref("/verify")} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Sign in</Link></>:null}
           {accountCheck==="verified"?<><p className="flex items-center gap-2 text-sm font-semibold text-emerald-600"><LoadLinkIcon name="check" size={18}/>Your identity is already verified.</p><Link href="/" className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Continue to LoadLink</Link></>:null}
           {accountCheck==="pending"?<><p className="text-sm leading-6">Your documents are with our team for review. We will notify you if more information is required.</p><Link href="/" className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Continue to LoadLink</Link></>:null}
-          {accountCheck==="unavailable"?<><p className="text-sm leading-6">New identity verification is temporarily unavailable. You can continue browsing LoadLink.</p><Link href="/" className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Continue to LoadLink</Link></>:null}
+          {accountCheck==="unavailable"?<><p className="text-sm leading-6">Confirm your account email to continue with identity verification.</p><Link href="/" className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Continue to LoadLink</Link></>:null}
           {accountCheck==="error"?<><p role="alert" className="text-sm">Your account could not be checked.</p><button type="button" onClick={()=>{setAccountCheck("loading");setRetry(v=>v+1)}} className="mt-4 min-h-12 w-full rounded-xl border border-current/20 text-sm font-semibold">Try again</button></>:null}
           <div>
-            {accountCheck === "ready" && step === "documents" ? <form onSubmit={submit} className="mt-6 grid gap-5"><div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-black">Full legal name<input required className={input} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label><label className="block text-sm font-black">Document type<select className={input} value={idType} onChange={(event) => setIdType(event.target.value)}><option value="south_african_id">South African ID</option><option value="passport">Passport</option></select></label></div><label className="block text-sm font-black">Last four digits of ID or passport<input required className={input} value={last4} onChange={(event) => setLast4(event.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" maxLength={4} /></label><DocumentUpload label="Identity document" required fileName={idFile?.name} disabled={busy} accept="image/jpeg,image/png,image/webp,application/pdf" onFile={setIdFile} /><DocumentUpload label="Clear selfie showing your face" required fileName={selfie?.name} disabled={busy} accept="image/jpeg,image/png,image/webp" hint="Choose JPG, PNG or WEBP" onFile={setSelfie} /><button disabled={busy} className="h-13 w-full rounded-2xl bg-[#f6b800] font-semibold !text-black disabled:opacity-50">{busy ? "Submitting…" : "Submit for verification"}</button>{message ? <p role="status" className="text-sm leading-5">{message}</p> : null}<SensitiveInformationNotice /></form> : null}
+            {accountCheck === "ready" && step === "documents" ? <form onSubmit={submit} className="mt-6 grid gap-5"><div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-black">Full legal name<input required className={input} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label><label className="block text-sm font-black">Document type<select className={input} value={idType} onChange={(event) => {setIdType(event.target.value);setDocumentNumber("");setIssuer("");}}><option value="south_african_id">South African ID</option><option value="passport">Passport</option></select></label></div><label className="block text-sm font-semibold">{idType==="south_african_id"?"South African ID number":"Passport number"}<input required className={input} value={documentNumber} onChange={event=>setDocumentNumber(idType==="south_african_id"?event.target.value.replace(/\D/g,"").slice(0,13):event.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20))} inputMode={idType==="south_african_id"?"numeric":"text"} autoComplete="off" spellCheck={false} maxLength={idType==="south_african_id"?13:20}/></label>{idType==="passport"?<label className="block text-sm font-semibold">Issuing country code<input required className={input} value={issuer} onChange={e=>setIssuer(e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,2))} placeholder="e.g. ZA" maxLength={2} autoComplete="off"/></label>:null}<p className="text-sm leading-6 opacity-70">Your ID and selfie will be reviewed privately by LoadLink. This is not an automated government identity check.</p><DocumentUpload label="Identity document" required fileName={idFile?.name} disabled={busy} accept="image/jpeg,image/png,image/webp,application/pdf" onFile={setIdFile} /><DocumentUpload label="Clear selfie showing your face" required fileName={selfie?.name} disabled={busy} accept="image/jpeg,image/png,image/webp" hint="Choose JPG, PNG or WEBP" onFile={setSelfie} /><button disabled={busy} className="h-13 w-full rounded-2xl bg-[#f6b800] font-semibold !text-black disabled:opacity-50">{busy ? "Submitting…" : "Submit for verification"}</button>{message ? <p role="status" className="text-sm leading-5">{message}</p> : null}<SensitiveInformationNotice /></form> : null}
 
 
           </div>
