@@ -1,5 +1,7 @@
 "use client";
 
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 
 import { useRouter } from "next/navigation";
@@ -424,6 +426,7 @@ export default function DriverProfileWizardV273() {
           {step > 1 ? <button type="button" disabled={busy || Boolean(uploadingType) || verificationBusy} onClick={() => { setMessage(""); setStep((current) => current - 1); }} className="h-12 rounded-full border border-current/12 px-5 text-xs font-black disabled:opacity-40">Back</button> : null}
           {step < 5 ? <button type="button" disabled={busy || Boolean(uploadingType) || verificationBusy} onClick={() => void continueStep()} className="h-12 flex-1 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-40">{busy ? "Saving…" : "Continue"}</button> : <button type="button" disabled={busy || Boolean(uploadingType) || verificationBusy || submitted} onClick={() => void submit()} className="h-12 flex-1 rounded-full bg-[#f6b800] px-5 text-sm font-black tracking-[-.02em] text-black disabled:opacity-45">{busy ? "Submitting…" : submitted ? "Review in progress" : "Submit profile for review"}</button>}
         </div>
+        {step === 4 || (step === 1 && form.citizenship_status === "foreign_national") ? <SensitiveInformationNotice /> : null}
       </section>
     </div>
   </main>;
