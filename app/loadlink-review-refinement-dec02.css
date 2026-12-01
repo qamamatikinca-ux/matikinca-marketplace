@@ -15,3 +15,8 @@
 [data-ll-account-review-modal] .ll-account-review-empty strong{font-size:15px;font-weight:650}
 [data-ll-account-review-modal] .ll-account-review-empty span{font-size:13px;font-weight:400}
 @media(min-width:721px){[data-ll-account-review-modal] .ll-account-review-panel{border-radius:18px!important}}
+
+/* Keep the sheet on its own layer; prevent global mobile effects from reshaping it. */
+[data-ll-account-review-modal]{position:fixed!important;inset:0!important;isolation:isolate;overflow:hidden!important;border-radius:0!important}
+[data-ll-account-review-modal] .ll-account-review-panel{overscroll-behavior-y:contain;touch-action:pan-y;animation:none!important;max-width:560px}
+[data-ll-account-review-host] .ll-account-footer-actions[data-own-review="true"] button{flex:1 1 100%;min-width:0;text-align:center}

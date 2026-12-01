@@ -45,7 +45,7 @@ function DriverVacancyForm(){
     setForm(s=>({...s,company_name:s.company_name||String(profile?.company_name||profile?.full_name||"")}));
     setReady(true);
   })();return()=>{active=false}},[router,term]);
-  useEffect(()=>{if(accountId&&ready&&!published)localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step}))},[accountId,term,form,step,ready,published]);
+  useEffect(()=>{if(accountId&&ready&&!published)try{localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step}));}catch{}},[accountId,term,form,step,ready,published]);
   function validate(current:number){
     if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()||!resolveSouthAfricanLocation(form.city)))return "Choose a driver position and a recognised South African city or town.";
     if(current===2&&(!form.licence_code||!Number.isInteger(Number(form.min_years_experience))||Number(form.min_years_experience)<0||Number(form.min_years_experience)>60))return "Confirm the licence and valid experience requirement.";
@@ -66,7 +66,7 @@ function DriverVacancyForm(){
         duration:form.duration.trim(),description:form.description.trim()};
       const {data,error:dbError}=await supabase.from("driver_vacancies").insert(payload).select("id").single();
       if(dbError)throw dbError;
-      setPublished(true);localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);
+      setPublished(true);try{localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);}catch{}
       window.setTimeout(()=>router.replace(`/jobs/driver/${data.id}`),450);
     }catch(e){setError(e instanceof Error?e.message:"Could not publish this driver opportunity. Your draft is saved.");}
     finally{setBusy(false)}
@@ -77,7 +77,7 @@ function DriverVacancyForm(){
       <Link href={term==="contract"?"/contracts/post":"/jobs/list"} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold"><span aria-hidden="true">←</span> Posting choices</Link>
       <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Post a driver {term==="contract"?"contract":"job"}</h1>
       <p className="mt-2 mb-5 text-sm opacity-70">Hire a driver for your truck or fleet.</p>
-          {!((!party||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={(!party||identityNeeded)?(0+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step+3)} total={7} complete={published} label={published?"Submitted":(!party||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): ["Role & location","Qualifications","Work & payment","Review"][step-1]} />:null}
+          {!((!party||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={(!party||identityNeeded)?(0+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step+3)} total={7} complete={published} label={published?"Submitted":(!party||identityNeeded)?(setupStage==="loading"?"Checking account":setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): ["Role & location","Qualifications","Work & payment","Review"][step-1]} />:null}
       {ready&&(!party||identityNeeded)?<PostingPartySetup onStage={setSetupStage} darkMode={darkMode} level={term==="contract"?"full":"basic"} onReady={next=>{setParty(next);update("company_name",next.name);setIdentityNeeded(null);setError("");}}/>:<form onSubmit={submit} className={`space-y-5 rounded-[18px] border p-5 sm:p-7 ${surface}`}>
         {!ready?<p role="status">Loading your account…</p>:step===1?<div className="grid gap-4">
           <h2 className="text-xl font-black">Who are you hiring?</h2>

@@ -131,7 +131,7 @@ export default function LoadLinkReleaseCompletion20260821() {
   useEffect(()=>{if(!modalOpen)return;const body=document.body;const y=window.scrollY;const previous={position:body.style.position,top:body.style.top,width:body.style.width,overflow:body.style.overflow};body.style.position="fixed";body.style.top=-y+"px";body.style.width="100%";body.style.overflow="hidden";
    const handleKey=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();closeReview();}else if(event.key==="Tab"){const controls=Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]),textarea:not([disabled]),a[href],input:not([disabled])')||[]);if(!controls.length)return;const first=controls[0],last=controls[controls.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};
    window.addEventListener("keydown",handleKey);const frame=requestAnimationFrame(()=>panelRef.current?.querySelector<HTMLButtonElement>(".ll-account-review-close")?.focus({preventScroll:true}));
-   return()=>{cancelAnimationFrame(frame);window.removeEventListener("keydown",handleKey);Object.assign(body.style,previous);window.scrollTo(0,y);previousFocus.current?.focus({preventScroll:true});};
+   return()=>{cancelAnimationFrame(frame);window.removeEventListener("keydown",handleKey);Object.assign(body.style,previous);window.scrollTo({top:y,behavior:"instant"});if(previousFocus.current?.isConnected)previousFocus.current.focus({preventScroll:true});};
   },[modalOpen,closeReview]);
 
   useEffect(() => {
@@ -314,6 +314,7 @@ export default function LoadLinkReleaseCompletion20260821() {
   }, [driverByName, listingMap, path]);
 
   useEffect(() => {
+    if(modalOpen)return;
     scanBindings();
     let frame=0;
     const schedule=()=>{if(frame)return;frame=window.requestAnimationFrame(()=>{frame=0;scanBindings();});};
@@ -323,7 +324,7 @@ export default function LoadLinkReleaseCompletion20260821() {
       observer.disconnect();
       if(frame)window.cancelAnimationFrame(frame);
     };
-  }, [scanBindings]);
+  }, [scanBindings,modalOpen]);
 
   const reviewTargetForBinding = useCallback((binding: Binding): ReviewTarget | null => {
     if (binding.kind === "driver") {
@@ -519,7 +520,7 @@ export default function LoadLinkReleaseCompletion20260821() {
 
       {target ? createPortal(
         <div className="ll-account-review-modal" data-ll-account-review-modal="true" role="dialog" aria-modal="true" aria-label={`Reviews for ${target.name}`}>
-          <button type="button" className="ll-account-review-backdrop" aria-label="Close reviews" onClick={closeReview} />
+          <button type="button" tabIndex={-1} className="ll-account-review-backdrop" aria-label="Close reviews" onClick={closeReview} />
           <section ref={panelRef} data-loadlink-native-ui="true" className="ll-account-review-panel">
             <header className="ll-account-review-header">
               <div className="ll-account-review-identity">
