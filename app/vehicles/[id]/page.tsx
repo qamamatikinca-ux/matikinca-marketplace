@@ -260,7 +260,7 @@ export default function VehicleProductPage() {
                     initialFuel={fieldFromDescription(listing.description,"Fuel consumption (L/100 km)")}/>
                 </div>
                 <div className="mt-5 hidden sm:block">
-                  <VehicleContactActions listing={listing} whatsapp={whatsapp} mobile={false} darkMode={darkMode} />
+                  {viewerId!==listing.user_id?<VehicleContactActions listing={listing} whatsapp={whatsapp} mobile={false} darkMode={darkMode}/>:<Link href="/my-posts" className="mt-4 inline-flex rounded-xl border border-current/15 px-4 py-3 text-sm font-semibold">Manage post</Link>}
                 </div>
               </div>
             </section>
@@ -273,7 +273,7 @@ export default function VehicleProductPage() {
             <section className={`mt-5 rounded-[28px] border p-5 md:p-7 ${surface}`}>
               <VehicleFullDetails description={String(listing.description || "")} city={String(listing.city || "")} dealershipId={listing.dealership_id || null} darkMode={darkMode} />
             </section>
-            <VehicleContactActions listing={listing} whatsapp={whatsapp} mobile={true} darkMode={darkMode} />
+            {viewerId!==listing.user_id?<VehicleContactActions listing={listing} whatsapp={whatsapp} mobile={true} darkMode={darkMode}/>:null}
           </>
         )}
       </section>

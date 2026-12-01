@@ -11,6 +11,7 @@ import styles from "./recent-activity.module.css";
 
 type RecentItem = {
   id: string;
+  ownerId?:string|null;
   title: string;
   href: string;
   category: string;
@@ -22,6 +23,7 @@ type RecentItem = {
 
 type ListingRow = {
   id: string;
+  user_id?:string|null;
   title?: string | null;
   city?: string | null;
   vehicle_group?: string | null;
@@ -96,6 +98,7 @@ function toRecentItem(item: ListingRow): RecentItem {
   const category = kind === "contract" ? "Contract" : kind === "asset" ? "Vehicle" : "Job";
   return {
     id: item.id,
+    ownerId:item.user_id,
     title: item.title || "LoadLink listing",
     href: kind==="contract"?`/contracts/${item.id}`:kind==="asset"?`/vehicles/${item.id}`:`/listing/${item.id}`,
     category,
@@ -246,7 +249,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
             aria-label={`${tab === "posted" ? "Recently posted" : tab === "viewed" ? "Recently viewed" : "Liked"} listings`}
           >
             {items.map((item) => (
-              <article key={`${item.href}-${item.id}`} className={`${styles.card} relative`}><ListingHeart id={item.id}/><Link href={item.href} className="block">
+              <article key={`${item.href}-${item.id}`} className={`${styles.card} relative`}><ListingHeart id={item.id} ownerId={item.ownerId}/><Link href={item.href} className="block">
                 <div className={styles.media}>
                   {item.image ? (
                     <LoadLinkImage src={item.image} alt={item.title} className="h-full w-full object-cover" />

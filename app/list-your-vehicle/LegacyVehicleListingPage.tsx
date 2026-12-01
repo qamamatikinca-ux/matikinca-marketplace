@@ -366,7 +366,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
   }, [resumeDraft, authReady, signedIn]);
 
   useEffect(() => {
-    if (!listingFlowOpen || !vehicleCategory || !draftHydrated || !signedIn) return;
+    if (!listingFlowOpen || !vehicleCategory || !draftHydrated || !signedIn || !accountIdentity?.full) return;
     const draft = { updatedAt: Date.now(), entryMode: entryMode || "vehicle", sellerType, vehicleCategory, vehicleSubtype, year, brand, modelName, modelConfirmed, title, city, bodyType, transmission, fuelType, axleConfiguration, registrationNumber, vin, engineNumber, odometerKm, previousOwners, condition, serviceHistory, engineCondition, tyreCondition, accidentHistory, lastServiceDate, roadworthyStatus, fuelUseL100, gvmKg, payloadKg, rate, offerMode, rentalRate, rentalPeriod, specA, specB, specC, specD, postedBy, contactNumber, whatsappNumber, description, confirmOwnership, confirmAccuracy, selectedPlan, packageType, submissionId: submissionIdRef.current || "" };
     const persist = () => {
       try {
@@ -379,7 +379,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     const timer = window.setTimeout(persist, 150);
     window.addEventListener("pagehide", persist);
     return () => { window.clearTimeout(timer); window.removeEventListener("pagehide", persist); persist(); };
-  }, [draftHydrated, signedIn, sellerType, vehicleCategory, vehicleSubtype, year, brand, modelName, modelConfirmed, title, city, bodyType, transmission, fuelType, axleConfiguration, registrationNumber, vin, engineNumber, odometerKm, previousOwners, condition, serviceHistory, engineCondition, tyreCondition, accidentHistory, lastServiceDate, roadworthyStatus, fuelUseL100, gvmKg, payloadKg, rate, offerMode, rentalRate, rentalPeriod, specA, specB, specC, specD, postedBy, contactNumber, whatsappNumber, description, confirmOwnership, confirmAccuracy, selectedPlan, packageType]);
+  }, [draftHydrated, signedIn, accountIdentity?.full, sellerType, vehicleCategory, vehicleSubtype, year, brand, modelName, modelConfirmed, title, city, bodyType, transmission, fuelType, axleConfiguration, registrationNumber, vin, engineNumber, odometerKm, previousOwners, condition, serviceHistory, engineCondition, tyreCondition, accidentHistory, lastServiceDate, roadworthyStatus, fuelUseL100, gvmKg, payloadKg, rate, offerMode, rentalRate, rentalPeriod, specA, specB, specC, specD, postedBy, contactNumber, whatsappNumber, description, confirmOwnership, confirmAccuracy, selectedPlan, packageType]);
 
   useEffect(() => {
     if (vehicleCategory !== "truck" || !brand || !modelName) { setReferenceImage(null); return; }
@@ -1066,7 +1066,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
         <BusinessPlans darkMode={darkMode} selectable selectedPlan={null} onSelect={choosePlan} />
       </> : null}
 
-      {listingFlowOpen && signedIn && listingIntent && selectedPlan && !accountIdentity?.full ? <div className="mx-auto max-w-5xl px-4 py-7">{identityError?<p role="alert">Your verification could not be checked. Reopen this page to retry.</p>:accountIdentity?<IdentityRequirementPanel level="full" access={accountIdentity} onReady={()=>void getMyIdentityAccess().then(setAccountIdentity)}/>:<p role="status">Checking your account…</p>}</div>:null}
+      {listingFlowOpen && signedIn && listingIntent && selectedPlan && !accountIdentity?.full ? <div className="mx-auto max-w-5xl px-4 py-7">{identityError?<div><p role="alert" className="text-sm">Your verification could not be checked.</p><button type="button" onClick={()=>{setIdentityError(false);void getMyIdentityAccess().then(setAccountIdentity).catch(()=>setIdentityError(true));}} className="mt-3 rounded-xl border border-current/15 px-4 py-3 text-sm font-semibold">Try again</button></div>:accountIdentity?<IdentityRequirementPanel level="full" access={accountIdentity} onReady={()=>void getMyIdentityAccess().then(setAccountIdentity)}/>:<p role="status">Checking your account…</p>}</div>:null}
       {listingFlowOpen && signedIn && listingIntent && selectedPlan && accountIdentity?.full ? <LoadLinkVehicleWizardController20260825 darkMode={darkMode} listingKind={entryMode === "mobile-unit" ? "mobile-unit" : "vehicle"} activeStep={activeWizardStep} onStepChange={setWizardStep} ready={draftHydrated && categoryChosen} availableSteps={detailsReady ? 4 : 1}/> : null}
       {listingFlowOpen && signedIn && listingIntent && selectedPlan && accountIdentity?.full ? <form id="vehicle-listing-form" data-loadlink-guided-form="true" data-loadlink-wizard-ready="true" onSubmit={submitVehicle} className="mx-auto grid w-full min-w-0 max-w-5xl scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-7 md:px-6 md:py-12">
         {categoryChosen ? <>
