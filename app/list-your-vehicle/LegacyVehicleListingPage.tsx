@@ -742,7 +742,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       if (!user) throw new Error("Your sign-in session could not be confirmed.");
       const intelligence = await getLoadLinkIntelligence();
       const effectivePackage: "standard"|"pro"|"dealer" = intelligence.capabilities.can_post_vehicle
-        && intelligence.plan === "dealer" && intelligence.dealer_ready ? "dealer"
+        && intelligence.plan === "dealer" ? "dealer"
         : intelligence.capabilities.can_post_vehicle && intelligence.plan === "pro" ? "pro" : "standard";
       const standardAccess = !intelligence.capabilities.can_post_vehicle ? await getVehicleListingAccess() : null;
       if (!intelligence.capabilities.can_post_vehicle && !(standardAccess?.allowed && standardAccess.plan === "manual")) {
@@ -751,7 +751,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           await submitPreliminaryVehicleReview(user.id);
           return;
         }
-        if (intelligence.plan === "dealer" && !intelligence.dealer_ready) throw new Error("Your Dealer plan is active, but the dealership must be approved before stock can be published.");
+        if (intelligence.plan === "dealer" && !intelligence.dealer_ready) throw new Error("Complete your seller setup or dealership verification before publishing vehicles.");
         if (["approved_for_payment","payment_pending"].includes(String(intelligence.plan_state))) throw new Error("Complete your approved plan payment before publishing a vehicle.");
         throw new Error("Standard requires R14 paid daily listing access. Visit Packages to purchase access, or upgrade to Pro or Dealer.");
       }

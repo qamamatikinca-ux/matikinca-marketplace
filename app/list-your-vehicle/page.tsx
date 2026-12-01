@@ -107,7 +107,7 @@ export default function ListYourVehiclePage() {
         if (
           intelligence?.plan === "dealer" &&
           entitledPlanStates.has(String(intelligence.plan_state)) &&
-          !intelligence.dealer_ready
+          !intelligence.capabilities.can_post_vehicle
         ) {
           const gate: DealerPostingGate = !intelligence.dealer_profile_id
             ? "setup"
