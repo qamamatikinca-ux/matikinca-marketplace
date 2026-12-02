@@ -16,9 +16,9 @@ type Status = "not_started" | "phone_verified" | "pending" | "verified" | "rejec
 const STATUS_COPY: Record<Status, { title: string; step: number }> = {
   not_started: { title: "Not started", step: 0 },
   phone_verified: { title: "Phone verified", step: 1 },
-  pending: { title: "Pending review", step: 2 },
+  pending: { title: "Submission complete", step: 2 },
   verified: { title: "Verified", step: 3 },
-  under_review: { title: "Under review", step: 2 },
+  under_review: { title: "Submission complete", step: 2 },
   more_information_required: { title: "More information required", step: 2 },
   rejected: { title: "Update required", step: 2 },
 };
@@ -28,6 +28,7 @@ export default function VerificationStatusPage() {
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [status, setStatus] = useState<Status>("not_started");
   const [reason, setReason] = useState("");
+  const [receipt,setReceipt]=useState<{full_name?:string;phone?:string;id_type?:string;id_number_last4?:string;submitted_at?:string;id_document_path?:string;selfie_path?:string;company_document_path?:string}|null>(null);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -52,12 +53,13 @@ export default function VerificationStatusPage() {
       if (authError) throw authError;
       if (!active) return;
       if (!isAuthenticatedUser(user)) { router.replace(loginHref("/verification-status")); return; }
-      const { data, error: queryError } = await supabase.from("verification_requests").select("status,rejection_reason").eq("user_id", user.id).maybeSingle();
+      const { data, error: queryError } = await supabase.from("verification_requests").select("status,rejection_reason,full_name,phone,id_type,id_number_last4,submitted_at,id_document_path,selfie_path,company_document_path").eq("user_id", user.id).maybeSingle();
       if (queryError) throw queryError;
       if (!active) return;
       setLoadError("");
       setStatus((data?.status || "not_started") as Status);
       setReason(data?.rejection_reason || "");
+      setReceipt(data);
       setHasLoadedStatus(true);
       setLoading(false);
       if (!channel) {
@@ -90,7 +92,7 @@ export default function VerificationStatusPage() {
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
 
       <section className="mx-auto max-w-3xl px-4 py-7 sm:px-5 md:py-10">
-        <h1 className="text-3xl font-black tracking-[-.04em] sm:text-4xl">Verification status</h1>
+        <h1 className="text-3xl font-black tracking-[-.04em] sm:text-4xl">Your document submission</h1>
         {loadError ? <div role="alert" className="mt-4 rounded-xl border border-current/20 p-4 text-sm">{loadError}<button type="button" onClick={() => setRetry(value => value + 1)} className="ml-3 font-bold underline">Retry</button></div> : null}
 
         <section className={`mt-5 overflow-hidden rounded-[26px] border shadow-[0_16px_45px_rgba(0,0,0,.07)] ${card}`}>
@@ -104,7 +106,7 @@ export default function VerificationStatusPage() {
             </div>
 
             <div className={`mt-6 grid grid-cols-3 gap-3 border-t pt-5 ${darkMode ? "border-white/10" : "border-black/10"}`} aria-label="Verification progress">
-              {[[1, "Phone"], [2, "Identity"], [3, "Review"]].map(([number, label], index) => {
+              {[[1, "Phone"], [2, "Documents"], [3, "Approval"]].map(([number, label], index) => {
                 const reached = copy.step >= index + 1 || status === "verified";
                 return (
                   <div key={String(label)} className="text-center">
@@ -115,7 +117,8 @@ export default function VerificationStatusPage() {
               })}
             </div>
 
-            {!loading && status !== "verified" ? <Link href="/verify" className="mt-6 flex h-12 items-center justify-center rounded-xl bg-[#f6b800] px-5 text-center text-sm font-semibold text-black">{actionLabel}</Link> : null}
+            {!loading && receipt ? <section className="mt-6 border-t border-current/10 pt-5"><h3 className="text-lg font-semibold">Submitted information</h3><dl className="mt-3 divide-y divide-current/10">{[["Full name",receipt.full_name],["Contact number",receipt.phone],["Document type",receipt.id_type==="south_african_id"?"South African ID":receipt.id_type==="passport"?"Passport":receipt.id_type],["Document number",receipt.id_number_last4?"Ending in "+receipt.id_number_last4:null],["Submitted",receipt.submitted_at?new Date(receipt.submitted_at).toLocaleString("en-ZA"):null]].filter(([,v])=>Boolean(v)).map(([label,value])=><div key={label} className="py-3"><dt className="text-sm opacity-70">{label}</dt><dd className="mt-1 text-base break-words">{value}</dd></div>)}</dl><h3 className="mt-4 text-lg font-semibold">Documents received</h3><ul className="mt-2 divide-y divide-current/10">{[["Identity document",receipt.id_document_path],["Selfie",receipt.selfie_path],["Company document",receipt.company_document_path]].filter(([,path])=>Boolean(path)).map(([label])=><li className="flex items-center gap-2 py-3 text-sm" key={label}><LoadLinkIcon name="check" size={18}/>{label}</li>)}</ul><p className="mt-3 text-sm opacity-70">Document numbers are masked for your security. Your files are not shared publicly.</p></section>:null}
+            {!loading && status !== "verified" && !["pending","under_review"].includes(status) ? <Link href="/verify" className="mt-6 flex h-12 items-center justify-center rounded-xl bg-[#f6b800] px-5 text-center text-sm font-semibold text-black">{actionLabel}</Link> : null}
             <Link href="/" className={`mt-3 flex h-11 items-center justify-center rounded-xl border text-sm font-semibold ${darkMode ? "border-white/12 text-white/70" : "border-black/12 text-black/70"}`}>Return home</Link>
           </div>
         </section>
