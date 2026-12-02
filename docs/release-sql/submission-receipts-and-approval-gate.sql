@@ -30,7 +30,7 @@ returns trigger language plpgsql security definer set search_path=public,pg_temp
 begin
  if new.user_id is not null then
   insert into public.user_notifications(user_id,type,title,message,action_url,entity_type,entity_id,metadata)
-  values(new.user_id,'listing_submitted','Post received','Your post has been sent to Control Centre. Our target response time is 10–30 minutes. We will notify you if more information is needed.','/submissions/'||new.id::text,'job_listing',new.id,jsonb_build_object('status',new.moderation_status,'listing_kind',new.listing_kind));
+  values(new.user_id,'listing_submitted','Post received','Your post has been sent to Control Centre. Our target response time is 10–30 minutes. We will notify you if more information is needed.','/my-posts','job_listing',new.id,jsonb_build_object('status',new.moderation_status,'listing_kind',new.listing_kind));
  end if;
  return new;
 end; $$;
@@ -42,7 +42,7 @@ begin
  values(new.user_id,case when new.moderation_status='pending' then 'listing_submitted' else 'listing_'||new.moderation_status end,
  case new.moderation_status when 'approved' then 'Your post was approved' when 'rejected' then 'Your post needs attention' else 'Post received' end,
  case new.moderation_status when 'approved' then 'Your post has been approved. View your submission for the current listing status.' when 'rejected' then coalesce(new.moderation_notes,'Review the listing requirements and update your post.') else 'Your post has been sent to Control Centre. Our target response time is 10–30 minutes.' end,
- '/submissions/'||new.id::text,'job_listing',new.id,jsonb_build_object('status',new.moderation_status,'reason',new.moderation_notes));
+ '/my-posts','job_listing',new.id,jsonb_build_object('status',new.moderation_status,'reason',new.moderation_notes));
  return new;
 end; $$;
 -- A client-side gate is not sufficient to prevent an unapproved profile applying.
