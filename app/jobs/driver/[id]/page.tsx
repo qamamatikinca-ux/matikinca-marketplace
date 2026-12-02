@@ -45,6 +45,7 @@ export default function DriverVacancyDetail(){
  async function apply(e:FormEvent){e.preventDefault();if(busy||submitting.current||cvBusy||cvError||!vacancy)return;
   if(!userId){router.push(loginHref(`/jobs/driver/${id}`));return}
   if(!profile){router.push("/driver-profile");return}
+  const fresh=await supabase.from("driver_profiles").select("status").eq("id",profile.id).eq("user_id",userId).maybeSingle();if(fresh.error||fresh.data?.status!=="approved"){setError("Complete your driver profile verification before sending an application. Your CV and message are still here.");return;}
   submitting.current=true;setBusy(true);setError("");
   const applicationId=crypto.randomUUID();
   let uploadAttempted=false;
