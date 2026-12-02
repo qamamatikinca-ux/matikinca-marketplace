@@ -9,7 +9,9 @@ create or replace function private.loadlink_require_action_identity()
 returns trigger language plpgsql security definer set search_path='' as $$
 declare uid uuid:=auth.uid(); kind text;
 begin
- if tg_table_name='listing_guest_messages' and new.message_kind is distinct from 'application' then return new; end if;
+ if tg_table_name='listing_guest_messages' then
+  if new.message_kind is distinct from 'application' then return new; end if;
+ end if;
  if uid is null and session_user in ('postgres','supabase_admin') then return new; end if;
  if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'Sign in to continue' using errcode='28000'; end if;
  if tg_table_name='listing_guest_messages' then
@@ -109,6 +111,26 @@ BEGIN
  THEN RAISE EXCEPTION 'Owner identity review evidence is incomplete'; END IF;
  RETURN new;
 END; $function$;
+-- A linked account submission is checked by the existing BEFORE INSERT guard.
+-- The owner can submit the vehicle for private review without repeating a selfie.
+alter policy "vehicle_review_owner_submit" on public.vehicle_prelisting_reviews with check (
+ user_id=auth.uid() and status='pending' and reviewer_notes is null
+ and (seller_type='dealership' or account_verification_id is not null or
+ (face_consent_at is not null and face_consent_at<=now() and (face_mode='manual' or (face_portrait_path is not null and face_video_path is not null))))
+);
+-- Ensure an approval cannot proceed with an incomplete or mismatched private vehicle request.
+create or replace function private.loadlink_guard_vehicle_publication_evidence() returns trigger
+language plpgsql security definer set search_path='' as $
+begin
+ if new.listing_kind='vehicle' and new.moderation_status='approved' and (tg_op='INSERT' or old.moderation_status is distinct from 'approved') then
+  if not exists(select 1 from public.vehicle_verifications v where v.listing_id=new.id and v.user_id=new.user_id and v.registration_document_path is not null and v.ownership_document_path is not null and exists(select 1 from public.verification_requests a where a.id=v.account_verification_id and a.user_id=new.user_id and a.status='verified')) then
+   raise exception 'Approved seller identity, registration and ownership documents are required before publication';
+  end if;
+ end if;
+ return new;
+end $;
+revoke execute on function private.loadlink_guard_vehicle_publication_evidence() from public,anon,authenticated;
+create trigger loadlink_guard_vehicle_publication_evidence before insert or update of moderation_status on public.job_listings for each row execute function private.loadlink_guard_vehicle_publication_evidence();
 -- New driver opportunities have a moderation state independent of vacancy status.
 alter table public.driver_vacancies add column moderation_status text not null default 'pending' check (moderation_status in ('pending','approved','rejected'));
 alter table public.driver_vacancies add column moderation_notes text;
