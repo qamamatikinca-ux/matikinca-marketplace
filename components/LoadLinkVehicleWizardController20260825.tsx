@@ -158,7 +158,7 @@ export default function LoadLinkVehicleWizardController20260825({ darkMode, list
           <div className="loadlink-vehicle-step-actions mx-auto max-w-5xl" data-has-back={activeStep > 0}>
             <button type="button" aria-label={`Cancel ${listingLabel} listing`} onClick={() => setCancelOpen(true)} className={`rounded-lg border font-semibold ${darkMode ? "border-white/14 bg-white/[.025] text-white/70" : "border-black/12 bg-white/30 text-black/65"}`}>Cancel</button>
             {activeStep > 0 ? <button type="button" onClick={goBack} className={`rounded-lg border font-semibold ${darkMode ? "border-white/14" : "border-black/12"}`}>Back</button> : null}
-            {activeStep < lastStep ? <button type="button" onClick={goNext} className="rounded-lg bg-[#f6b800] font-semibold text-black transition active:scale-[.99]">Continue</button> : <button type="button" onClick={submitFromReview} className="min-h-12 rounded-lg bg-[#f6b800] px-4 text-sm font-semibold text-black">Submit for verification</button>}
+            {activeStep < lastStep ? <button type="button" onClick={goNext} className="rounded-lg bg-[#f6b800] font-semibold text-black transition active:scale-[.99]">Continue</button> : <button type="button" onClick={submitFromReview} className="min-h-12 rounded-lg bg-[#f6b800] px-4 text-sm font-semibold text-black">Submit vehicle</button>}
           </div>
         </nav>
       ) : null}
