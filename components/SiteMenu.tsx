@@ -181,12 +181,14 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
         ? { label: "Dealership pending", href: "/dealer", description: "Review your application status", icon: "dealer" }
         : null;
     const essential: MenuLink[] = [
+      { label: "Notifications", href: "/notifications", description: "View submissions and account updates", icon: "notifications" },
       { label: "Messages", href: "/messages", description: "Your conversations", icon: "messages" },
       { label: "My posts", href: "/my-posts", description: "Manage your listings", icon: "posts" },
       { label: "Liked posts", href: "/account/liked-posts", description: "Your saved listings", icon: "liked" },
        { label: "History", href: "/history", description: "Jobs, contracts and driver records", icon: "history" },
-      { label: "Activity & access", href: "/account/activity", description: "Logins, devices and payments", icon: "activity" },
-      { label: "Profile settings", href: "/account/settings", description: "Profile, account and alerts", icon: "settings" },
+      ...(account.driverProfile ? [{ label: "My driver profile", href: "/driver-profile", description: "Your profile and documents", icon: "driver" as const }] : []),
+      ...(dealerLink ? [dealerLink] : []),
+      { label: "Profile settings", href: "/account/settings", description: "Your account", icon: "settings" },
     ];
     if (simpleMode) return essential;
     return [
@@ -247,7 +249,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
               <span className="min-w-0 flex-1"><strong className="block text-sm font-black">Simple mode</strong><span className={`mt-1 block text-[10px] font-semibold leading-4 ${simpleMode ? "text-black/60" : muted}`}>Same LoadLink layout with larger type, calmer motion and simpler controls.</span></span>
               <span className={`rounded-full px-2.5 py-1 text-[9px] font-black uppercase ${simpleMode ? "bg-black text-[#f6b800]" : darkMode ? "bg-white/[.08]" : "bg-black/[.06]"}`}>{simpleMode ? "On" : "Off"}</span>
             </button>
-            <MenuSection title={simpleMode ? "Essentials" : "Marketplace"} links={simpleMode ? marketplaceLinks.filter((item) => ["/", "/jobs", "/tools", "/help"].includes(item.href)) : marketplaceLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} />
+            <MenuSection title={simpleMode ? "Essentials" : "Marketplace"} links={simpleMode ? [...marketplaceLinks.filter((item) => ["/", "/jobs", "/contracts", "/drivers", "/help"].includes(item.href)), { label: "Buy or sell vehicles", href: "/list-your-vehicle", description: "Browse and list vehicles", icon: "posts" as const }] : marketplaceLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} />
             {signedIn ? <MenuSection title={simpleMode ? "Your account" : "Account and security"} links={accountLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} /> : <div className={`rounded-2xl border p-4 ${border}`}><p className="text-sm font-black">Browsing as guest</p><p className={`mt-1 text-xs leading-5 ${muted}`}>Sign in when you want to post, follow, message or save account activity.</p><Link href="/login" className="mt-4 flex h-11 items-center justify-center rounded-xl bg-[#f6b800] text-xs font-black uppercase text-black">Sign in</Link></div>}
           </div>
         )}
