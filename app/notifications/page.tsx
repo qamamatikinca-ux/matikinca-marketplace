@@ -223,7 +223,7 @@ export default function NotificationsPage() {
                       <p className={`mt-1.5 line-clamp-2 text-[13px] font-medium leading-5 ${muted}`}>{item.message}</p>
                       <div className="mt-2 flex items-center gap-2">
                         {!item.is_read ? <span className="text-[9px] font-black uppercase tracking-[.08em] text-[#b88900]">New</span> : null}
-                        {href ? <span className="text-[10px] font-bold opacity-48">Open</span> : null}
+                        {href ? <span className="text-[10px] font-bold opacity-48">{/^(?:verification_submitted|listing_submitted|driver_submission_received|vehicle_submission_received)$/.test(item.type) ? "View submission" : "Open"}</span> : null}
                         {markingId === item.id ? <span className="text-[10px] font-semibold opacity-42">Updating…</span> : null}
                       </div>
                     </div>
