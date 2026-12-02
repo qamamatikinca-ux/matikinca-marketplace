@@ -3,7 +3,7 @@ import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
 
-import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
+import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -217,7 +217,7 @@ export default function PostContractPage() {
       if (postingIntent === "driver") throw new Error("Choose the transport option to use this contract form.");
       if (!contractType) throw new Error("Choose a contract type before submitting.");
       if (expectedEndDate && expectedEndDate < startDate) throw new Error("The contract completion date must follow the start date.");
-      const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,"full")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
+      const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,"full")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       const photos = await upload(auth.user.id);
       const structuredDescription = [
         `${party.kind==="organisation"?"Organisation":"Poster"}: ${companyName.trim()}`,
@@ -278,8 +278,8 @@ export default function PostContractPage() {
       localStorage.removeItem(`${DRAFT}:${auth.user.id}`);
       localStorage.removeItem(`${DRAFT}:request:${auth.user.id}`);
       setSubmitted(true);
-      window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { kind: "success", title: "Contract submitted", message: "LoadLink received the contract and is opening My Posts.", duration: 5200 } }));
-      window.setTimeout(() => router.replace("/my-posts"), 850);
+      window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { kind: "success", title: "Contract submitted", message: "LoadLink received the contract. Opening your submission.", duration: 5200 } }));
+      window.setTimeout(() => router.replace(listingId?"/submissions/"+encodeURIComponent(listingId):"/my-posts"), 850);
     } catch (error) {
       const raw = error instanceof Error ? error.message : String((error as { message?: unknown })?.message || "");
       setMessage(/postgres|supabase|row level security|pgrst/i.test(raw) ? "LoadLink could not publish this contract right now. Your information is still saved." : raw || "The contract could not be submitted.");

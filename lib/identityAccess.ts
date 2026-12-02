@@ -7,3 +7,6 @@ export async function getMyIdentityAccess():Promise<IdentityAccess>{
  return {basic:data.basic===true,full:data.full===true,status:String(data.status||"not_started"),legalName:String(data.legal_name||""),contactNumber:String(data.contact_number||""),contactLocked:data.contact_locked===true};
 }
 export function identityLevelReady(access:IdentityAccess,level:IdentityLevel){return level==="full"?access.full:access.basic||access.full;}
+
+// Posting readiness is not identity approval. Never use this for messages, applications or public actions.
+export function identitySubmissionReady(access:IdentityAccess|null|undefined,level:IdentityLevel){return Boolean(access&&(identityLevelReady(access,level)||(["pending","under_review"].includes(access.status)&&access.basic&&access.legalName)));}

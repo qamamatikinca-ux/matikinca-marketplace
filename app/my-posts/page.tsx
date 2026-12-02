@@ -301,8 +301,8 @@ export default function MyPostsPage() {
           {filter === "review" ? (
             <div className={`mt-6 rounded-[24px] border p-5 ${surface}`}>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div><p className="text-xs font-black">Review</p><h2 className="mt-1 text-2xl font-black tracking-[-.04em]">Only the posts that need attention.</h2><p className={`mt-2 max-w-2xl text-xs font-semibold leading-5 ${muted}`}>Rejected posts show the correction to make. Posts already in review need no action until LoadLink responds.</p></div>
-                <div className="flex flex-wrap gap-2"><span className="rounded-full bg-red-500/10 px-3 py-2 text-[10px] font-black text-red-500">{listings.filter((item) => (item.moderation_status || "pending") === "rejected").length} need changes</span><span className="rounded-full bg-black/5 px-3 py-2 text-[10px] font-black text-black/55">{listings.filter((item) => (item.moderation_status || "pending") === "pending").length} waiting</span></div>
+                <div><p className="text-xs font-black">Review</p><h2 className="mt-1 text-2xl font-black tracking-[-.04em]">Only the posts that need attention.</h2><p className={`mt-2 max-w-2xl text-xs font-semibold leading-5 ${muted}`}>Rejected posts show the correction to make. Submitted posts can be opened without taking any further action.</p></div>
+                <div className="flex flex-wrap gap-2"><span className="rounded-full bg-red-500/10 px-3 py-2 text-[10px] font-black text-red-500">{listings.filter((item) => (item.moderation_status || "pending") === "rejected").length} need changes</span><span className="rounded-full bg-black/5 px-3 py-2 text-[10px] font-black text-black/55">{listings.filter((item) => (item.moderation_status || "pending") === "pending").length} submitted</span></div>
               </div>
             </div>
           ) : (
@@ -353,7 +353,7 @@ export default function MyPostsPage() {
                       <div className="relative min-h-[148px] overflow-hidden bg-black md:min-h-[190px]">
                         <LoadLinkImage src={listing.photos?.[0] || "/images/jobs/job-card-1.jpg"} alt={listing.title} loading="lazy" className="h-full w-full object-cover" />
                         <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[8px] font-black uppercase tracking-[.08em] ${tone}`}>{state}</span>
-                        {verificationStatus ? <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-black/75 px-2.5 py-1 text-[8px] font-black text-white">{verificationStatus.replaceAll("_", " ")}</span> : null}
+                        {verificationStatus === "verified" ? <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-black/75 px-2.5 py-1 text-[8px] font-black text-white">{verificationStatus.replaceAll("_", " ")}</span> : null}
                       </div>
 
                       <div className="min-w-0 p-3.5 md:p-5">
@@ -368,7 +368,7 @@ export default function MyPostsPage() {
 
                         <div className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold ${muted}`}>
                           <span>{listing.view_count || 0} views</span>
-                          <span>Posted {shortDate(listing.created_at)}</span>
+                          <span>Submitted {shortDate(listing.created_at)}</span>
                           <span>{state}</span>
                         </div>
 
@@ -408,7 +408,7 @@ export default function MyPostsPage() {
                             >
                               Edit & resubmit
                             </button>
-                            <Link href={`/listing/${listing.id}`} className={`flex h-9 min-w-0 items-center justify-center rounded-xl border px-3 text-[11px] font-black ${darkMode ? "border-white/15" : "border-black/10"}`}>View post</Link>
+                            <Link href={`/submissions/${listing.id}`} className={`flex h-9 min-w-0 items-center justify-center rounded-xl border px-3 text-[11px] font-black ${darkMode ? "border-white/15" : "border-black/10"}`}>View post</Link>
                             <details className="relative shrink-0">
                               <summary aria-label="More post actions" className={`flex h-9 w-10 cursor-pointer list-none items-center justify-center rounded-xl border text-base font-black ${darkMode ? "border-white/15" : "border-black/10"}`}>•••</summary>
                               <div className={`absolute right-0 z-20 mt-2 w-52 overflow-hidden rounded-xl border shadow-xl ${surface}`}>
@@ -419,7 +419,7 @@ export default function MyPostsPage() {
                           </div>
                         ) : (
                           <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-                            <Link href={`/listing/${listing.id}`} className={`flex h-9 min-w-[54px] items-center justify-center whitespace-nowrap rounded-xl border px-2.5 text-[11px] font-black ${darkMode ? "border-white/15" : "border-black/10"}`}>View</Link>
+                            <Link href={`/submissions/${listing.id}`} className={`flex h-9 min-w-[54px] items-center justify-center whitespace-nowrap rounded-xl border px-2.5 text-[11px] font-black ${darkMode ? "border-white/15" : "border-black/10"}`}>View</Link>
                             <button type="button" onClick={() => setEditing(listing)} className="h-9 min-w-0 truncate rounded-xl bg-[#f6b800] px-2 text-[11px] font-black leading-none text-black sm:px-3">Edit post</button>
                             <details className="relative shrink-0">
                               <summary aria-label="More post actions" className={`flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-xl border text-base font-black ${darkMode ? "border-white/15" : "border-black/10"}`}>•••</summary>
@@ -490,7 +490,7 @@ function postStateLabel(listing: MyListing) {
   const moderation = listing.moderation_status || "pending";
   const status = listing.status || "active";
   if (moderation === "rejected") return "Needs changes";
-  if (moderation === "pending") return "In review";
+  if (moderation === "pending") return "Submitted";
   if (status === "filled") return "Filled";
   if (status === "closed") return "Closed";
   if (status === "draft") return "Draft";
@@ -501,7 +501,7 @@ function postStateTone(listing: MyListing, darkMode: boolean) {
   const label = postStateLabel(listing);
   if (label === "Live") return "bg-emerald-500 text-white";
   if (label === "Needs changes") return "bg-red-600 text-white";
-  if (label === "In review") return "bg-[#f6b800] text-black";
+  if (label === "Submitted") return darkMode ? "bg-black/80 text-white" : "bg-white/90 text-black";
   return darkMode ? "bg-black/80 text-white" : "bg-white/90 text-black";
 }
 
@@ -517,8 +517,8 @@ function inactiveReason(listing: MyListing) {
   }
   if (moderation === "pending") {
     return {
-      title: "Awaiting LoadLink review",
-      copy: "This post is saved but is not public until LoadLink approves it.",
+      title: "Submission complete",
+      copy: "Your post is saved privately. You can view and edit it here.",
       tone: "review" as const,
     };
   }
@@ -537,13 +537,13 @@ function inactiveReason(listing: MyListing) {
 function ReviewPostCard({ listing, darkMode, surface, muted, onEdit }: { listing: MyListing; darkMode: boolean; surface: string; muted: string; onEdit: () => void }) {
   const moderation = listing.moderation_status || "pending";
   const rejected = moderation === "rejected";
-  const feedback = listing.moderation_notes || (rejected ? "LoadLink needs a correction before this post can go live." : "LoadLink is reviewing this post. No action is needed right now.");
+  const feedback = listing.moderation_notes || (rejected ? "LoadLink needs a correction before this post can go live." : "Your submission is complete. No action is needed right now.");
   return (
     <article className={`overflow-hidden rounded-[24px] border ${surface}`}>
       <div className="flex gap-4 p-4 sm:p-5">
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[18px] bg-black sm:h-28 sm:w-28">
           <LoadLinkImage src={listing.photos?.[0] || "/images/jobs/job-card-1.jpg"} alt={listing.title} loading="lazy" className="h-full w-full object-cover" />
-          <span className={`absolute left-2 top-2 rounded-full px-2 py-1 text-[8px] font-black uppercase ${rejected ? "bg-red-600 text-white" : "bg-[#f6b800] text-black"}`}>{rejected ? "Needs changes" : "In review"}</span>
+          <span className={`absolute left-2 top-2 rounded-full px-2 py-1 text-[8px] font-black uppercase ${rejected ? "bg-red-600 text-white" : "bg-[#f6b800] text-black"}`}>{rejected ? "Needs changes" : "Submitted"}</span>
         </div>
         <div className="min-w-0 flex-1">
           <p className={`truncate text-[9px] font-black uppercase tracking-[.11em] ${muted}`}>{listing.city} · {listing.vehicle_group}</p>
@@ -556,8 +556,8 @@ function ReviewPostCard({ listing, darkMode, surface, muted, onEdit }: { listing
         </div>
       </div>
       <div className={`grid gap-2 border-t p-3 sm:grid-cols-2 ${darkMode ? "border-white/10" : "border-black/10"}`}>
-        <Link href={`/listing/${listing.id}`} className={`flex h-11 items-center justify-center rounded-xl border text-xs font-black ${darkMode ? "border-white/12" : "border-black/10"}`}>View post</Link>
-        {rejected ? <button type="button" onClick={onEdit} className="h-11 rounded-xl bg-[#f6b800] text-xs font-black text-black">Fix this post</button> : <div className={`flex h-11 items-center justify-center rounded-xl text-xs font-bold ${muted}`}>Waiting for LoadLink</div>}
+        <Link href={`/submissions/${listing.id}`} className={`flex h-11 items-center justify-center rounded-xl border text-xs font-black ${darkMode ? "border-white/12" : "border-black/10"}`}>View post</Link>
+        {rejected ? <button type="button" onClick={onEdit} className="h-11 rounded-xl bg-[#f6b800] text-xs font-black text-black">Fix this post</button> : <div className={`flex h-11 items-center justify-center rounded-xl text-xs font-bold ${muted}`}>Submission complete</div>}
       </div>
     </article>
   );

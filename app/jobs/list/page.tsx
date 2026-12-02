@@ -3,7 +3,7 @@ import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
 
-import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
+import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -266,7 +266,7 @@ export default function ListJobPage() {
       if (!locationLabel.trim()) throw new Error(`Choose the ${postName} location.`);
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
-      const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
+      const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "Submitting your post.", progress: 42 } }));
       const photoUrls = await upload(auth.user.id);
       const rpcName = isContract ? "loadlink_submit_contract_v2" : "loadlink_submit_job_v2";
@@ -296,9 +296,9 @@ export default function ListJobPage() {
       localStorage.removeItem(`${draftVersion}:${auth.user.id}`);
       localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`);
       setSubmitted(true);
-      window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "success", title: `${postNameTitle} submitted`, message: `LoadLink received your ${postName}. Opening My Posts so you can view or edit it.`, duration: 5600 } }));
+      window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "success", title: `${postNameTitle} submitted`, message: `LoadLink received your ${postName}. Opening your private submission.`, duration: 5600 } }));
       window.dispatchEvent(new Event("loadlink-account-state-changed"));
-      window.setTimeout(() => router.replace("/my-posts"), 850);
+      window.setTimeout(() => router.replace(listingId?"/submissions/"+encodeURIComponent(listingId):"/my-posts"), 850);
     } catch (error) {
       const raw = readablePostError(error);
       setMessage(/postgres|supabase|row level security|pgrst/i.test(raw) ? `LoadLink could not publish this ${postName} right now. Your information is still saved.` : raw);

@@ -3,7 +3,7 @@ import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, DRIVER_ROLES} from "@/components/PostingSelect";
 
-import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
+import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -58,7 +58,7 @@ function DriverVacancyForm(){
     setBusy(true);setError("");
     try{
       const {data:{user}}=await supabase.auth.getUser();if(!user||user.id!==accountId)throw Error("Sign in again to publish.");
-      const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
+      const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       const payload={user_id:user.id,poster_kind:party.kind,listing_term:term,title:form.title.trim(),company_name:form.company_name.trim(),
         city:resolveSouthAfricanLocation(form.city)?.name||form.city.trim(),province:resolveSouthAfricanLocation(form.city)?.province||form.province.trim(),employment_type:form.employment_type,
         licence_code:form.licence_code,requires_prdp:form.requires_prdp,min_years_experience:Number(form.min_years_experience),
@@ -68,7 +68,7 @@ function DriverVacancyForm(){
       if(dbError)throw dbError;
       setPublished(true);localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);
       window.setTimeout(()=>router.replace(`/jobs/driver/${data.id}`),450);
-    }catch(e){setError(e instanceof Error?e.message:"Could not publish this driver opportunity. Your draft is saved.");}
+    }catch(e){setError(e instanceof Error?e.message:"Could not submit this driver opportunity. Your draft is saved.");}
     finally{setBusy(false)}
   }
   const field=(label:string,key:keyof VacancyInput,placeholder="",type="text")=><label className="block text-xs font-bold">{label}<input className={input} type={type} value={String(form[key])} placeholder={placeholder} onChange={e=>update(key as keyof VacancyInput,e.target.value as never)} /></label>;
@@ -111,7 +111,7 @@ function DriverVacancyForm(){
         {error?<p role="alert" className="rounded-xl border border-red-500/30 p-3 text-xs font-bold text-red-600">{error}</p>:null}
         <div className="flex gap-3">{step>1?<button type="button" className="h-12 rounded-xl border border-current/20 px-5 text-sm font-bold" onClick={()=>{setStep(s=>s-1);setError("")}}>Back</button>:null}
           {step<4?<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black" type="button" onClick={next} disabled={!ready}>Continue</button>
-          :<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black disabled:opacity-50" type="submit" disabled={busy||published}>{published?"Submitted":busy?"Publishing…":"Publish driver opportunity"}</button>}
+          :<button className="h-12 flex-1 rounded-xl bg-[#f6b800] px-5 text-sm font-bold text-black disabled:opacity-50" type="submit" disabled={busy||published}>{published?"Submitted":busy?"Submitting…":"Submit driver opportunity"}</button>}
         </div>
       {step===1?<SensitiveInformationNotice purpose="listing"/>:null}
           </form>}
