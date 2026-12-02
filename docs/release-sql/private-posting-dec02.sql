@@ -120,7 +120,7 @@ alter policy "vehicle_review_owner_submit" on public.vehicle_prelisting_reviews 
 );
 -- Ensure an approval cannot proceed with an incomplete or mismatched private vehicle request.
 create or replace function private.loadlink_guard_vehicle_publication_evidence() returns trigger
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 begin
  if new.listing_kind='vehicle' and new.moderation_status='approved' and (tg_op='INSERT' or old.moderation_status is distinct from 'approved') then
   if not exists(select 1 from public.vehicle_verifications v where v.listing_id=new.id and v.user_id=new.user_id and v.registration_document_path is not null and v.ownership_document_path is not null and exists(select 1 from public.verification_requests a where a.id=v.account_verification_id and a.user_id=new.user_id and a.status='verified')) then
@@ -128,7 +128,7 @@ begin
   end if;
  end if;
  return new;
-end $;
+end $$;
 revoke execute on function private.loadlink_guard_vehicle_publication_evidence() from public,anon,authenticated;
 create trigger loadlink_guard_vehicle_publication_evidence before insert or update of moderation_status on public.job_listings for each row execute function private.loadlink_guard_vehicle_publication_evidence();
 -- New driver opportunities have a moderation state independent of vacancy status.
