@@ -5,8 +5,9 @@ import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { supabase } from "@/lib/supabaseClient";
 import { loginHref } from "@/lib/auth";
+import { downloadApplicationCv } from "@/lib/applicationCv";
 type Vacancy={id:string;title:string;company_name:string;user_id:string;listing_term:string};
-type Application={id:string;vacancy_id:string;driver_user_id:string;driver_profile_id:string;status:string;profile_snapshot:{driver_name?:string;licence_code?:string;years_experience?:number;vehicle_types?:string[];profile_status?:string};message:string;created_at:string};
+type Application={id:string;vacancy_id:string;driver_user_id:string;driver_profile_id:string;status:string;profile_snapshot:{driver_name?:string;licence_code?:string;years_experience?:number;vehicle_types?:string[];profile_status?:string};message:string;created_at:string;cv_attached:boolean};
 type Msg={id:string;application_id:string;sender_user_id:string;body:string;created_at:string};
 const RECRUITER_STATUSES=["under_review","shortlisted","interview","offered","unsuccessful"];
 export default function RecruitmentMessagesPage(){
@@ -14,7 +15,7 @@ export default function RecruitmentMessagesPage(){
   const [userId,setUserId]=useState("");const [vacancies,setVacancies]=useState<Vacancy[]>([]);
   const [apps,setApps]=useState<Application[]>([]);const [selected,setSelected]=useState("");
   const [msgs,setMsgs]=useState<Msg[]>([]);const [draft,setDraft]=useState("");
-  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+  const [cvDownloading,setCvDownloading]=useState(false);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
   const page=darkMode?"bg-black text-white":"bg-[#f4efe3] text-black";
   const surface=darkMode?"border-white/15 bg-[#101010]":"border-black/10 bg-white";
   const selectedApp=apps.find(x=>x.id===selected)||null;
@@ -23,10 +24,10 @@ export default function RecruitmentMessagesPage(){
   const loadApps=useCallback(async(uid:string)=>{
     const [{data:jobs,error:jerr},{data:mine,error:aerr}]=await Promise.all([
       supabase.from("driver_vacancies").select("id,title,company_name,user_id,listing_term").eq("user_id",uid).order("created_at",{ascending:false}).limit(100),
-      supabase.from("driver_vacancy_applications").select("id,vacancy_id,driver_user_id,driver_profile_id,status,profile_snapshot,message,created_at").eq("driver_user_id",uid).order("created_at",{ascending:false}).limit(100)
+      supabase.from("driver_vacancy_applications").select("id,vacancy_id,driver_user_id,driver_profile_id,status,profile_snapshot,message,created_at,cv_attached").eq("driver_user_id",uid).order("created_at",{ascending:false}).limit(100)
     ]);
     const owned=(jobs||[]) as Vacancy[];let recruiterApps:Application[]=[];
-    if(owned.length){const r=await supabase.from("driver_vacancy_applications").select("id,vacancy_id,driver_user_id,driver_profile_id,status,profile_snapshot,message,created_at").in("vacancy_id",owned.map(x=>x.id)).order("created_at",{ascending:false}).limit(150);
+    if(owned.length){const r=await supabase.from("driver_vacancy_applications").select("id,vacancy_id,driver_user_id,driver_profile_id,status,profile_snapshot,message,created_at,cv_attached").in("vacancy_id",owned.map(x=>x.id)).order("created_at",{ascending:false}).limit(150);
       if(r.error)throw r.error;recruiterApps=(r.data||[]) as Application[];}
     if(jerr||aerr)throw(jerr||aerr);
     const union=[...(mine||[]) as Application[],...recruiterApps];
@@ -59,6 +60,7 @@ export default function RecruitmentMessagesPage(){
     if(dbError)setError(dbError.message);else await loadApps(userId);
     setBusy(false);
   }
+  async function downloadCv(){if(!selectedApp||cvDownloading)return;setCvDownloading(true);setError("");try{await downloadApplicationCv(selectedApp.driver_user_id,selectedApp.id);}catch{setError("This CV is unavailable or you no longer have access.");}finally{setCvDownloading(false);}}
   const possibleStatuses=recruiter?[...RECRUITER_STATUSES,...(selectedApp?.status==="accepted"?["hired"]:[])]:selectedApp?.status==="offered"?["accepted","withdrawn"]:["withdrawn"];
   return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/>
     <section className="mx-auto max-w-6xl px-4 py-9">
@@ -89,6 +91,10 @@ export default function RecruitmentMessagesPage(){
             <p className="mt-2 text-[11px] opacity-55">Recruitment outcomes require the appropriate employer and driver confirmations. Uploaded credentials are not government-certified by LoadLink.</p>
           </header>
           <div className="max-h-[56vh] min-h-56 flex-1 space-y-3 overflow-y-auto p-4">
+            {selectedApp.cv_attached&&(!recruiter||selectedApp.status!=="withdrawn")?<div className="max-w-[90%] rounded-xl border border-current/15 p-3">
+              <p className="text-xs font-semibold opacity-65">Application attachment</p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-bold">Driver CV.pdf</p><p className="mt-1 text-xs opacity-60">Submitted with professional profile</p></div><button type="button" disabled={cvDownloading} onClick={()=>void downloadCv()} className="min-h-10 rounded-lg border border-current/20 px-4 text-xs font-semibold disabled:opacity-50">{cvDownloading?"Downloading…":"Download PDF"}</button></div>
+            </div>:null}
             {selectedApp.message?<div className="max-w-[85%] rounded-xl bg-[#f6b800]/10 p-3 text-sm"><strong>Original application:</strong><p className="mt-1 whitespace-pre-wrap">{selectedApp.message}</p></div>:null}
             {msgs.map(m=><div key={m.id} className={`max-w-[88%] rounded-xl p-3 text-sm ${m.sender_user_id===userId?"ml-auto bg-[#f6b800]/15":"bg-black/5 dark:bg-white/10"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p><p className="mt-2 text-[10px] opacity-55">{new Date(m.created_at).toLocaleString("en-ZA")}</p></div>)}
             {!msgs.length?<p className="text-xs opacity-50">Start a conversation about requirements, availability or next steps.</p>:null}
