@@ -939,14 +939,14 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
       <PhotoLimitUpgradeToast open={photoLimitToast} onClose={() => setPhotoLimitToast(false)} limit={packageType === "dealer" ? 30 : packageType === "pro" ? 10 : 2} plan={packageType} />
       <SubmissionSuccess
         open={submissionSuccess}
-        title="Vehicle submission sent"
-        message={dealershipId ? "Your vehicle was added to the dealership inventory and submitted for review." : "Your vehicle and verification documents were submitted securely."}
+        title="Submission complete"
+        message={dealershipId ? "Your vehicle submission has been received." : "Your vehicle and documents have been received."}
         listingId={submittedListingId}
         listingTitle={title.trim()}
         surface="vehicle"
         enableFeedback
-        continueLabel={dealershipId ? "Open dealership" : "View my posts"}
-        onContinue={() => router.push(dealershipId ? "/dealer?posted=vehicle" : "/my-posts?posted=vehicle")}
+        continueLabel="View submission"
+        onContinue={() => router.push(submittedListingId ? "/submissions/"+encodeURIComponent(submittedListingId) : "/my-posts")}
       />
       {!embedded ? <Header darkMode={darkMode} sellerType={sellerType} dealerPost={dealerPost} onToggleTheme={toggleTheme} onToggleSellerType={() => {
         if (dealerPost) return;
