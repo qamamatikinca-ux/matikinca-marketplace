@@ -3,7 +3,7 @@ import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, DRIVER_ROLES} from "@/components/PostingSelect";
 
-import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
+import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@/lib/identityAccess";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -58,7 +58,7 @@ function DriverVacancyForm(){
     setBusy(true);setError("");
     try{
       const {data:{user}}=await supabase.auth.getUser();if(!user||user.id!==accountId)throw Error("Sign in again to publish.");
-      const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
+      const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       const payload={user_id:user.id,poster_kind:party.kind,listing_term:term,title:form.title.trim(),company_name:form.company_name.trim(),
         city:resolveSouthAfricanLocation(form.city)?.name||form.city.trim(),province:resolveSouthAfricanLocation(form.city)?.province||form.province.trim(),employment_type:form.employment_type,
         licence_code:form.licence_code,requires_prdp:form.requires_prdp,min_years_experience:Number(form.min_years_experience),
