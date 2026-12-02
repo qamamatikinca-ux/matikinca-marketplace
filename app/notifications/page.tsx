@@ -15,6 +15,8 @@ type UserNotification = {
   title: string;
   message: string;
   action_url?: string | null;
+  entity_id?: string | null;
+  entity_type?: string | null;
   is_read: boolean;
   created_at: string;
 };
@@ -83,7 +85,7 @@ export default function NotificationsPage() {
       if (clearNotice) setNotice("");
       const result = await supabase
         .from("user_notifications")
-        .select("id,type,title,message,action_url,is_read,created_at")
+        .select("id,type,title,message,action_url,entity_id,entity_type,is_read,created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(100);
@@ -210,7 +212,7 @@ export default function NotificationsPage() {
           ) : (
             <div className="divide-y divide-current/10">
               {visibleNotifications.map((item) => {
-                const href = safeActionHref(item.action_url);
+                const href = item.entity_type==="job_listing"&&item.entity_id&&/^listing_(submitted|approved|rejected)$/.test(item.type)?"/submissions/"+encodeURIComponent(item.entity_id):safeActionHref(item.action_url);
                 const row = (
                   <div className={`group relative flex gap-3.5 px-4 py-4 text-left transition sm:px-5 ${item.is_read ? darkMode ? "hover:bg-white/[.025]" : "hover:bg-black/[.02]" : darkMode ? "bg-[#f6b800]/[.055]" : "bg-[#f6b800]/[.075]"}`}>
                     {!item.is_read ? <span className="absolute bottom-4 left-0 top-4 w-[3px] rounded-r-full bg-[#f6b800]" /> : null}
