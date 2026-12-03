@@ -73,7 +73,7 @@ begin
  if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'Sign in required' using errcode='28000';end if;
  select * into j from public.job_listings where id=p_listing for update;
  if not found or j.listing_kind not in ('job','contract') or j.moderation_status<>'approved' or j.status not in ('active','filled') then raise exception 'Work is not available for completion';end if;
- if uid not in (j.user_id,p_worker) or p_worker=j.user_id then raise exception 'Only the two participants can request completion' using errcode='42501';end if;
+ if p_worker is null or uid not in (j.user_id,p_worker) or p_worker=j.user_id then raise exception 'Only the two participants can request completion' using errcode='42501';end if;
  if public.loadlink_marketplace_is_restricted(j.user_id) or public.loadlink_marketplace_is_restricted(p_worker) then raise exception 'An account is restricted';end if;
  if coalesce(j.work_ends_at,case when j.listing_kind='job' then j.work_starts_at end) is null or (coalesce(j.work_ends_at,case when j.listing_kind='job' then j.work_starts_at end) at time zone 'Africa/Johannesburg')::date>(now() at time zone 'Africa/Johannesburg')::date then raise exception 'The scheduled completion date has not arrived';end if;
  select * into c from private.loadlink_completion_candidates(j.id) x where x.worker_id=p_worker;
@@ -116,8 +116,8 @@ begin
  select * into r from private.loadlink_work_confirmations x where x.listing_id=j.id and x.state='confirmed';
  if found then
   if uid not in (r.poster_id,r.worker_id) or new.thread_id is distinct from r.thread_id then raise exception 'Completion attribution does not match the confirmed work';end if;
- elsif uid<>j.user_id or new.thread_id is not null or exists(select 1 from private.loadlink_completion_candidates(j.id)) or exists(select 1 from private.loadlink_work_confirmations x where x.listing_id=j.id and x.state='pending') then
-  raise exception 'Select the actual completing participant and obtain confirmation in History';
+ else
+  raise exception 'Select the actual completing participant and obtain confirmation in History' using errcode='42501';
  end if;
  new.title:=coalesce(j.title,'');new.listing_kind:=j.listing_kind;new.city:=coalesce(j.city,'');new.rate:=coalesce(j.rate,'');new.closed_at:=now();
  return new;
@@ -154,7 +154,7 @@ begin
   update private.loadlink_work_confirmations set state='withdrawn',responded_at=now() where id=r.id;
   return 'withdrawn';
  end if;
- if uid=r.requested_by or p_decision not in ('confirm','dispute') then raise exception 'Only the other participant can respond' using errcode='42501';end if;
+ if p_decision is null or uid=r.requested_by or p_decision not in ('confirm','dispute') then raise exception 'Only the other participant can respond' using errcode='42501';end if;
  if p_decision='dispute' then
   update private.loadlink_work_confirmations set state='disputed',responded_at=now() where id=r.id;
   insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url) values(r.requested_by,'work_completion_disputed','Completion not confirmed','The other participant did not confirm '||r.title||'. No completed-work credit was awarded.','job_listing',r.listing_id,'/history/completion/'||r.listing_id::text);
