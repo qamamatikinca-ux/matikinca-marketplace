@@ -15,7 +15,7 @@ create table private.tradein_network_requests (
  province text not null check(province in ('Gauteng','Western Cape','Eastern Cape','KwaZulu-Natal','Free State','Limpopo','Mpumalanga','North West','Northern Cape')),
  vin_hash text not null, vin_suffix text not null,
  settlement numeric(14,2) not null check(settlement>=0),
- state text not null default 'consent_required' check(state in ('consent_required','review','open','selected','completed','withdrawn','rejected','disputed','expired')),
+ state text not null default 'consent_required' check(state in ('consent_required','review','open','selected','completed','withdrawn','rejected','disputed','expired','closed_unresolved')),
  created_by uuid not null references auth.users(id),
  created_at timestamptz not null default now(), consent_at timestamptz,
  review_at timestamptz, reviewed_by uuid, review_reason text,
@@ -100,7 +100,7 @@ create function public.loadlink_tradein_evidence_access(p_name text,p_write bool
 returns boolean language plpgsql stable security definer set search_path='' as $$
 declare r private.tradein_network_requests%rowtype; dealer uuid; part text;
 begin
- if not private.tradein_session_ok() or p_name is null or p_name !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(ownership\.pdf|vehicle\.jpg)$' then return false;end if;
+ if not private.tradein_session_ok() or p_write is null or p_name is null or p_name !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(ownership\.pdf|vehicle\.jpg)$' then return false;end if;
  select * into r from private.tradein_network_requests where id=split_part(p_name,'/',1)::uuid;
  if not found then return false;end if;
  part:=split_part(p_name,'/',2);
@@ -170,6 +170,7 @@ begin
  if p_action is null or p_payload is null or jsonb_typeof(p_payload)<>'object' then raise exception 'Invalid request';end if;
  perform pg_advisory_xact_lock(hashtextextended('tradein:'||uid::text,0));
  c:=public.loadlink_get_my_dealer_context();d:=(c->>'dealership_id')::uuid;
+ if p_action in ('create','offer') and d is not null then perform pg_advisory_xact_lock(hashtextextended('tradein-dealer:'||d::text,0));end if;
  if p_action='create' then
   if not private.tradein_dealer_authorised(d) then raise exception 'Owner or manager of an active verified dealership required' using errcode='42501';end if;
   select * into t from public.dealership_trade_ins where id=(p_payload->>'tradein_id')::uuid and dealership_id=d;
@@ -209,9 +210,9 @@ begin
   if not private.tradein_dealer_authorised(d) or private.tradein_dealer_conflict(r.origin_id,d,r.customer_id) or d=r.origin_id or uid=r.customer_id or exists(select 1 from public.dealership_profiles a join public.dealership_profiles b on b.id=d where a.id=r.origin_id and a.owner_user_id=b.owner_user_id) or exists(select 1 from public.dealership_staff s where s.dealership_id=r.origin_id and s.user_id=uid and s.is_active) or r.state<>'open' or r.expires_at<=now() or not private.tradein_dealer_active(r.origin_id) then raise exception 'Opportunity unavailable' using errcode='42501';end if;
   amt:=(p_payload->>'amount')::numeric;cond:=p_payload->>'condition';
   if amt is null or amt<=0 or amt>100000000 or amt<>round(amt,2) or cond is null or cond not in ('inspection','documents','both') then raise exception 'Enter a valid offer and conditions';end if;
-  if (select count(*) from private.tradein_network_offers x where x.buyer_id=d and x.created_at>now()-interval '1 day')>=50 or (select count(*) from private.tradein_network_offers x where x.buyer_id=d and x.request_id=rid and x.created_at>now()-interval '1 day')>=5 then raise exception 'Offer limit reached';end if;
   select * into o from private.tradein_network_offers where request_id=rid and buyer_id=d and state='active';
   if found and o.amount=amt and o.condition=cond and o.expires_at>now() then return jsonb_build_object('id',rid,'offer_id',o.id,'state',r.state);end if;
+  if (select count(*) from private.tradein_network_offers x where x.buyer_id=d and x.created_at>now()-interval '1 day')>=50 or (select count(*) from private.tradein_network_offers x where x.buyer_id=d and x.request_id=rid and x.created_at>now()-interval '1 day')>=5 then raise exception 'Offer limit reached';end if;
   update private.tradein_network_offers set state='superseded' where request_id=rid and buyer_id=d and state='active';
   insert into private.tradein_network_offers(request_id,buyer_id,amount,condition,offered_by) values(rid,d,amt,cond,uid) returning * into o;
   perform private.tradein_log(rid,'offer',o.id);perform private.tradein_notice(origin_owner,rid,'New trade-in offer','A dealership submitted a confidential offer.');
@@ -279,7 +280,7 @@ grant execute on function public.loadlink_tradein_network_action(text,jsonb) to 
 create function public.loadlink_tradein_staff_queue() returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not private.tradein_session_ok() or not public.loadlink_is_staff(array['moderator','operations','admin','owner']) then raise exception 'Staff permission required' using errcode='42501';end if;
- return (select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'state',r.state,'make',r.make,'model',r.model,'year',r.vehicle_year,'mileage',r.mileage,'province',r.province,'vin_suffix',r.vin_suffix,'origin',d.name,'consent_at',r.consent_at,'ownership_uploaded',exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=r.id::text||'/ownership.pdf'),'photo_uploaded',exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=r.id::text||'/vehicle.jpg'),'created_at',r.created_at,'offer_count',(select count(*) from private.tradein_network_offers o where o.request_id=r.id),'events',(select coalesce(jsonb_agg(jsonb_build_object('action',e.action,'actor_id',e.actor_id,'recorded_at',e.recorded_at) order by e.recorded_at desc),'[]'::jsonb) from private.tradein_network_events e where e.request_id=r.id)) order by r.created_at desc),'[]'::jsonb) from (select * from private.tradein_network_requests order by created_at desc limit 100) r join public.dealership_profiles d on d.id=r.origin_id);
+ return (select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'state',r.state,'make',r.make,'model',r.model,'year',r.vehicle_year,'mileage',r.mileage,'province',r.province,'vin_suffix',r.vin_suffix,'origin',d.name,'verified_customer_name',(select v.full_name from public.verification_requests v where v.user_id=r.customer_id and v.status='verified' limit 1),'consent_at',r.consent_at,'ownership_uploaded',exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=r.id::text||'/ownership.pdf'),'photo_uploaded',exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=r.id::text||'/vehicle.jpg'),'created_at',r.created_at,'offer_count',(select count(*) from private.tradein_network_offers o where o.request_id=r.id),'events',(select coalesce(jsonb_agg(jsonb_build_object('action',e.action,'actor_id',e.actor_id,'recorded_at',e.recorded_at) order by e.recorded_at desc),'[]'::jsonb) from private.tradein_network_events e where e.request_id=r.id)) order by r.created_at desc),'[]'::jsonb) from (select * from private.tradein_network_requests order by created_at desc limit 100) r join public.dealership_profiles d on d.id=r.origin_id);
 end $$;
 revoke execute on function public.loadlink_tradein_staff_queue() from public,anon;
 grant execute on function public.loadlink_tradein_staff_queue() to authenticated;
@@ -288,11 +289,26 @@ create function public.loadlink_tradein_staff_review(p_id uuid,p_decision text,p
 declare r private.tradein_network_requests%rowtype; ownerid uuid;
 begin
  if not private.tradein_session_ok() or not public.loadlink_is_staff(array['moderator','operations','admin','owner']) then raise exception 'Staff permission required' using errcode='42501';end if;
- if p_decision is null or p_decision not in ('open','rejected','disputed') or length(btrim(coalesce(p_reason,''))) not between 10 and 1000 then raise exception 'Record a review reason';end if;
+ if p_decision is null or p_decision not in ('open','rejected','disputed','resume','close_unresolved') or length(btrim(coalesce(p_reason,''))) not between 10 and 1000 then raise exception 'Record a review reason';end if;
  select * into r from private.tradein_network_requests where id=p_id for update;
- if not found or (p_decision in ('open','rejected') and r.state<>'review') or (p_decision='disputed' and r.state not in ('open','selected')) then raise exception 'Review unavailable';end if;
+ if not found or (p_decision in ('open','rejected') and r.state<>'review') or (p_decision='disputed' and r.state not in ('open','selected')) or (p_decision in ('resume','close_unresolved') and r.state<>'disputed') then raise exception 'Review unavailable';end if;
  if p_decision='open' and (p_document_vin is null or encode(extensions.digest(upper(btrim(p_document_vin)),'sha256'),'hex')<>r.vin_hash or not exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=p_id::text||'/ownership.pdf') or not exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=p_id::text||'/vehicle.jpg') or r.consent_at is null or r.expires_at<=now() or not private.tradein_dealer_active(r.origin_id) or not private.loadlink_full_identity_ready(r.customer_id)) then raise exception 'Consent, verification or eligibility no longer valid';end if;
- update private.tradein_network_requests set state=p_decision,review_at=now(),reviewed_by=auth.uid(),review_reason=left(btrim(p_reason),1000) where id=p_id;
+ if p_decision='resume' then
+  if r.consent_at is null or not private.tradein_dealer_active(r.origin_id) or not private.loadlink_full_identity_ready(r.customer_id) then raise exception 'Consent or eligibility no longer valid';end if;
+  if r.selected_offer is null then
+   if r.expires_at<=now() then raise exception 'Request expired; close it without completion';end if;
+   update private.tradein_network_requests set state='open' where id=p_id;
+  else
+   if not exists(select 1 from private.tradein_network_offers o where o.id=r.selected_offer and o.request_id=r.id and o.state='selected' and private.tradein_dealer_active(o.buyer_id) and not private.tradein_dealer_conflict(r.origin_id,o.buyer_id,r.customer_id) and (r.customer_selected_at is not null or (r.expires_at>now() and o.expires_at>now()))) then raise exception 'Selected offer or dealership unavailable';end if;
+   update private.tradein_network_requests set state='selected' where id=p_id;
+  end if;
+ elsif p_decision='close_unresolved' then
+  update private.tradein_network_requests set state='closed_unresolved' where id=p_id;
+  update private.tradein_network_offers set state='declined' where request_id=p_id and state in ('active','selected');
+ else
+  update private.tradein_network_requests set state=p_decision where id=p_id;
+ end if;
+ update private.tradein_network_requests set review_at=now(),reviewed_by=auth.uid(),review_reason=left(btrim(p_reason),1000) where id=p_id;
  perform private.tradein_log(p_id,'staff_'||p_decision);
  if p_decision='open' then
   perform private.tradein_notice(z.owner_user_id,p_id,'Matching trade-in opportunity','A reviewed vehicle matches a make in your current inventory.') from (select d.owner_user_id from public.dealership_profiles d where d.id<>r.origin_id and private.tradein_dealer_active(d.id) and not private.tradein_dealer_conflict(r.origin_id,d.id,r.customer_id) and exists(select 1 from public.job_listings v where v.dealership_id=d.id and v.moderation_status='approved' and v.lifecycle_status='live' and v.stock_status='available' and lower(btrim(v.brand))=lower(btrim(r.make))) order by d.id limit 20) z;
@@ -304,3 +320,9 @@ begin
 end $$;
 revoke execute on function public.loadlink_tradein_staff_review(uuid,text,text,text) from public,anon;
 grant execute on function public.loadlink_tradein_staff_review(uuid,text,text,text) to authenticated;
+
+-- Prevent any permissive policy from another Storage feature granting cross-bucket access.
+create policy "Trade-in strict evidence read boundary" on storage.objects as restrictive for select to authenticated using(bucket_id<>'loadlink-tradein-evidence' or public.loadlink_tradein_evidence_access(name,false));
+create policy "Trade-in strict evidence insert boundary" on storage.objects as restrictive for insert to authenticated with check(bucket_id<>'loadlink-tradein-evidence' or public.loadlink_tradein_evidence_access(name,true));
+create policy "Trade-in evidence cannot be overwritten" on storage.objects as restrictive for update to authenticated using(bucket_id<>'loadlink-tradein-evidence') with check(bucket_id<>'loadlink-tradein-evidence');
+create policy "Trade-in strict evidence deletion boundary" on storage.objects as restrictive for delete to authenticated using(bucket_id<>'loadlink-tradein-evidence' or public.loadlink_tradein_evidence_access(name,true));
