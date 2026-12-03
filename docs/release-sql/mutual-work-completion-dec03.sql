@@ -24,25 +24,25 @@ create index work_confirmation_worker on private.loadlink_work_confirmations(wor
 
 -- Require a current authenticated session for sensitive writes.
 create or replace function private.loadlink_completion_session_ok()
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
  select auth.uid() is not null
  and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
  and exists(select 1 from auth.sessions s where s.user_id=auth.uid()
  and s.id::text=auth.jwt()->>'session_id'
  and (s.not_after is null or s.not_after>now()))
-$;
+$$;
 revoke execute on function private.loadlink_completion_session_ok() from public,anon,authenticated;
 create or replace function private.loadlink_completion_account_ok(p_user uuid)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
  select p_user is not null and not public.loadlink_marketplace_is_restricted(p_user)
  and exists(select 1 from auth.users u where u.id=p_user and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()) and not coalesce(u.is_anonymous,false))
  and not exists(select 1 from public.user_moderation_profiles m where m.user_id=p_user and m.status in ('suspended','blocked'))
-$;
+$$;
 revoke execute on function private.loadlink_completion_account_ok(uuid) from public,anon,authenticated;
 create or replace function private.loadlink_work_terms(j public.job_listings)
-returns jsonb language sql stable set search_path='' as $
+returns jsonb language sql stable set search_path='' as $$
  select jsonb_build_object('owner',j.user_id,'title',j.title,'kind',j.listing_kind,'description',j.description,'city',j.city,'rate',j.rate,'posted_by',j.posted_by,'starts',j.work_starts_at,'ends',j.work_ends_at)
-$;
+$$;
 revoke execute on function private.loadlink_work_terms(public.job_listings) from public,anon,authenticated;
 create table private.loadlink_completion_events (
  id bigint generated always as identity primary key,
@@ -55,14 +55,14 @@ alter table private.loadlink_completion_events enable row level security;
 revoke all on private.loadlink_completion_events from public,anon,authenticated;
 create index loadlink_completion_events_request on private.loadlink_completion_events(request_id,recorded_at);
 create or replace function private.loadlink_audit_completion_event()
-returns trigger language plpgsql security definer set search_path='' as $
+returns trigger language plpgsql security definer set search_path='' as $$
 begin
  if tg_op='INSERT' or old.state is distinct from new.state then
   insert into private.loadlink_completion_events(request_id,actor_id,event_type)
   values(new.id,auth.uid(),new.state);
  end if;
  return new;
-end $;
+end $$;
 revoke execute on function private.loadlink_audit_completion_event() from public,anon,authenticated;
 create trigger loadlink_completion_event_audit after insert or update of state on private.loadlink_work_confirmations for each row execute function private.loadlink_audit_completion_event();
 
