@@ -33,21 +33,25 @@ export default function JobCompletionReminder(){
     if(!active||!user)return;
     // Jobs may be confirmed after their work date; contracts only after
     // their recorded end date. This mirrors the actual job_closures RLS rule.
-    const [jobs,contracts]=await Promise.all([
+    const [jobs,contracts,jobRequests,contractRequests]=await Promise.all([
      supabase.from("job_listings").select("id,title,listing_kind,work_starts_at,work_ends_at")
       .eq("user_id",user.id).eq("status","active").eq("moderation_status","approved").eq("listing_kind","job")
       .not("work_starts_at","is",null).order("work_starts_at",{ascending:true}).limit(75),
      supabase.from("job_listings").select("id,title,listing_kind,work_starts_at,work_ends_at")
       .eq("user_id",user.id).eq("status","active").eq("moderation_status","approved").eq("listing_kind","contract")
-      .not("work_ends_at","is",null).order("work_ends_at",{ascending:true}).limit(75)
+      .not("work_ends_at","is",null).order("work_ends_at",{ascending:true}).limit(75),
+     supabase.rpc("loadlink_my_work_confirmations",{p_kind:"job"}),
+     supabase.rpc("loadlink_my_work_confirmations",{p_kind:"contract"})
     ]);
     if(jobs.error)throw jobs.error;
     if(contracts.error)throw contracts.error;
+    if(jobRequests.error||contractRequests.error)throw jobRequests.error||contractRequests.error;
+    const pending=new Set([...(jobRequests.data||[]),...(contractRequests.data||[])].filter((r:{state:string})=>r.state==="pending"||r.state==="confirmed").map((r:{listing_id:string})=>r.listing_id));
     const date=today();
     const candidate=([...(jobs.data||[]),...(contracts.data||[])] as Due[])
      .filter(j=>{
       const due=j.listing_kind==="contract" ? j.work_ends_at : j.work_ends_at||j.work_starts_at;
-      return due&&zaDate(due)<=date;
+      return due&&!pending.has(j.id)&&zaDate(due)<=date;
      })
      .sort((a,b)=>String(a.work_ends_at||a.work_starts_at).localeCompare(String(b.work_ends_at||b.work_starts_at)))
      .find(j=>{try{return localStorage.getItem(`loadlink-due-dismiss:${user.id}:${j.id}:${date}`)!=="1"
