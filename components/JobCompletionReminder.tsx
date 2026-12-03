@@ -28,6 +28,7 @@ export default function JobCompletionReminder(){
  const [error,setError]=useState("");
  const [refresh,setRefresh]=useState(0);
  const lock=useRef(false);
+ const stageRef=useRef(stage);stageRef.current=stage;
  useEffect(()=>{
   if(!eligible){setItem(null);return;}
   let active=true;
@@ -60,7 +61,7 @@ export default function JobCompletionReminder(){
    }catch{/* A reminder must never interrupt ordinary browsing. */}
   };
   void check();
-  const onFocus=()=>{if(!document.hidden&&!lock.current)void check();};
+  const onFocus=()=>{if(!document.hidden&&!lock.current&&stageRef.current!=="rate")void check();};
   window.addEventListener("focus",onFocus);document.addEventListener("visibilitychange",onFocus);
   return()=>{active=false;window.removeEventListener("focus",onFocus);document.removeEventListener("visibilitychange",onFocus);};
  },[eligible,refresh]);
