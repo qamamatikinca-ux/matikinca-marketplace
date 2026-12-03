@@ -16,6 +16,7 @@ import type { DealerAppointment, DealerInsight, DealerInventoryItem, DealerLead,
 import { supabase } from "@/lib/supabaseClient";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import DealerActivity from "./DealerActivity";
+import TradeInNetwork from "./TradeInNetwork";
 import DealerAnalytics from "./DealerAnalytics";
 import DealerBilling from "./DealerBilling";
 import DealerCustomers from "./DealerCustomers";
@@ -141,7 +142,7 @@ export default function DealerWorkspace() {
     };
   }, [context?.dealership_id, queueRefresh]);
 
-  const validSection = useMemo<DealerSection>(() => ["overview","inventory","leads","customers","messages","analytics","marketing","team","showroom","verification","billing","reviews","activity","settings","support"].includes(section) ? section : "overview", [section]);
+  const validSection = useMemo<DealerSection>(() => ["overview","inventory","leads","customers","messages","analytics","marketing","team","showroom","verification","billing","reviews","activity","settings","support","tradeins"].includes(section) ? section : "overview", [section]);
   const sectionAllowed = context ? canOpenDealerSection(context, validSection) : false;
   function navigate(next: DealerSection) { setSection(next); window.history.replaceState({}, "", `/dealer?section=${next}`); }
   function openSuccess(title: string, message: string) { setSuccessText({ title, message }); setSuccess(true); window.setTimeout(() => setSuccess(false), 1800); }
@@ -164,6 +165,7 @@ export default function DealerWorkspace() {
     {validSection === "overview" && hasSummary ? <DealerCompactOverview darkMode={darkMode} summary={summary} leads={leads} appointments={appointments} setSection={navigate} onRefresh={refreshCore}><DealerOverview darkMode={darkMode} context={context} summary={summary} leads={leads} appointments={appointments} insights={insights} inventory={inventory} setSection={navigate} onRefresh={refreshCore} /><DealerIntelligencePanel darkMode={darkMode} insights={insights} setSection={navigate} unavailable={failedAreas.includes("Briefing")} /></DealerCompactOverview> : null}
     {validSection === "inventory" ? <DealerInventory darkMode={darkMode} context={context} onAddVehicle={addVehicle} /> : null}
     {validSection === "leads" ? <DealerLeads darkMode={darkMode} context={context} inventory={inventory} staff={staff} /> : null}
+    {validSection === "tradeins" ? <TradeInNetwork darkMode={darkMode} /> : null}
     {validSection === "customers" ? <DealerCustomers darkMode={darkMode} /> : null}
     {validSection === "messages" ? <DealerMessages darkMode={darkMode} /> : null}
     {validSection === "analytics" ? <DealerAnalytics darkMode={darkMode} /> : null}
