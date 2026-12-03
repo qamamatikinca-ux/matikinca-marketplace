@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useState,useRef} from "react";
+import {useEffect,useState} from "react";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import {supabase} from "@/lib/supabaseClient";
 import {useLoadLinkTheme} from "@/lib/useLoadLinkTheme";
@@ -15,6 +15,7 @@ type ClosedItem={
 };
 const date=(value:string)=>new Date(value).toLocaleDateString("en-ZA",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Johannesburg"});
 const localDay=(value:Date)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(value);
+type WorkRequest={id:string;listing_id:string;title:string;poster_name:string;worker_name:string;requested_by:string;state:"pending"|"confirmed"|"disputed"|"withdrawn"};
 type Due={id:string;title:string;city:string;work_starts_at:string|null;work_ends_at:string|null};
 export default function JobContractHistory({kind}:{kind:Kind}){
  const {darkMode}=useLoadLinkTheme();
@@ -25,10 +26,7 @@ export default function JobContractHistory({kind}:{kind:Kind}){
  const [ratingListing,setRatingListing]=useState("");
  const [due,setDue]=useState<Due[]>([]);
  const [refresh,setRefresh]=useState(0);
- const [confirming,setConfirming]=useState("");
- const [actionError,setActionError]=useState("");
- const [busyId,setBusyId]=useState("");
- const inFlight=useRef(false);
+ const [requests,setRequests]=useState<WorkRequest[]>([]);
  useEffect(()=>{
   let active=true,sequence=0;
   const load=async()=>{
@@ -39,14 +37,15 @@ export default function JobContractHistory({kind}:{kind:Kind}){
     if(!active||id!==sequence)return;
     if(!user){window.location.assign(loginHref("/history"+(kind==="contract"?"#contracts":"#jobs")));return;}
     setUserId(user.id);
-    const [history,pending]=await Promise.all([
+    const [history,pending,confirmation]=await Promise.all([
      supabase.from("job_closures").select("listing_id,thread_id,closed_by,title,listing_kind,city,rate,outcome,note,closed_at").eq("listing_kind",kind).order("closed_at",{ascending:false}).limit(100),
-     supabase.from("job_listings").select("id,title,city,work_starts_at,work_ends_at").eq("user_id",user.id).eq("listing_kind",kind).eq("status","active").eq("moderation_status","approved").not(kind==="contract"?"work_ends_at":"work_starts_at","is",null).order(kind==="contract"?"work_ends_at":"work_starts_at",{ascending:true}).limit(100)
+     supabase.from("job_listings").select("id,title,city,work_starts_at,work_ends_at").eq("user_id",user.id).eq("listing_kind",kind).eq("status","active").eq("moderation_status","approved").not(kind==="contract"?"work_ends_at":"work_starts_at","is",null).order(kind==="contract"?"work_ends_at":"work_starts_at",{ascending:true}).limit(100),
+     supabase.rpc("loadlink_my_work_confirmations",{p_kind:kind})
     ]);
-    if(history.error)throw history.error;if(pending.error)throw pending.error;
+    if(history.error)throw history.error;if(pending.error)throw pending.error;if(confirmation.error)throw confirmation.error;
     if(!active||id!==sequence)return;
-    setRows((history.data||[]) as ClosedItem[]);
-    const recorded=new Set((history.data||[]).map(row=>row.listing_id));
+    setRows((history.data||[]) as ClosedItem[]);setRequests((confirmation.data||[]) as WorkRequest[]);
+    const recorded=new Set([...(history.data||[]).map(row=>row.listing_id),...((confirmation.data||[]) as WorkRequest[]).filter(row=>row.state==="pending"||row.state==="confirmed").map(row=>row.listing_id)]);
     setDue(((pending.data||[]) as Due[]).filter(row=>{const value=kind==="contract"?row.work_ends_at:row.work_ends_at||row.work_starts_at;return value&&!recorded.has(row.id)&&localDay(new Date(value))<=localDay(new Date());}));
    }catch{if(active&&id===sequence)setError("History could not refresh. Check your connection and try again.")}
    finally{if(active&&id===sequence)setLoading(false)}
@@ -56,24 +55,16 @@ export default function JobContractHistory({kind}:{kind:Kind}){
   window.addEventListener("loadlink:content-updated",reload);window.addEventListener("focus",reload);document.addEventListener("visibilitychange",reload);
   return()=>{active=false;window.removeEventListener("loadlink:content-updated",reload);window.removeEventListener("focus",reload);document.removeEventListener("visibilitychange",reload)};
  },[kind,refresh]);
- async function confirm(item:Due){
-  if(inFlight.current||!userId)return;inFlight.current=true;setBusyId(item.id);setActionError("");
-  try{
-   const result=await supabase.from("job_closures").insert({listing_id:item.id,closed_by:userId,thread_id:null,outcome:"completed",note:"Confirmed completed from History."});
-   if(result.error){if(result.error.code!=="23505")throw result.error;const existing=await supabase.from("job_closures").select("outcome").eq("listing_id",item.id).maybeSingle();if(existing.error||existing.data?.outcome!=="completed")throw result.error;}
-   setConfirming("");setDue(current=>current.filter(row=>row.id!==item.id));window.dispatchEvent(new Event("loadlink:content-updated"));
-  }catch{setActionError("Completion could not be saved. Try again; your listing has not been marked completed on this device.")}
-  finally{inFlight.current=false;setBusyId("");}
- }
  const complete=rows.filter(item=>item.outcome==="completed"),other=rows.filter(item=>item.outcome!=="completed");
  const surface=darkMode?"border-white/15 bg-[#111]":"border-black/10 bg-white";
  return <section aria-label={kind==="job"?"Job history":"Contract history"} className={`min-w-0 rounded-2xl border p-4 sm:p-6 ${surface}`}>
   <div className="flex items-start justify-between gap-3">
    <div><h2 className="text-xl font-bold tracking-tight">{kind==="job"?"Completed jobs":"Completed contracts"}</h2>
-    <p className="mt-1 text-xs leading-5 opacity-60">Only work confirmed complete by the original poster is counted.</p></div>
+    <p className="mt-1 text-xs leading-5 opacity-60">Work is credited to the selected participant after both parties confirm.</p></div>
    {!loading&&!error?<span className="shrink-0 text-sm font-semibold">{complete.length} completed</span>:null}
   </div>
-  {!loading&&!error&&due.length?<section className="mt-5 rounded-xl border border-[#e6ac00]/35 bg-[#f6b800]/5 p-3"><h3 className="text-sm font-bold">Ready to confirm ({due.length})</h3><p className="mt-1 text-sm leading-5 opacity-75">Only confirm if the work actually finished.</p>{due.map(item=><div key={item.id} className="mt-3 border-t border-current/10 pt-3"><p className="text-sm font-semibold break-words">{item.title}</p><p className="mt-1 text-xs opacity-65">{item.city}</p>{confirming===item.id?<div className="mt-3"><p className="text-sm">Confirm completed work? This archives the listing.</p><div className="mt-2 flex gap-2"><button type="button" disabled={Boolean(busyId)} onClick={()=>setConfirming("")} className="min-h-11 flex-1 rounded-lg border border-current/15 text-sm font-semibold">Not yet</button><button type="button" disabled={Boolean(busyId)} onClick={()=>void confirm(item)} className="min-h-11 flex-1 rounded-lg bg-[#f6b800] px-3 text-sm font-semibold !text-black">{busyId===item.id?"Saving…":"Confirm"}</button></div>{actionError?<p role="alert" className="mt-2 text-sm text-red-600">{actionError}</p>:null}</div>:<button type="button" onClick={()=>{setConfirming(item.id);setActionError("");}} className="mt-2 min-h-11 w-full rounded-lg border border-current/15 text-sm font-semibold">Review completion</button>}</div>)}</section>:null}
+  {!loading&&!error&&requests.filter(r=>r.state!=="confirmed").length?<section className="mt-5 rounded-xl border border-current/15 p-3"><h3 className="text-sm font-bold">Completion requests</h3>{requests.filter(r=>r.state!=="confirmed").map(r=><Link key={r.id} href={"/history/completion/"+r.listing_id} className="mt-3 flex min-h-12 items-center justify-between gap-3 border-t border-current/10 pt-3"><span className="min-w-0"><span className="block break-words text-sm font-semibold">{r.title}</span><span className="mt-1 block text-xs opacity-70">{r.state==="pending"?(r.requested_by===userId?"Awaiting confirmation":"Your confirmation needed"):r.state==="disputed"?"Not confirmed":"Withdrawn"} · {r.worker_name}</span></span><LoadLinkIcon name="chevronRight" size={18}/></Link>)}</section>:null}
+  {!loading&&!error&&due.length?<section className="mt-5 rounded-xl border border-[#e6ac00]/35 bg-[#f6b800]/5 p-3"><h3 className="text-sm font-bold">Ready to confirm ({due.length})</h3><p className="mt-1 text-sm leading-5 opacity-75">Select the person who actually completed the work.</p>{due.map(item=><div key={item.id} className="mt-3 border-t border-current/10 pt-3"><p className="text-sm font-semibold break-words">{item.title}</p><p className="mt-1 text-xs opacity-65">{item.city}</p><Link href={"/history/completion/"+item.id} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-current/15 text-sm font-semibold">Review completion</Link></div>)}</section>:null}
   {loading?<p className="mt-5 text-sm opacity-65">Loading records…</p>:
    error?<div role="alert" className="mt-5 text-sm"><p>{error}</p><button type="button" onClick={()=>{setLoading(true);setRefresh(x=>x+1)}} className="mt-3 flex min-h-11 items-center gap-2 rounded-lg border border-current/15 px-4 font-semibold"><LoadLinkIcon name="refresh" size={16}/>Retry</button></div>:
    !rows.length?<div className="mt-6 border-t border-current/10 pt-5">
@@ -87,12 +78,13 @@ export default function JobContractHistory({kind}:{kind:Kind}){
          <p className="mt-1 text-xs opacity-60">{[item.city,date(item.closed_at)].filter(Boolean).join(" · ")}</p></div>
         <span className="shrink-0 rounded-full bg-[#269c58] px-2.5 py-1.5 text-[10px] font-black uppercase text-white">Completed</span>
        </div>
-       <p className="mt-2 text-xs opacity-60">Confirmed by the original poster · Recorded on LoadLink</p>
+       <p className="mt-2 text-xs opacity-60">{requests.some(r=>r.listing_id===item.listing_id&&r.state==="confirmed")?"Both parties confirmed · "+requests.find(r=>r.listing_id===item.listing_id&&r.state==="confirmed")?.worker_name:"Poster-confirmed record · No mutual attribution"}</p>
        <details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold">Record details</summary>
         <div className="mt-3 space-y-2 border-l-2 border-[#f6b800] pl-3 text-xs leading-5">
          {item.rate?<p><strong>Advertised rate:</strong> {item.rate}</p>:null}
          {item.note?<p className="whitespace-pre-wrap"><strong>Poster note:</strong> {item.note}</p>:null}
          {item.thread_id?<Link href={`/messages?thread=${encodeURIComponent(item.thread_id)}`} className="flex min-h-11 items-center gap-2 font-semibold">View conversation</Link>:null}
+         {requests.some(r=>r.listing_id===item.listing_id&&r.state==="confirmed")?<Link href={"/history/completion/"+item.listing_id} className="flex min-h-11 items-center font-semibold">View confirmed participants</Link>:null}
          {item.closed_by===userId?<div>
           <button type="button" onClick={()=>setRatingListing(v=>v===item.listing_id?"":item.listing_id)} className="min-h-11 rounded-lg border border-current/15 px-3 font-semibold">Rate assigned driver</button>
           {ratingListing===item.listing_id?<CompletedDriverFeedback listingId={item.listing_id} onDone={()=>setRatingListing("")}/>:null}
