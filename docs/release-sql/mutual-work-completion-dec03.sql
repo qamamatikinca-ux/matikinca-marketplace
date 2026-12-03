@@ -7,11 +7,13 @@ create table private.loadlink_work_confirmations (
  thread_id uuid references public.listing_guest_threads(id) on delete set null,
  source text not null check(source in ('award','driver_assignment','conversation')),
  poster_name text not null, worker_name text not null, title text not null, listing_kind text not null check(listing_kind in ('job','contract')),
- state text not null default 'pending' check(state in ('pending','confirmed','disputed','withdrawn')),
+ state text not null default 'pending' check(state in ('pending','confirmed','disputed','withdrawn','expired')),
  requested_by uuid not null references auth.users(id),
  requested_at timestamptz not null default now(),
  responded_at timestamptz,
  note text not null default '' check(length(note)<=1500),
+ terms_snapshot jsonb not null,
+ expires_at timestamptz not null default (now()+interval '7 days'),
  check(poster_id<>worker_id and requested_by in (poster_id,worker_id))
 );
 alter table private.loadlink_work_confirmations enable row level security;
@@ -19,6 +21,50 @@ revoke all on private.loadlink_work_confirmations from public,anon,authenticated
 create unique index work_confirmation_active_listing on private.loadlink_work_confirmations(listing_id) where state in ('pending','confirmed');
 create index work_confirmation_poster on private.loadlink_work_confirmations(poster_id,requested_at desc);
 create index work_confirmation_worker on private.loadlink_work_confirmations(worker_id,requested_at desc);
+
+-- Require a current authenticated session for sensitive writes.
+create or replace function private.loadlink_completion_session_ok()
+returns boolean language sql stable security definer set search_path='' as $
+ select auth.uid() is not null
+ and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ and exists(select 1 from auth.sessions s where s.user_id=auth.uid()
+ and s.id::text=auth.jwt()->>'session_id'
+ and (s.not_after is null or s.not_after>now()))
+$;
+revoke execute on function private.loadlink_completion_session_ok() from public,anon,authenticated;
+create or replace function private.loadlink_completion_account_ok(p_user uuid)
+returns boolean language sql stable security definer set search_path='' as $
+ select p_user is not null and not public.loadlink_marketplace_is_restricted(p_user)
+ and exists(select 1 from auth.users u where u.id=p_user and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()) and not coalesce(u.is_anonymous,false))
+ and not exists(select 1 from public.user_moderation_profiles m where m.user_id=p_user and m.status in ('suspended','blocked'))
+$;
+revoke execute on function private.loadlink_completion_account_ok(uuid) from public,anon,authenticated;
+create or replace function private.loadlink_work_terms(j public.job_listings)
+returns jsonb language sql stable set search_path='' as $
+ select jsonb_build_object('owner',j.user_id,'title',j.title,'kind',j.listing_kind,'description',j.description,'city',j.city,'rate',j.rate,'posted_by',j.posted_by,'starts',j.work_starts_at,'ends',j.work_ends_at)
+$;
+revoke execute on function private.loadlink_work_terms(public.job_listings) from public,anon,authenticated;
+create table private.loadlink_completion_events (
+ id bigint generated always as identity primary key,
+ request_id uuid not null references private.loadlink_work_confirmations(id) on delete cascade,
+ actor_id uuid not null,
+ event_type text not null check(event_type in ('pending','confirmed','disputed','withdrawn','expired')),
+ recorded_at timestamptz not null default now()
+);
+alter table private.loadlink_completion_events enable row level security;
+revoke all on private.loadlink_completion_events from public,anon,authenticated;
+create index loadlink_completion_events_request on private.loadlink_completion_events(request_id,recorded_at);
+create or replace function private.loadlink_audit_completion_event()
+returns trigger language plpgsql security definer set search_path='' as $
+begin
+ if tg_op='INSERT' or old.state is distinct from new.state then
+  insert into private.loadlink_completion_events(request_id,actor_id,event_type)
+  values(new.id,auth.uid(),new.state);
+ end if;
+ return new;
+end $;
+revoke execute on function private.loadlink_audit_completion_event() from public,anon,authenticated;
+create trigger loadlink_completion_event_audit after insert or update of state on private.loadlink_work_confirmations for each row execute function private.loadlink_audit_completion_event();
 
 create or replace function private.loadlink_completion_candidates(p_listing uuid)
 returns table(worker_id uuid,worker_name text,thread_id uuid,source text)
@@ -38,7 +84,7 @@ language sql stable security definer set search_path='' as $$
  (a.operator_user_id=j.user_id or exists(select 1 from public.job_offer_awards w where w.id=a.award_id and w.listing_id=j.id and w.poster_user_id=j.user_id and w.transporter_user_id=a.operator_user_id and w.status='confirmed'))
  )
  select distinct on (c.worker_id) c.worker_id,c.worker_name,c.thread_id,c.source from candidates c
- where not public.loadlink_marketplace_is_restricted(c.worker_id)
+ where private.loadlink_completion_account_ok(c.worker_id)
  order by c.worker_id,c.rank,c.thread_id nulls last
 $$;
 revoke execute on function private.loadlink_completion_candidates(uuid) from public,anon,authenticated;
@@ -52,7 +98,7 @@ begin
  if not found then raise exception 'Work record unavailable' using errcode='42501';end if;
  if uid<>j.user_id and not exists(select 1 from private.loadlink_completion_candidates(p_listing) x where x.worker_id=uid) and not exists(select 1 from private.loadlink_work_confirmations x where x.listing_id=p_listing and x.worker_id=uid) then raise exception 'Work record unavailable' using errcode='42501';end if;
  select coalesce(jsonb_agg(to_jsonb(x) order by case x.source when 'award' then 1 when 'driver_assignment' then 2 else 3 end,x.worker_name),'[]'::jsonb) into c from private.loadlink_completion_candidates(p_listing) x where uid=j.user_id or x.worker_id=uid;
- select coalesce(jsonb_agg(to_jsonb(x) order by x.requested_at desc),'[]'::jsonb) into r from private.loadlink_work_confirmations x where x.listing_id=p_listing and uid in (x.poster_id,x.worker_id);
+ select coalesce(jsonb_agg((to_jsonb(x)-'terms_snapshot') || jsonb_build_object('state',case when x.state='pending' and x.expires_at<=now() then 'expired' else x.state end) order by x.requested_at desc),'[]'::jsonb) into r from private.loadlink_work_confirmations x where x.listing_id=p_listing and uid in (x.poster_id,x.worker_id);
  return jsonb_build_object('listing_id',j.id,'title',j.title,'kind',j.listing_kind,'poster_name',j.posted_by,'is_poster',uid=j.user_id,'viewer_id',uid,'candidates',c,'requests',r,
  'eligible',j.status in ('active','filled') and j.moderation_status='approved' and coalesce(j.work_ends_at,case when j.listing_kind='job' then j.work_starts_at end) is not null and (coalesce(j.work_ends_at,case when j.listing_kind='job' then j.work_starts_at end) at time zone 'Africa/Johannesburg')::date <= (now() at time zone 'Africa/Johannesburg')::date and not exists(select 1 from public.job_closures z where z.listing_id=j.id));
 end $$;
@@ -61,7 +107,7 @@ grant execute on function public.loadlink_work_completion_details(uuid) to authe
 
 create or replace function public.loadlink_my_work_confirmations(p_kind text)
 returns setof jsonb language sql stable security definer set search_path='' as $$
- select to_jsonb(r) from private.loadlink_work_confirmations r where auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false) and auth.uid() in (r.poster_id,r.worker_id) and r.listing_kind=p_kind order by r.requested_at desc limit 100
+ select (to_jsonb(r)-'terms_snapshot') || jsonb_build_object('state',case when r.state='pending' and r.expires_at<=now() then 'expired' else r.state end) from private.loadlink_work_confirmations r where auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false) and auth.uid() in (r.poster_id,r.worker_id) and r.listing_kind=p_kind order by r.requested_at desc limit 100
 $$;
 revoke execute on function public.loadlink_my_work_confirmations(text) from public,anon;
 grant execute on function public.loadlink_my_work_confirmations(text) to authenticated;
@@ -70,23 +116,25 @@ create or replace function public.loadlink_request_work_completion(p_listing uui
 returns uuid language plpgsql security definer set search_path='' as $$
 declare uid uuid:=auth.uid(); j public.job_listings%rowtype; c record; r private.loadlink_work_confirmations%rowtype;
 begin
- if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'Sign in required' using errcode='28000';end if;
+ if not private.loadlink_completion_session_ok() then raise exception 'Sign in again to confirm work' using errcode='28000';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('loadlink:completion:'||uid::text,0));
  select * into j from public.job_listings where id=p_listing for update;
  if not found or j.listing_kind not in ('job','contract') or j.moderation_status<>'approved' or j.status not in ('active','filled') then raise exception 'Work is not available for completion';end if;
  if p_worker is null or uid not in (j.user_id,p_worker) or p_worker=j.user_id then raise exception 'Only the two participants can request completion' using errcode='42501';end if;
- if public.loadlink_marketplace_is_restricted(j.user_id) or public.loadlink_marketplace_is_restricted(p_worker) then raise exception 'An account is restricted';end if;
+ if not private.loadlink_completion_account_ok(j.user_id) or not private.loadlink_completion_account_ok(p_worker) then raise exception 'An account is restricted';end if;
  if coalesce(j.work_ends_at,case when j.listing_kind='job' then j.work_starts_at end) is null or (coalesce(j.work_ends_at,case when j.listing_kind='job' then j.work_starts_at end) at time zone 'Africa/Johannesburg')::date>(now() at time zone 'Africa/Johannesburg')::date then raise exception 'The scheduled completion date has not arrived';end if;
  select * into c from private.loadlink_completion_candidates(j.id) x where x.worker_id=p_worker;
  if not found then raise exception 'Choose an eligible LoadLink participant' using errcode='42501';end if;
  if exists(select 1 from public.job_closures z where z.listing_id=j.id) then raise exception 'Work is already closed';end if;
+ update private.loadlink_work_confirmations set state='expired',responded_at=now() where listing_id=j.id and state='pending' and expires_at<=now();
  select * into r from private.loadlink_work_confirmations x where x.listing_id=j.id and x.state in ('pending','confirmed');
  if found then
   if r.worker_id=p_worker and r.requested_by=uid and r.state='pending' then return r.id;end if;
   raise exception 'A completion request already exists. Open History to review it.';
  end if;
- if (select count(*) from private.loadlink_work_confirmations x where x.requested_by=uid and x.requested_at>now()-interval '1 day')>=20 then raise exception 'Too many completion requests today';end if;
- insert into private.loadlink_work_confirmations(listing_id,poster_id,worker_id,thread_id,source,poster_name,worker_name,title,listing_kind,requested_by,note)
- values(j.id,j.user_id,p_worker,c.thread_id,c.source,coalesce(nullif(j.posted_by,''),'Original poster'),c.worker_name,j.title,j.listing_kind,uid,left(coalesce(p_note,''),1500)) returning * into r;
+ if (select count(*) from private.loadlink_work_confirmations x where x.requested_by=uid and x.requested_at>now()-interval '1 day')>=20 or (select count(*) from private.loadlink_work_confirmations x where x.requested_by=uid and x.listing_id=j.id and x.requested_at>now()-interval '1 day')>=5 then raise exception 'Too many completion requests today';end if;
+ insert into private.loadlink_work_confirmations(listing_id,poster_id,worker_id,thread_id,source,poster_name,worker_name,title,listing_kind,requested_by,note,terms_snapshot)
+ values(j.id,j.user_id,p_worker,c.thread_id,c.source,coalesce(nullif(j.posted_by,''),'Original poster'),c.worker_name,j.title,j.listing_kind,uid,left(coalesce(p_note,''),1500),private.loadlink_work_terms(j)) returning * into r;
  insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url) values(case when uid=j.user_id then p_worker else j.user_id end,'work_completion_requested','Confirm completed work',r.title||': review the completion request from your counterpart.','job_listing',j.id,'/history/completion/'||j.id::text);
  return r.id;
 end $$;
@@ -144,12 +192,14 @@ create or replace function public.loadlink_respond_work_completion(p_request uui
 returns text language plpgsql security definer set search_path='' as $$
 declare uid uuid:=auth.uid(); r private.loadlink_work_confirmations%rowtype; j public.job_listings%rowtype;
 begin
- if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'Sign in required' using errcode='28000';end if;
+ if not private.loadlink_completion_session_ok() then raise exception 'Sign in again to confirm work' using errcode='28000';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('loadlink:completion:'||uid::text,0));
  select * into r from private.loadlink_work_confirmations where id=p_request;
  if not found or uid not in (r.poster_id,r.worker_id) then raise exception 'Request unavailable' using errcode='42501';end if;
  select * into j from public.job_listings where id=r.listing_id for update;
  select * into r from private.loadlink_work_confirmations where id=p_request for update;
  if r.state<>'pending' then return r.state;end if;
+ if r.expires_at<=now() then update private.loadlink_work_confirmations set state='expired',responded_at=now() where id=r.id;return 'expired';end if;
  if p_decision='withdraw' and uid=r.requested_by then
   update private.loadlink_work_confirmations set state='withdrawn',responded_at=now() where id=r.id;
   return 'withdrawn';
@@ -160,8 +210,9 @@ begin
   insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url) values(r.requested_by,'work_completion_disputed','Completion not confirmed','The other participant did not confirm '||r.title||'. No completed-work credit was awarded.','job_listing',r.listing_id,'/history/completion/'||r.listing_id::text);
   return 'disputed';
  end if;
- if public.loadlink_marketplace_is_restricted(r.poster_id) or public.loadlink_marketplace_is_restricted(r.worker_id) then raise exception 'An account is restricted';end if;
- if j.user_id<>r.poster_id or not exists(select 1 from private.loadlink_completion_candidates(r.listing_id) x where x.worker_id=r.worker_id and x.thread_id is not distinct from r.thread_id) then raise exception 'The selected participant is no longer eligible';end if;
+ if not private.loadlink_completion_account_ok(r.poster_id) or not private.loadlink_completion_account_ok(r.worker_id) then raise exception 'An account is restricted';end if;
+ if private.loadlink_work_terms(j) is distinct from r.terms_snapshot then raise exception 'Work details changed. Withdraw this request and start a new one.';end if;
+ if j.user_id<>r.poster_id or not exists(select 1 from private.loadlink_completion_candidates(r.listing_id) x where x.worker_id=r.worker_id and x.source=r.source and x.thread_id is not distinct from r.thread_id) then raise exception 'The selected participant is no longer eligible';end if;
  update private.loadlink_work_confirmations set state='confirmed',responded_at=now() where id=r.id;
  insert into public.job_closures(listing_id,thread_id,closed_by,outcome,note) values(r.listing_id,r.thread_id,r.poster_id,'completed',r.note);
  insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url) select person,'work_completion_confirmed','Completed work recorded',r.title||' has been confirmed by both parties.','job_listing',r.listing_id,'/history/completion/'||r.listing_id::text from unnest(array[r.poster_id,r.worker_id]) person;
@@ -195,3 +246,10 @@ $$;
 revoke execute on function public.loadlink_can_rate_confirmed_driver(uuid,uuid,uuid) from public,anon;
 grant execute on function public.loadlink_can_rate_confirmed_driver(uuid,uuid,uuid) to authenticated;
 create policy "Only mutually confirmed driver receives feedback" on public.driver_completion_feedback as restrictive for insert to authenticated with check(public.loadlink_can_rate_confirmed_driver(listing_id,assignment_id,driver_profile_id));
+
+-- Remove the original public insert path; only the authorised RPC creates closures.
+revoke insert on public.job_closures from public,anon,authenticated;
+-- Correct the existing assignment policy's ambiguous award/listing comparison.
+alter policy "Authorised transporter can assign a driver" on public.job_driver_assignments with check (
+ operator_user_id=(select auth.uid()) and (exists(select 1 from public.job_listings j where j.id=job_driver_assignments.listing_id and j.user_id=(select auth.uid())) or exists(select 1 from public.job_offer_awards a where a.listing_id=job_driver_assignments.listing_id and a.transporter_user_id=(select auth.uid()) and a.status='confirmed'))
+);
