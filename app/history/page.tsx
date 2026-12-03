@@ -33,7 +33,7 @@ export default function HistoryPage(){
    <div id={`history-panel-${tab}`} className="mt-5" role="tabpanel" aria-label={`${tab} history`}>
     {tab==="driver"?<DriverHistoryOverview/>:<JobContractHistory key={tab} kind={tab}/>}
    </div>
-   <details className="mt-4 rounded-xl border border-current/10 p-4"><summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold">How History works <LoadLinkIcon name="chevronDown" size={16}/></summary><p className="mt-3 text-sm leading-6 opacity-75">Only the original poster confirms completed work. An enquiry or expired listing is not proof of a completed job. Once confirmed, the listing is archived and a record is saved. Assigned drivers see their completed assignments under Drivers.</p></details>
+   <details className="mt-4 rounded-xl border border-current/10 p-4"><summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold">How History works <LoadLinkIcon name="chevronDown" size={16}/></summary><p className="mt-3 text-sm leading-6 opacity-75">Either participant may request completion. The original poster selects the actual worker or confirms their request. Both parties must agree before the listing is archived and credited to their History. An enquiry or expired listing is not proof of completed work.</p></details>
   </div>
  </main>;
 }
