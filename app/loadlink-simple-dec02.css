@@ -1,45 +1,28 @@
-/* Simple Mode: readable controls without changing the standard LoadLink theme.
- * Preserve accessible navigation, security prompts and document requirements. */
-html[data-loadlink-simple="true"] body {
-  font-size: 17px;
+/* Simple Mode preserves component layout and motion. Only reading and form targets are enlarged. */
+html[data-loadlink-simple="true"] main :is(p,li,dt,dd,label):not([data-loadlink-compact]) {
   line-height: 1.55;
 }
-html[data-loadlink-simple="true"] main :is(p,li,dt,dd,label) {
-  font-size: max(15px,1em);
-  line-height: 1.6;
-  letter-spacing: normal;
+html[data-loadlink-simple="true"] main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),select,textarea) {
+  font-size: 16px;
 }
-html[data-loadlink-simple="true"] main :is(button,a)[class*="text-xs"],
-html[data-loadlink-simple="true"] main :is(button,a)[class*="text-[10px]"],
-html[data-loadlink-simple="true"] main :is(button,a)[class*="text-[11px]"] {
-  font-size: 14px !important;
-  line-height: 1.4 !important;
-}
-html[data-loadlink-simple="true"] main :is(button,a)[class*="h-9"],
-html[data-loadlink-simple="true"] main :is(button,a)[class*="h-10"],
-html[data-loadlink-simple="true"] main :is(button,a)[class*="h-11"] {
-  min-height: 48px;
-  height: auto;
-  padding-block: 10px;
-}
-html[data-loadlink-simple="true"] main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea) {
-  font-size: 17px !important;
+html[data-loadlink-simple="true"] main :is(form,[data-loadlink-simple-form]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),select,textarea) {
   min-height: 48px;
 }
-html[data-loadlink-simple="true"] :is(input[type="checkbox"],input[type="radio"]) {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+html[data-loadlink-simple="true"] main :is(form,[data-loadlink-simple-form]) label {
+  font-size: max(14px,1em);
+}
+html[data-loadlink-simple="true"] main :is(form,[data-loadlink-simple-form]) :is(input[type="checkbox"],input[type="radio"]) {
+  width: 20px; height: 20px; flex-shrink: 0;
 }
 html[data-loadlink-simple="true"] :is(button,a,input,select,textarea,summary):focus-visible {
-  outline: 3px solid #f6b800 !important;
-  outline-offset: 3px !important;
+  outline: 2px solid #e6ac00; outline-offset: 3px;
 }
-html[data-loadlink-simple="true"] main :is(p,span)[class*="opacity-35"],
-html[data-loadlink-simple="true"] main :is(p,span)[class*="opacity-45"],
-html[data-loadlink-simple="true"] main :is(p,span)[class*="opacity-55"] {opacity:.82!important}
-html[data-loadlink-simple="true"] body {scroll-behavior:auto!important}
-html[data-loadlink-simple="true"] main * {animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-@media (max-width:480px) {
-  html[data-loadlink-simple="true"] main :is(dl,.loadlink-simple-stack) {grid-template-columns:minmax(0,1fr)}
+html[data-loadlink-simple="true"] [data-loadlink-history] :is(button,a,summary) {
+  min-height: 44px;
+}
+html[data-loadlink-simple="true"] [data-loadlink-history] p {
+  font-size: max(14px,1em);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-loadlink-truck-progress] * { transition: none !important; }
 }
