@@ -19,6 +19,7 @@ export default function DealerWorkspaceNavigationEnhancer() {
     let observer: MutationObserver | null = null;
 
     const apply = () => {
+      if (document.querySelector('[data-loadlink-dealer-native]')) { holder?.remove(); if (holder) { holder.remove(); holder=null; setMount(null); } return; }
       const next = document.querySelector<HTMLElement>('main[data-loadlink-dealer-control-centre] aside nav');
       if (!next) return;
       nav = next;
