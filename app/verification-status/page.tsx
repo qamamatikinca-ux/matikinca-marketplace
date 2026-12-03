@@ -1,6 +1,7 @@
 "use client";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 
@@ -82,7 +83,7 @@ export default function VerificationStatusPage() {
   }, [retry, router]);
 
   const copy = useMemo(() => STATUS_COPY[status] || { title: "Status unavailable", step: 0 }, [status]);
-  const page = darkMode ? "bg-black text-white" : "bg-[#f4efe3] text-black";
+  const page = darkMode ? "bg-black text-white" : "bg-[#f8f9fa] text-black";
   const card = darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white";
   const muted = darkMode ? "text-white/52" : "text-black/52";
   const actionLabel = ["pending", "under_review"].includes(status) ? "View submitted details" : ["rejected", "more_information_required"].includes(status) ? "Update verification" : "Start verification";
@@ -92,10 +93,10 @@ export default function VerificationStatusPage() {
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
 
       <section className="mx-auto max-w-3xl px-4 py-7 sm:px-5 md:py-10">
-        <h1 className="text-3xl font-black tracking-[-.04em] sm:text-4xl">Your document submission</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your document submission</h1>
         {loadError ? <div role="alert" className="mt-4 rounded-xl border border-current/20 p-4 text-sm">{loadError}<button type="button" onClick={() => setRetry(value => value + 1)} className="ml-3 font-bold underline">Retry</button></div> : null}
 
-        <section className={`mt-5 overflow-hidden rounded-[26px] border shadow-[0_16px_45px_rgba(0,0,0,.07)] ${card}`}>
+        <section className={`mt-5 overflow-hidden rounded-2xl border ${card}`}>
           <div className="p-5 sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -105,17 +106,7 @@ export default function VerificationStatusPage() {
               {!loading ? <StatusMark status={status} /> : <div className="h-10 w-10 shrink-0 animate-spin rounded-full border-2 border-current/10 border-t-[#f6b800]" />}
             </div>
 
-            <div className={`mt-6 grid grid-cols-3 gap-3 border-t pt-5 ${darkMode ? "border-white/10" : "border-black/10"}`} aria-label="Verification progress">
-              {[[1, "Phone"], [2, "Documents"], [3, "Approval"]].map(([number, label], index) => {
-                const reached = copy.step >= index + 1 || status === "verified";
-                return (
-                  <div key={String(label)} className="text-center">
-                    <div className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full border text-xs font-black ${reached ? "border-[#f6b800] bg-[#f6b800] text-black" : darkMode ? "border-white/12 text-white/30" : "border-black/12 text-black/30"}`}>{reached ? <LoadLinkIcon name="check" size={16}/> : number}</div>
-                    <p className={`mt-2 text-[10px] font-semibold uppercase tracking-[.08em] ${reached ? "opacity-75" : "opacity-35"}`}>{label}</p>
-                  </div>
-                );
-              })}
-            </div>
+            {!loading&&!loadError?<div className="mt-5 border-t border-current/10 pt-4"><LoadLinkTruckProgress scope="Document submission" step={copy.step>=2?2:1} total={2} complete={["pending","under_review","verified"].includes(status)} label={status==="verified"?"Verified":["pending","under_review"].includes(status)?"Received":["rejected","more_information_required"].includes(status)?"Update documents":"Your details"}/></div>:null}
 
             {!loading && receipt ? <section className="mt-6 border-t border-current/10 pt-5"><h3 className="text-lg font-semibold">Submitted information</h3><dl className="mt-3 divide-y divide-current/10">{[["Full name",receipt.full_name],["Contact number",receipt.phone],["Document type",receipt.id_type==="south_african_id"?"South African ID":receipt.id_type==="passport"?"Passport":receipt.id_type],["Document number",receipt.id_number_last4?"Ending in "+receipt.id_number_last4:null],["Submitted",receipt.submitted_at?new Date(receipt.submitted_at).toLocaleString("en-ZA"):null]].filter(([,v])=>Boolean(v)).map(([label,value])=><div key={label} className="py-3"><dt className="text-sm opacity-70">{label}</dt><dd className="mt-1 text-base break-words">{value}</dd></div>)}</dl><h3 className="mt-4 text-lg font-semibold">Documents received</h3><ul className="mt-2 divide-y divide-current/10">{[["Identity document",receipt.id_document_path],["Selfie",receipt.selfie_path],["Company document",receipt.company_document_path]].filter(([,path])=>Boolean(path)).map(([label])=><li className="flex items-center gap-2 py-3 text-sm" key={label}><LoadLinkIcon name="check" size={18}/>{label}</li>)}</ul><p className="mt-3 text-sm opacity-70">Document numbers are masked for your security. Your files are not shared publicly.</p></section>:null}
             {!loading && status !== "verified" && !["pending","under_review"].includes(status) ? <Link href="/verify" className="mt-6 flex h-12 items-center justify-center rounded-xl bg-[#f6b800] px-5 text-center text-sm font-semibold text-black">{actionLabel}</Link> : null}
