@@ -21,14 +21,16 @@ export default function CompletedDriverFeedback({listingId,onDone}:{listingId:st
    try{
     const {data:{user}}=await supabase.auth.getUser();
     if(!user)throw new Error("Please sign in to rate a completed driver.");
-    const [assigned,old]=await Promise.all([
-     supabase.from("job_driver_assignments").select("id,listing_id,driver_profile_id,driver_display_name,status")
+    const [assigned,old,completion]=await Promise.all([
+     supabase.from("job_driver_assignments").select("id,listing_id,driver_profile_id,driver_display_name,status,driver_user_id")
       .eq("listing_id",listingId).in("status",["accepted","in_transit","delivery_reported","completed"]),
-     supabase.from("driver_completion_feedback").select("assignment_id,driver_profile_id").eq("listing_id",listingId)
+     supabase.from("driver_completion_feedback").select("assignment_id,driver_profile_id").eq("listing_id",listingId),
+     supabase.rpc("loadlink_work_completion_details",{p_listing:listingId})
     ]);
-    if(assigned.error||old.error)throw assigned.error||old.error;
+    if(assigned.error||old.error||completion.error)throw assigned.error||old.error||completion.error;
     const completed=new Set(((old.data||[]) as Previous[]).map(x=>x.driver_profile_id));
-    const toRate=(assigned.data||[]) as Assignment[];
+    const confirmed= (completion.data?.requests||[]).find((r:{state:string})=>r.state==="confirmed");
+    const toRate=((assigned.data||[]) as (Assignment&{driver_user_id:string})[]).filter(a=>confirmed&&a.driver_user_id===confirmed.worker_id);
     const unique=new Set<string>();
     const remaining=toRate.filter(a=>{if(completed.has(a.driver_profile_id)||unique.has(a.driver_profile_id))return false;unique.add(a.driver_profile_id);return true});
     if(alive){setPoster(user.id);setAssignments(remaining);setIndex(0);}
