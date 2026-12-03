@@ -17,6 +17,7 @@ export const DEALER_SECTION_PERMISSIONS: Partial<Record<DealerSection, string>> 
   inventory: "inventory.read",
   leads: "leads.read",
   customers: "customers.read",
+  tradeins: "inventory.write",
   messages: "messages.read",
   analytics: "analytics.read",
   marketing: "marketing.read",
@@ -31,5 +32,6 @@ export const DEALER_SECTION_PERMISSIONS: Partial<Record<DealerSection, string>> 
 
 export function canOpenDealerSection(context: DealerWorkspaceState, section: DealerSection): boolean {
   const permission = DEALER_SECTION_PERMISSIONS[section];
+  if(section==="tradeins") return context.permissions.includes("leads.write") && context.permissions.includes("inventory.write");
   return !permission || context.permissions.includes(permission as DealerWorkspaceState["permissions"][number]);
 }
