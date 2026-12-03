@@ -169,3 +169,29 @@ begin
 end $$;
 revoke execute on function public.loadlink_respond_work_completion(uuid,text) from public,anon;
 grant execute on function public.loadlink_respond_work_completion(uuid,text) to authenticated;
+
+-- Driver History must not credit a different driver merely because they were once assigned to the same listing.
+create or replace function public.loadlink_my_driver_completed_jobs()
+returns table(assignment_id uuid,listing_id uuid,job_title text,listing_kind text,closed_at timestamptz,rating numeric)
+language sql stable security definer set search_path='' as $$
+ select distinct on (a.listing_id) a.id,c.listing_id,c.title,c.listing_kind,c.closed_at,f.rating::numeric
+ from public.job_driver_assignments a
+ join public.job_closures c on c.listing_id=a.listing_id and c.outcome='completed'
+ left join public.driver_completion_feedback f on f.listing_id=a.listing_id and f.driver_profile_id=a.driver_profile_id
+ where auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ and a.driver_user_id=auth.uid() and a.status in ('accepted','in_transit','delivery_reported','completed')
+ and exists(select 1 from private.loadlink_work_confirmations r where r.listing_id=c.listing_id and r.worker_id=a.driver_user_id and r.state='confirmed')
+ order by a.listing_id,c.closed_at desc
+$$;
+revoke execute on function public.loadlink_my_driver_completed_jobs() from public,anon;
+grant execute on function public.loadlink_my_driver_completed_jobs() to authenticated;
+create or replace function public.loadlink_can_rate_confirmed_driver(p_listing uuid,p_assignment uuid,p_profile uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and exists(
+ select 1 from private.loadlink_work_confirmations r
+ join public.job_driver_assignments a on a.listing_id=r.listing_id and a.driver_user_id=r.worker_id
+ where r.listing_id=p_listing and r.poster_id=auth.uid() and r.state='confirmed' and a.id=p_assignment and a.driver_profile_id=p_profile and a.status in ('accepted','in_transit','delivery_reported','completed'))
+$$;
+revoke execute on function public.loadlink_can_rate_confirmed_driver(uuid,uuid,uuid) from public,anon;
+grant execute on function public.loadlink_can_rate_confirmed_driver(uuid,uuid,uuid) to authenticated;
+create policy "Only mutually confirmed driver receives feedback" on public.driver_completion_feedback as restrictive for insert to authenticated with check(public.loadlink_can_rate_confirmed_driver(listing_id,assignment_id,driver_profile_id));
