@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {usePathname,useSearchParams} from "next/navigation";
 import {supabase} from "@/lib/supabaseClient";
 import CompletedDriverFeedback from "@/components/CompletedDriverFeedback";
@@ -15,6 +15,7 @@ export default function JobCompletionReminder(){
  const reminderRoute=pathname==="/" ? "home" : newChatEntry ? "new-enquiry" : "";
  const [readyRoute,setReadyRoute]=useState("");
  useEffect(()=>{
+  setReadyRoute("");
   if(!reminderRoute)return;
   const timer=window.setTimeout(()=>setReadyRoute(reminderRoute),reminderRoute==="home"?9000:1200);
   return()=>window.clearTimeout(timer);
@@ -25,8 +26,10 @@ export default function JobCompletionReminder(){
  const [stage,setStage]=useState<"ask"|"rate">("ask");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
+ const [refresh,setRefresh]=useState(0);
+ const lock=useRef(false);
  useEffect(()=>{
-  if(!eligible)return;
+  if(!eligible){setItem(null);return;}
   let active=true;
   const check=async()=>{
    try{
@@ -57,15 +60,17 @@ export default function JobCompletionReminder(){
    }catch{/* A reminder must never interrupt ordinary browsing. */}
   };
   void check();
-  return()=>{active=false};
- },[eligible]);
+  const onFocus=()=>{if(!document.hidden&&!lock.current)void check();};
+  window.addEventListener("focus",onFocus);document.addEventListener("visibilitychange",onFocus);
+  return()=>{active=false;window.removeEventListener("focus",onFocus);document.removeEventListener("visibilitychange",onFocus);};
+ },[eligible,refresh]);
  function dismiss(){
   if(item)try{localStorage.setItem(`loadlink-due-dismiss:${poster}:${item.id}:${today()}`,"1")}catch{}
-  setItem(null);setError("");
+  setItem(null);setError("");setRefresh(x=>x+1);
  }
  async function complete(){
-  if(!item||!poster||busy)return;
-  setBusy(true);setError("");
+  if(!item||!poster||lock.current)return;
+  lock.current=true;setBusy(true);setError("");
   try{
    const {error:closeError}=await supabase.from("job_closures").insert({
     listing_id:item.id,thread_id:null,closed_by:poster,outcome:"completed",note:"Confirmed complete after scheduled work date."
@@ -77,7 +82,7 @@ export default function JobCompletionReminder(){
       .eq("listing_id",item.id).eq("closed_by",poster).maybeSingle();
      if(!existing.error&&existing.data?.outcome==="completed"){
       try{localStorage.setItem(`loadlink-due-complete:${poster}:${item.id}`,"1")}catch{}
-      setStage("rate");
+      setStage("rate");window.dispatchEvent(new Event("loadlink:content-updated"));
       return;
      }
     }
@@ -87,7 +92,7 @@ export default function JobCompletionReminder(){
    setStage("rate");
    window.dispatchEvent(new Event("loadlink:content-updated"));
   }catch(e){setError(e instanceof Error?e.message:"Could not confirm completion.")}
-  finally{setBusy(false)}
+  finally{lock.current=false;setBusy(false)}
  }
  if(!eligible||!item)return null;
  return <aside role="region" aria-label="Job completion reminder"
@@ -95,7 +100,7 @@ export default function JobCompletionReminder(){
   style={{maxHeight:"min(68dvh,520px)"}}>
    <div className="flex items-start justify-between gap-3">
     <div><h2 className="text-base font-semibold">{stage==="ask"?`Was this ${item.listing_kind} completed?`:`${item.listing_kind==="contract"?"Contract":"Job"} added to History`}</h2></div>
-    <button type="button" onClick={dismiss} aria-label="Dismiss job reminder" className="flex h-8 w-8 items-center justify-center rounded-full border border-black/10 text-lg">×</button>
+    <button type="button" onClick={dismiss} aria-label="Dismiss job reminder" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/10 text-lg">×</button>
    </div>
    <p className="mt-2 line-clamp-2 text-xs font-semibold text-black/65">{item.title}</p>
    {stage==="ask"?<>
@@ -106,7 +111,7 @@ export default function JobCompletionReminder(){
       <button type="button" disabled={busy} onClick={()=>void complete()} className="min-h-11 rounded-xl bg-[#f6b800] px-3 text-xs font-black text-black disabled:opacity-40">{busy?"Saving…":"Yes, completed"}</button>
      </div>
     </>:<>{item.listing_kind==="job"?<CompletedDriverFeedback listingId={item.id} onDone={dismiss}/>:<p className="mt-3 text-xs leading-5 text-black/60">The completed contract is saved in LoadLink History.</p>}
-      <button type="button" onClick={dismiss} className="mt-3 text-xs font-bold underline">Done</button>
+      <button type="button" onClick={dismiss} className="mt-3 min-h-11 w-full rounded-lg border border-black/15 text-sm font-semibold">Done</button>
     </>}
   </aside>;
 }
