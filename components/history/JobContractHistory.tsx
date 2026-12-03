@@ -15,7 +15,7 @@ type ClosedItem={
 };
 const date=(value:string)=>new Date(value).toLocaleDateString("en-ZA",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Johannesburg"});
 const localDay=(value:Date)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(value);
-type WorkRequest={id:string;listing_id:string;title:string;poster_name:string;worker_name:string;requested_by:string;state:"pending"|"confirmed"|"disputed"|"withdrawn"};
+type WorkRequest={id:string;listing_id:string;title:string;poster_name:string;worker_name:string;source:"award"|"driver_assignment"|"conversation";requested_by:string;state:"pending"|"confirmed"|"disputed"|"withdrawn"};
 type Due={id:string;title:string;city:string;work_starts_at:string|null;work_ends_at:string|null};
 export default function JobContractHistory({kind}:{kind:Kind}){
  const {darkMode}=useLoadLinkTheme();
@@ -39,7 +39,7 @@ export default function JobContractHistory({kind}:{kind:Kind}){
     setUserId(user.id);
     const [history,pending,confirmation]=await Promise.all([
      supabase.from("job_closures").select("listing_id,thread_id,closed_by,title,listing_kind,city,rate,outcome,note,closed_at").eq("listing_kind",kind).order("closed_at",{ascending:false}).limit(100),
-     supabase.from("job_listings").select("id,title,city,work_starts_at,work_ends_at").eq("user_id",user.id).eq("listing_kind",kind).eq("status","active").eq("moderation_status","approved").not(kind==="contract"?"work_ends_at":"work_starts_at","is",null).order(kind==="contract"?"work_ends_at":"work_starts_at",{ascending:true}).limit(100),
+     supabase.from("job_listings").select("id,title,city,work_starts_at,work_ends_at").eq("user_id",user.id).eq("listing_kind",kind).in("status",["active","filled"]).eq("moderation_status","approved").not(kind==="contract"?"work_ends_at":"work_starts_at","is",null).order(kind==="contract"?"work_ends_at":"work_starts_at",{ascending:true}).limit(100),
      supabase.rpc("loadlink_my_work_confirmations",{p_kind:kind})
     ]);
     if(history.error)throw history.error;if(pending.error)throw pending.error;if(confirmation.error)throw confirmation.error;
@@ -69,9 +69,9 @@ export default function JobContractHistory({kind}:{kind:Kind}){
    error?<div role="alert" className="mt-5 text-sm"><p>{error}</p><button type="button" onClick={()=>{setLoading(true);setRefresh(x=>x+1)}} className="mt-3 flex min-h-11 items-center gap-2 rounded-lg border border-current/15 px-4 font-semibold"><LoadLinkIcon name="refresh" size={16}/>Retry</button></div>:
    !rows.length?<div className="mt-6 border-t border-current/10 pt-5">
      <p className="text-sm font-semibold">{kind==="job"?"No completed jobs yet.":"No completed contracts yet."}</p>
-     <p className="mt-1 text-sm leading-6 opacity-60">When the original poster confirms completed {kind==="job"?"work":"contract work"}, the record will appear here.</p>
+     <p className="mt-1 text-sm leading-6 opacity-60">When both parties confirm completed {kind==="job"?"work":"contract work"}, the record will appear here.</p>
    </div>:<>
-     {!complete.length?<p className="mt-5 border-t border-current/10 pt-5 text-sm opacity-65">No confirmed completed {kind==="job"?"jobs":"contracts"} yet. The original poster must confirm completed work before it appears here.</p>:null}
+     {!complete.length?<p className="mt-5 border-t border-current/10 pt-5 text-sm opacity-65">No confirmed completed {kind==="job"?"jobs":"contracts"} yet. Both parties must confirm completed work before it appears here.</p>:null}
      <div className="mt-5 divide-y divide-current/10 border-t border-current/10">{complete.map(item=><article key={item.listing_id} className="py-4">
        <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><h3 className="break-words text-sm font-bold">{item.title}</h3>
@@ -85,7 +85,7 @@ export default function JobContractHistory({kind}:{kind:Kind}){
          {item.note?<p className="whitespace-pre-wrap"><strong>Poster note:</strong> {item.note}</p>:null}
          {item.thread_id?<Link href={`/messages?thread=${encodeURIComponent(item.thread_id)}`} className="flex min-h-11 items-center gap-2 font-semibold">View conversation</Link>:null}
          {requests.some(r=>r.listing_id===item.listing_id&&r.state==="confirmed")?<Link href={"/history/completion/"+item.listing_id} className="flex min-h-11 items-center font-semibold">View confirmed participants</Link>:null}
-         {item.closed_by===userId?<div>
+         {item.closed_by===userId&&requests.some(r=>r.listing_id===item.listing_id&&r.state==="confirmed"&&r.source==="driver_assignment")?<div>
           <button type="button" onClick={()=>setRatingListing(v=>v===item.listing_id?"":item.listing_id)} className="min-h-11 rounded-lg border border-current/15 px-3 font-semibold">Rate assigned driver</button>
           {ratingListing===item.listing_id?<CompletedDriverFeedback listingId={item.listing_id} onDone={()=>setRatingListing("")}/>:null}
          </div>:null}
