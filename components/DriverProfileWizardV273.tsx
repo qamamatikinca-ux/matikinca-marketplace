@@ -1,4 +1,5 @@
 "use client";
+import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import {PostingSelect, PostingMultiSelect, LICENCE_OPTIONS, DRIVER_ROLES, VEHICLE_OPTIONS} from "@/components/PostingSelect";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
@@ -344,9 +345,8 @@ export default function DriverProfileWizardV273() {
       {form.review_reason ? <div className="mb-4 rounded-[18px] border border-red-500/40 bg-red-500/10 p-4 text-sm font-semibold"><strong className="block font-black">Review feedback</strong><span className="mt-1 block opacity-75">{form.review_reason}</span>{form.missing_document_type ? <button type="button" onClick={() => setStep(4)} className="mt-3 text-xs font-black underline underline-offset-4">Replace {LABELS[form.missing_document_type] || "requested document"}</button> : null}</div> : null}
       {message ? <div role="status" className={`mb-4 rounded-[16px] border p-4 text-xs font-bold leading-5 ${messageType === "error" ? "border-red-500/35 bg-red-500/10" : messageType === "success" ? "border-emerald-500/35 bg-emerald-500/10" : "border-[#f6b800]/30 bg-[#f6b800]/10"}`}>{message}</div> : null}
 
-      <nav aria-label="Driver application steps" className="mb-4 flex gap-2 overflow-x-auto pb-1">{STEP_LABELS.map((label, index) => <button key={label} type="button" disabled={busy || Boolean(uploadingType) || verificationBusy} aria-current={step === index + 1 ? "step" : undefined} onClick={() => { setMessage(""); setStep(index + 1); }} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-bold ${step === index + 1 ? "border-[#f6b800] bg-[#f6b800] text-black" : "border-current/15"}`}>{label}</button>)}</nav>
-      <div className="mb-2 flex items-center justify-between text-[10px] font-black"><span>Step {step} of 5</span><span className="opacity-40">{STEP_LABELS[step - 1]}</span></div>
-      <div className="mb-4 h-1 overflow-hidden rounded-full bg-current/10"><div className="h-full bg-[#f6b800] transition-[width] duration-200" style={{ width: `${step * 20}%` }} /></div>
+      <LoadLinkTruckProgress step={submitted||form.status==="approved"?5:step} total={5} complete={submitted||form.status==="approved"} scope="Driver profile submission" label={submitted?"Received":form.status==="approved"?"Approved":STEP_LABELS[step-1]}/>
+      {submitted?<div className="mb-4 rounded-xl border border-current/10 px-4 py-3 text-sm leading-6">Your documents have been received. We will notify you when the review is complete.</div>:null}
 
       <section className={`rounded-[26px] border p-5 sm:p-7 ${surface}`}>
         {step === 1 ? <>
