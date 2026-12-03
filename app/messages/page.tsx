@@ -814,9 +814,9 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
   );
   const conversationBlocked = blockState.blocked_by_me || blockState.blocked_by_other || workCompleted;
   const dueForClosure=(()=>{
-    if(!starterPost||!selectedConversation||selectedConversation.role!=="owner"||!isTransportConversation)return false;
+    if(!starterPost||!selectedConversation||!isTransportConversation)return false;
     const s=starterPost as PostContext&{work_starts_at?:string|null;work_ends_at?:string|null};
-    const date=s.listing_kind==="contract"?(s.work_ends_at||s.work_starts_at):s.work_starts_at;
+    const date=s.listing_kind==="contract"?s.work_ends_at:(s.work_ends_at||s.work_starts_at);
     if(!date)return false;
     const local=(value:Date)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(value);
     const parsed=new Date(date);
@@ -2146,7 +2146,7 @@ ${message}` : message)}
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black text-[#f6b800]"><BriefcaseIcon /></span>
                 <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-black uppercase ${starterPost?.listing_kind==="contract"?"bg-[#269c58] text-white":"bg-[#2f9f5b] text-white"}`}>{starterPost?.listing_kind==="contract"?"Contract":"Job"}</span>
                 <p className="min-w-0 flex-1 truncate text-[11px] font-semibold">{selectedConversation.listing_title}</p>
-                {dueForClosure?<button type="button" onClick={()=>setChatExitPrompt({listingId:selectedConversation.listing_id,threadId:selectedConversation.id,title:selectedConversation.listing_title,listingKind:starterPost?.listing_kind==="contract"?"contract":"job"})} className="shrink-0 rounded-lg border border-[#efb919] px-2 py-1.5 text-[10px] font-bold text-[#936b00]">Confirm completed</button>:null}
+                {dueForClosure?<button type="button" onClick={()=>setChatExitPrompt({listingId:selectedConversation.listing_id,threadId:selectedConversation.id,title:selectedConversation.listing_title,listingKind:starterPost?.listing_kind==="contract"?"contract":"job"})} className="shrink-0 rounded-lg border border-[#efb919] px-2 py-1.5 text-[10px] font-bold text-[#936b00]">Review completion</button>:null}
                 {workCompleted?<span className="shrink-0 rounded-full bg-[#daf3df] px-2 py-1 text-[10px] font-bold text-[#247c45]">Completed</span>:null}
                 <Link href={`/listing/${selectedConversation.listing_id}`} className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[9px] font-semibold uppercase ${darkMode ? "border-white/15 text-white/75" : "border-black/10 text-black/70"}`}>View</Link>
               </div>
