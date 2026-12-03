@@ -38,7 +38,9 @@ create table private.tradein_network_offers (
  state text not null default 'active' check(state in ('active','withdrawn','superseded','selected','declined')),
  offered_by uuid not null references auth.users(id),
  created_at timestamptz not null default now(),
- expires_at timestamptz not null default now()+interval '3 days'
+ expires_at timestamptz not null default now()+interval '3 days',
+ counter_amount numeric(14,2) check(counter_amount>0 and counter_amount<=100000000),
+ counter_at timestamptz
 );
 create unique index tradein_network_one_offer on private.tradein_network_offers(request_id,buyer_id) where state in ('active','selected');
 alter table private.tradein_network_requests add constraint tradein_network_selected_offer foreign key(selected_offer) references private.tradein_network_offers(id) on delete restrict;
@@ -56,7 +58,7 @@ revoke all on private.tradein_network_requests,private.tradein_network_offers,pr
 
 create function private.tradein_session_ok() returns boolean language sql stable security definer set search_path='' as $$
  select auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
- and exists(select 1 from auth.sessions s join auth.users u on u.id=s.user_id where s.user_id=auth.uid() and s.id::text=auth.jwt()->>'session_id' and (s.not_after is null or s.not_after>now()) and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()))
+ and exists(select 1 from auth.sessions s join auth.users u on u.id=s.user_id where s.user_id=auth.uid() and s.id::text=auth.jwt()->>'session_id' and (s.not_after is null or s.not_after>now()) and not coalesce(u.is_anonymous,false) and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()))
  and not public.loadlink_marketplace_is_restricted(auth.uid())
  and not exists(select 1 from public.user_moderation_profiles m where m.user_id=auth.uid() and m.status in ('blocked','suspended'))
 $$;
@@ -138,7 +140,7 @@ begin
  select coalesce(jsonb_agg(row_data order by case when row_data->>'match_reason' is not null then 0 else 1 end,created_at desc),'[]'::jsonb) into result from (
  select r.created_at,
  jsonb_build_object('id',r.id,'make',r.make,'model',r.model,'year',r.vehicle_year,'mileage',r.mileage,'condition',r.condition,'province',r.province,
- 'state',case when r.state in ('consent_required','review','open') and r.expires_at<=now() then 'expired' else r.state end,
+ 'state',case when (r.state in ('consent_required','review','open') and r.expires_at<=now()) or (r.state='selected' and r.customer_selected_at is null and (r.expires_at<=now() or exists(select 1 from private.tradein_network_offers z where z.id=r.selected_offer and z.expires_at<=now()))) then 'expired' else r.state end,
  'expires_at',r.expires_at,'match_reason',case when p_mode='dealer' and r.origin_id<>d and exists(select 1 from public.job_listings v where v.dealership_id=d and v.moderation_status='approved' and v.lifecycle_status='live' and v.stock_status='available' and lower(btrim(v.brand))=lower(btrim(r.make))) then 'Matches a make in your current stock' else null end,'ownership_uploaded',case when p_mode='customer' then exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=r.id::text||'/ownership.pdf') end,'photo_uploaded',exists(select 1 from storage.objects x where x.bucket_id='loadlink-tradein-evidence' and x.name=r.id::text||'/vehicle.jpg'),'role',case when p_mode='customer' then 'customer' when r.origin_id=d then 'origin' else 'buyer' end,
  'origin_name',case when p_mode='customer' or r.origin_id=d or exists(select 1 from private.tradein_network_offers o where o.id=r.selected_offer and o.buyer_id=d) then dp.name else null end,
  'target_title',case when p_mode='customer' or r.origin_id=d then r.target_title end,
@@ -150,7 +152,7 @@ begin
  'customer_selected',r.customer_selected_at is not null,'origin_selected',r.origin_selected_at is not null,
  'customer_trade_confirmed',r.customer_trade_confirmed_at is not null,'buyer_trade_confirmed',r.buyer_trade_confirmed_at is not null,
  'customer_sale_confirmed',r.customer_sale_confirmed_at is not null,'origin_sale_confirmed',r.origin_sale_confirmed_at is not null,
- 'offers',coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'amount',o.amount,'condition',o.condition,'state',case when o.state='active' and o.expires_at<=now() then 'expired' else o.state end,'expires_at',o.expires_at,'buyer_name',b.name) order by o.amount desc)
+ 'offers',coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'amount',o.amount,'condition',o.condition,'state',case when o.state='active' and o.expires_at<=now() then 'expired' else o.state end,'expires_at',o.expires_at,'buyer_name',b.name,'counter_amount',o.counter_amount) order by o.amount desc)
  from private.tradein_network_offers o join public.dealership_profiles b on b.id=o.buyer_id where o.request_id=r.id and (p_mode='customer' or r.origin_id=d or o.buyer_id=d)),'[]'::jsonb)) row_data
  from private.tradein_network_requests r join public.dealership_profiles dp on dp.id=r.origin_id
  where (p_mode='customer' and r.customer_id=uid) or (p_mode='dealer' and (r.origin_id=d or exists(select 1 from private.tradein_network_offers o where o.request_id=r.id and o.buyer_id=d) or (r.state='open' and r.expires_at>now() and r.origin_id<>d and r.customer_id<>uid and private.tradein_dealer_active(r.origin_id) and not private.tradein_dealer_conflict(r.origin_id,d,r.customer_id))))
@@ -183,7 +185,7 @@ begin
   cond:=p_payload->>'condition';amt:=(p_payload->>'settlement')::numeric;
   if cond is null or cond not in ('excellent','good','fair','needs_repair') or amt is null or amt<0 or amt>100000000 or amt<>round(amt,2) then raise exception 'Enter condition and outstanding finance';end if;
   if (select count(*) from private.tradein_network_requests x where x.origin_id=d and x.created_at>now()-interval '1 day')>=20 then raise exception 'Daily request limit reached';end if;
-  update private.tradein_network_requests set state='expired' where state in ('consent_required','review','open') and expires_at<=now() and (tradein_id=t.id or vin_hash=encode(extensions.digest(vin,'sha256'),'hex'));
+  update private.tradein_network_requests x set state='expired' where ((x.state in ('consent_required','review','open') and x.expires_at<=now()) or (x.state='selected' and x.customer_selected_at is null and (x.expires_at<=now() or exists(select 1 from private.tradein_network_offers z where z.id=x.selected_offer and z.expires_at<=now())))) and (x.tradein_id=t.id or x.vin_hash=encode(extensions.digest(vin,'sha256'),'hex'));
   insert into private.tradein_network_requests(tradein_id,origin_id,customer_id,target_listing_id,target_title,target_price,make,model,vehicle_year,mileage,condition,province,vin_hash,vin_suffix,settlement,created_by)
   values(t.id,d,l.customer_user_id,j.id,j.title,j.price_amount,btrim(t.brand),btrim(t.model),t.year,t.mileage,cond,p_payload->>'province',encode(extensions.digest(vin,'sha256'),'hex'),right(vin,6),amt,uid) returning id into rid;
   perform private.tradein_log(rid,'created');perform private.tradein_notice(l.customer_user_id,rid,'Review your trade-in','Your dealership requests permission to circulate your trade-in specifications.',true);
@@ -214,6 +216,18 @@ begin
   insert into private.tradein_network_offers(request_id,buyer_id,amount,condition,offered_by) values(rid,d,amt,cond,uid) returning * into o;
   perform private.tradein_log(rid,'offer',o.id);perform private.tradein_notice(origin_owner,rid,'New trade-in offer','A dealership submitted a confidential offer.');
   return jsonb_build_object('id',rid,'offer_id',o.id,'state',r.state);
+ elsif p_action='counter' then
+  if not is_origin or r.state<>'open' or r.expires_at<=now() then raise exception 'Negotiation unavailable' using errcode='42501';end if;
+  amt:=(p_payload->>'amount')::numeric;
+  if amt is null or amt<=0 or amt>100000000 or amt<>round(amt,2) then raise exception 'Enter a valid counteroffer';end if;
+  select * into o from private.tradein_network_offers where request_id=rid and id=(p_payload->>'offer_id')::uuid and state='active' and expires_at>now();
+  if not found or not private.tradein_dealer_active(o.buyer_id) or private.tradein_dealer_conflict(r.origin_id,o.buyer_id,r.customer_id) then raise exception 'Offer unavailable';end if;
+  if o.counter_amount=amt then return jsonb_build_object('id',rid,'state',r.state);end if;
+  if o.counter_at>now()-interval '1 minute' then raise exception 'Allow the dealership time to respond';end if;
+  update private.tradein_network_offers set counter_amount=amt,counter_at=now() where id=o.id;
+  perform private.tradein_log(rid,'counter',o.id);select owner_user_id into buyer_owner from public.dealership_profiles where id=o.buyer_id;
+  perform private.tradein_notice(buyer_owner,rid,'Trade-in counteroffer','Review the proposed amount and submit a revised offer if you agree.');
+  return jsonb_build_object('id',rid,'state',r.state);
  elsif p_action='withdraw_offer' then
   if not private.tradein_dealer_authorised(d) or r.state<>'open' then raise exception 'Offer unavailable' using errcode='42501';end if;
   update private.tradein_network_offers set state='withdrawn' where request_id=rid and id=(p_payload->>'offer_id')::uuid and buyer_id=d and state='active';
@@ -223,6 +237,7 @@ begin
   select * into o from private.tradein_network_offers where id=(p_payload->>'offer_id')::uuid and request_id=rid and state='active' and expires_at>now();
   if not found or not private.tradein_dealer_active(o.buyer_id) or private.tradein_dealer_conflict(r.origin_id,o.buyer_id,r.customer_id) then raise exception 'Offer expired or unavailable';end if;
   if not exists(select 1 from public.job_listings x where x.id=r.target_listing_id and x.dealership_id=r.origin_id and x.price_amount=r.target_price and x.stock_status='available' and x.status='active' and x.moderation_status='approved' and x.lifecycle_status='live') then raise exception 'Target vehicle or price changed; restart the request';end if;
+  update private.tradein_network_requests x set state='expired' where x.target_listing_id=r.target_listing_id and x.id<>rid and x.state='selected' and x.customer_selected_at is null and (x.expires_at<=now() or exists(select 1 from private.tradein_network_offers z where z.id=x.selected_offer and z.expires_at<=now()));
   update private.tradein_network_requests set state='selected',selected_offer=o.id,origin_selected_at=now() where id=rid;
   update private.tradein_network_offers set state='selected' where id=o.id;
   perform private.tradein_notice(r.customer_id,rid,'Review selected trade-in offer','Confirm the exact offer and estimated purchase balance in your account.',true);
@@ -251,6 +266,9 @@ begin
  elsif p_action='dispute' then
   if not (is_origin or is_customer or is_buyer) or r.state<>'selected' or r.customer_selected_at is null then raise exception 'Dispute unavailable' using errcode='42501';end if;
   update private.tradein_network_requests set state='disputed' where id=rid;
+  perform private.tradein_notice(origin_owner,rid,'Trade-in dispute','A participant has paused the transaction for review.');
+  perform private.tradein_notice(buyer_owner,rid,'Trade-in dispute','A participant has paused the transaction for review.');
+  perform private.tradein_notice(r.customer_id,rid,'Trade-in dispute','The transaction has been paused for review.',true);
  else raise exception 'Invalid action';end if;
  perform private.tradein_log(rid,p_action,r.selected_offer);
  return jsonb_build_object('id',rid,'state',(select state from private.tradein_network_requests where id=rid));
