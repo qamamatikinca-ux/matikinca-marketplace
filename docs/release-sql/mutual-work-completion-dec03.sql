@@ -93,7 +93,7 @@ create or replace function public.loadlink_work_completion_details(p_listing uui
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare uid uuid:=auth.uid(); j public.job_listings%rowtype; c jsonb; r jsonb;
 begin
- if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'Sign in required' using errcode='28000';end if;
+ if not private.loadlink_completion_session_ok() then raise exception 'Sign in again to view this work record' using errcode='28000';end if;
  select * into j from public.job_listings where id=p_listing and listing_kind in ('job','contract');
  if not found then raise exception 'Work record unavailable' using errcode='42501';end if;
  if uid<>j.user_id and not exists(select 1 from private.loadlink_completion_candidates(p_listing) x where x.worker_id=uid) and not exists(select 1 from private.loadlink_work_confirmations x where x.listing_id=p_listing and x.worker_id=uid) then raise exception 'Work record unavailable' using errcode='42501';end if;
@@ -107,7 +107,7 @@ grant execute on function public.loadlink_work_completion_details(uuid) to authe
 
 create or replace function public.loadlink_my_work_confirmations(p_kind text)
 returns setof jsonb language sql stable security definer set search_path='' as $$
- select (to_jsonb(r)-'terms_snapshot') || jsonb_build_object('state',case when r.state='pending' and r.expires_at<=now() then 'expired' else r.state end) from private.loadlink_work_confirmations r where auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false) and auth.uid() in (r.poster_id,r.worker_id) and r.listing_kind=p_kind order by r.requested_at desc limit 100
+ select (to_jsonb(r)-'terms_snapshot') || jsonb_build_object('state',case when r.state='pending' and r.expires_at<=now() then 'expired' else r.state end) from private.loadlink_work_confirmations r where private.loadlink_completion_session_ok() and auth.uid() in (r.poster_id,r.worker_id) and r.listing_kind=p_kind order by r.requested_at desc limit 100
 $$;
 revoke execute on function public.loadlink_my_work_confirmations(text) from public,anon;
 grant execute on function public.loadlink_my_work_confirmations(text) to authenticated;
@@ -144,7 +144,7 @@ grant execute on function public.loadlink_request_work_completion(uuid,uuid,text
 -- Only the exact confirmed counterpart can read a new completed-work record.
 create or replace function public.loadlink_can_read_work_closure(p_listing uuid,p_thread uuid,p_poster uuid)
 returns boolean language sql stable security definer set search_path='' as $$
- select auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false) and (
+ select private.loadlink_completion_session_ok() and (
   auth.uid()=p_poster or exists(select 1 from private.loadlink_work_confirmations r where r.listing_id=p_listing and r.poster_id=p_poster and r.worker_id=auth.uid() and r.state='confirmed')
   or (not exists(select 1 from private.loadlink_work_confirmations r where r.listing_id=p_listing and r.state='confirmed') and exists(select 1 from public.listing_guest_threads t where t.id=p_thread and t.listing_id=p_listing and t.buyer_user_id=auth.uid()))
  )
@@ -229,7 +229,7 @@ language sql stable security definer set search_path='' as $$
  from public.job_driver_assignments a
  join public.job_closures c on c.listing_id=a.listing_id and c.outcome='completed'
  left join public.driver_completion_feedback f on f.listing_id=a.listing_id and f.driver_profile_id=a.driver_profile_id
- where auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ where private.loadlink_completion_session_ok()
  and a.driver_user_id=auth.uid() and a.status in ('accepted','in_transit','delivery_reported','completed')
  and exists(select 1 from private.loadlink_work_confirmations r where r.listing_id=c.listing_id and r.worker_id=a.driver_user_id and r.state='confirmed')
  order by a.listing_id,c.closed_at desc
@@ -238,7 +238,7 @@ revoke execute on function public.loadlink_my_driver_completed_jobs() from publi
 grant execute on function public.loadlink_my_driver_completed_jobs() to authenticated;
 create or replace function public.loadlink_can_rate_confirmed_driver(p_listing uuid,p_assignment uuid,p_profile uuid)
 returns boolean language sql stable security definer set search_path='' as $$
- select auth.uid() is not null and exists(
+ select private.loadlink_completion_session_ok() and exists(
  select 1 from private.loadlink_work_confirmations r
  join public.job_driver_assignments a on a.listing_id=r.listing_id and a.driver_user_id=r.worker_id
  where r.listing_id=p_listing and r.poster_id=auth.uid() and r.state='confirmed' and a.id=p_assignment and a.driver_profile_id=p_profile and a.status in ('accepted','in_transit','delivery_reported','completed'))
