@@ -1,5 +1,6 @@
 "use client";
 
+import "./dealer-native.css";
 import { Suspense } from "react";
 import DealerWorkspace from "@/components/dealer/DealerWorkspace";
 
