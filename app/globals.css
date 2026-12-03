@@ -405,42 +405,8 @@ html body .uppercase[class*="tracking-"] {
   to { transform: scaleX(0); }
 }
 
-/* Simple mode keeps the SAME layouts. It only removes visual noise and increases clarity. */
-html[data-loadlink-simple="true"] {
-  scroll-behavior: auto;
-}
-html[data-loadlink-simple="true"] * {
-  animation-duration: .01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: .01ms !important;
-}
-html[data-loadlink-simple="true"] .loadlink-logo-glow {
-  display: none !important;
-}
-html[data-loadlink-simple="true"] [class*="shadow-"] {
-  box-shadow: none !important;
-}
-html[data-loadlink-simple="true"] .uppercase[class*="tracking-"] {
-  letter-spacing: .02em !important;
-}
-html[data-loadlink-simple="true"] button,
-html[data-loadlink-simple="true"] a {
-  min-height: 44px;
-}
-html[data-loadlink-simple="true"] input,
-html[data-loadlink-simple="true"] select,
-html[data-loadlink-simple="true"] textarea {
-  min-height: 48px;
-  font-size: 16px !important;
-}
-html[data-loadlink-simple="true"] p {
-  line-height: 1.55;
-}
-@media (max-width: 640px) {
-  html[data-loadlink-simple="true"] body {
-    font-size: 17px;
-  }
-}
+/* Simple Mode preserves layout and transitions. Form accessibility rules are scoped in loadlink-simple-dec02.css. */
+html[data-loadlink-simple="true"] .loadlink-logo-glow { display: none; }
 /* LOADLINK V2.6.5 UX REFINEMENT END */
 
 /* V2.6.9 — selected navigation states follow the LoadLink gold pattern. */
