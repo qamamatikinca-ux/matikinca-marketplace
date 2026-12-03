@@ -108,7 +108,7 @@ begin
  if r.customer_id=auth.uid() or public.loadlink_is_staff(array['moderator','operations','admin','owner']) then return true;end if;
  if part<>'vehicle.jpg' then return false;end if;
  dealer:=(public.loadlink_get_my_dealer_context()->>'dealership_id')::uuid;
- return private.tradein_dealer_authorised(dealer) and (dealer=r.origin_id or (r.state='open' and r.expires_at>now() and r.consent_at is not null and private.tradein_dealer_active(r.origin_id) and not private.tradein_dealer_conflict(r.origin_id,dealer,r.customer_id)) or exists(select 1 from private.tradein_network_offers o where o.id=r.selected_offer and o.buyer_id=dealer));
+ return private.tradein_dealer_authorised(dealer) and (dealer=r.origin_id or (r.state='open' and r.expires_at>now() and r.consent_at is not null and private.tradein_dealer_active(r.origin_id) and not private.tradein_dealer_conflict(r.origin_id,dealer,r.customer_id)) or (r.state in ('selected','completed','disputed') and (r.customer_selected_at is not null or (r.expires_at>now() and exists(select 1 from private.tradein_network_offers x where x.id=r.selected_offer and x.expires_at>now()))) and exists(select 1 from private.tradein_network_offers o where o.id=r.selected_offer and o.buyer_id=dealer)));
 end $$;
 revoke execute on function public.loadlink_tradein_evidence_access(text,boolean) from public,anon;
 grant execute on function public.loadlink_tradein_evidence_access(text,boolean) to authenticated;
