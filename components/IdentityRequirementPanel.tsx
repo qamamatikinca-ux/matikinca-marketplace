@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
 import Link from "next/link";
-import {usePathname,useSearchParams} from "next/navigation";
+import {usePathname} from "next/navigation";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
@@ -10,8 +10,9 @@ import SensitiveInformationNotice from "@/components/SensitiveInformationNotice"
 import {supabase} from "@/lib/supabaseClient";
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess,type IdentityLevel} from "@/lib/identityAccess";
 export default function IdentityRequirementPanel({level,access,onReady,embedded=false}:{level:IdentityLevel;access?:IdentityAccess|null;onReady:()=>void;embedded?:boolean}){
- const pathname=usePathname(),searchParams=useSearchParams();
- const returnPath=pathname+(searchParams.size?"?"+searchParams.toString():"");
+ const pathname=usePathname();
+ const [returnPath,setReturnPath]=useState(pathname);
+ useEffect(()=>{setReturnPath(window.location.pathname+window.location.search+window.location.hash);},[pathname]);
  const readyRef=useRef(onReady);readyRef.current=onReady;
  const [name,setName]=useState(""),[type,setType]=useState("south_african_id"),[number,setNumber]=useState(""),[issuer,setIssuer]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [finished,setFinished]=useState(false);
