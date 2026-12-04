@@ -29,7 +29,7 @@ import DealerCompactOverview from "./DealerCompactOverview";
 import DealerAccessPanel from "./DealerAccessPanel";
 import DealerIntelligencePanel from "./DealerIntelligencePanel";
 import DealerReviews from "./DealerReviews";
-import DealerShell from "./DealerShell";
+import DealerShell, {DealerToolDirectory} from "./DealerShell";
 import DealerShowroom from "./DealerShowroom";
 import DealerSettings from "./DealerSettings";
 import DealerSupport from "./DealerSupport";
@@ -161,7 +161,8 @@ export default function DealerWorkspace() {
   return <><SubmissionSuccess open={success} title={successText.title} message={successText.message} /><DealerShell darkMode={darkMode} toggleTheme={toggleTheme} profile={profile} context={context} section={validSection} setSection={navigate} onAddVehicle={addVehicle} unreadMessages={hasSummary ? summary.unread_messages : 0}>
     {failedAreas.length ? <div className="ll-dealer-native-attention" role="status"><span>Could not refresh: {failedAreas.join(", ")}. Previous data may be shown.</span><button type="button" disabled={refreshing} onClick={()=>void refreshCore()}>{refreshing?"Refreshing…":"Retry"}</button></div> : null}
     {!sectionAllowed ? <DealerAccessPanel darkMode={darkMode} section={validSection} reason="permission" /> : <>
-    {validSection === "overview" && !hasSummary ? <Surface darkMode={darkMode} className="p-6"><h1 className="text-xl font-bold">Your overview is unavailable</h1><p className="mt-2 text-sm opacity-60">Refresh to retry. Your other dealership tools remain available from the menu.</p></Surface>:null}
+    {validSection === "overview" && !hasSummary ? <Surface darkMode={darkMode} className="p-6"><h1 className="text-xl font-bold">Your overview is unavailable</h1><p className="mt-2 text-sm opacity-60">Refresh to retry. Your other dealership tools are available below.</p><PrimaryButton type="button" className="mt-3" disabled={refreshing} onClick={()=>void refreshCore()}>Retry</PrimaryButton></Surface>:null}
+    {validSection === "overview" && !hasSummary ? <DealerToolDirectory context={context} onSelect={navigate}/>:null}
     {validSection === "overview" && hasSummary ? <DealerCompactOverview darkMode={darkMode} summary={summary} leads={leads} appointments={appointments} setSection={navigate} onRefresh={refreshCore} context={context}><DealerOverview darkMode={darkMode} context={context} summary={summary} leads={leads} appointments={appointments} insights={insights} inventory={inventory} setSection={navigate} onRefresh={refreshCore} /><DealerIntelligencePanel darkMode={darkMode} insights={insights} setSection={navigate} unavailable={failedAreas.includes("Briefing")} /></DealerCompactOverview> : null}
     {validSection === "inventory" ? <DealerInventory darkMode={darkMode} context={context} onAddVehicle={addVehicle} /> : null}
     {validSection === "leads" ? <DealerLeads darkMode={darkMode} context={context} inventory={inventory} staff={staff} /> : null}
