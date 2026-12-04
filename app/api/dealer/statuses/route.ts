@@ -51,8 +51,9 @@ export async function POST(request: NextRequest) {
 
     if (contentType === "photo" || contentType === "video") {
       if (body.storage_path) {
-        uploadedPath = String(body.storage_path);
-        if (!ownedPath(uploadedPath, context.dealership_id)) throw new Error("Invalid Dealer media path.");
+        const candidatePath = String(body.storage_path);
+        if (!ownedPath(candidatePath, context.dealership_id)) throw new Error("Invalid Dealer media path.");
+        uploadedPath = candidatePath;
         const download = await client.storage.from("dealership-status-media").download(uploadedPath);
         if (download.error || !download.data) throw download.error || new Error("Status media could not be verified.");
         const bytes = Buffer.from(await download.data.arrayBuffer());
