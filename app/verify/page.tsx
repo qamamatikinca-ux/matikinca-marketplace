@@ -24,7 +24,7 @@ export default function VerifyPage() {
   const [accountCheck,setAccountCheck]=useState<"loading"|"guest"|"ready"|"verified"|"pending"|"unavailable"|"error">("loading");
   const [retry,setRetry]=useState(0);
   const [returnTo,setReturnTo]=useState("/");
-  useEffect(()=>{const path=new URLSearchParams(window.location.search).get("return");if(path&&/^\/(?:list-your-vehicle|jobs|contracts|messages|dealer|packages)(?:[/?#]|$)/.test(path)&&!path.includes("\\"))setReturnTo(path);},[]);
+  useEffect(()=>{const path=new URLSearchParams(window.location.search).get("return");if(path&&/^\/(?:list-your-vehicle|jobs|contracts|messages|dealer|packages|trade-ins)(?:[/?#]|$)/.test(path)&&!path.includes("\\"))setReturnTo(path);},[]);
   const [phone,setPhone]=useState("");
   const [lockedName,setLockedName]=useState(false);const [lockedPhone,setLockedPhone]=useState(false);
   const [confirmed,setConfirmed]=useState(false);

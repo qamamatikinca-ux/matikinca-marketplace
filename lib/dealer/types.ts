@@ -1,5 +1,5 @@
 export type DealerPrimarySection = "overview" | "inventory" | "leads" | "messages" | "analytics";
-export type DealerSecondarySection = "customers" | "marketing" | "team" | "showroom" | "verification" | "billing" | "reviews" | "activity" | "settings" | "support";
+export type DealerSecondarySection = "tradeins" | "customers" | "marketing" | "team" | "showroom" | "verification" | "billing" | "reviews" | "activity" | "settings" | "support";
 export type DealerSection = DealerPrimarySection | DealerSecondarySection;
 
 export type DealerRole = "owner" | "manager" | "sales_agent" | "inventory_editor" | "analyst";

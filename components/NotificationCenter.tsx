@@ -121,7 +121,7 @@ export default function NotificationCenter() {
     window.dispatchEvent(new Event("loadlink-notifications-updated"));
   }
 
-  if (authLoading || !signedIn || formRoute || pathname.startsWith("/login") || pathname.startsWith("/auth") || pathname.startsWith("/messages") || pathname.startsWith("/vehicles/") || pathname.startsWith("/account/settings")) return null;
+  if (authLoading || !signedIn || formRoute || pathname === "/dealer" || pathname.startsWith("/dealer/") || pathname.startsWith("/login") || pathname.startsWith("/auth") || pathname.startsWith("/messages") || pathname.startsWith("/vehicles/") || pathname.startsWith("/account/settings")) return null;
 
   const border = darkMode ? "border-white/10" : "border-black/[.08]";
   const muted = darkMode ? "text-white/54" : "text-black/52";

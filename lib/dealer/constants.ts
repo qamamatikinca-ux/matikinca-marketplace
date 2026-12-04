@@ -18,6 +18,7 @@ export const DEALER_PRIMARY_NAV: Array<{ id: DealerSection; label: string }> = [
 
 export const DEALER_MORE_NAV: Array<{ id: DealerSection; label: string }> = [
   { id: "customers", label: "Customers" },
+  { id: "tradeins", label: "Trade-in network" },
   { id: "marketing", label: "Marketing" },
   { id: "team", label: "Team" },
   { id: "showroom", label: "Showroom" },
