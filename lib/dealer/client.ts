@@ -3,7 +3,12 @@ import { supabase } from "@/lib/supabaseClient";
 export async function dealerFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error("Sign in again to continue.");
-  const response = await fetch(path, {
+  const controller=new AbortController();
+  const timer=window.setTimeout(()=>controller.abort(),20000);
+  const abort=()=>controller.abort();
+  if(init?.signal?.aborted)abort();else init?.signal?.addEventListener("abort",abort,{once:true});
+  let response:Response;
+  try{response = await fetch(path, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -11,9 +16,9 @@ export async function dealerFetch<T>(path: string, init?: RequestInit): Promise<
       ...(init?.headers || {}),
     },
     cache: "no-store",
-    signal: init?.signal || AbortSignal.timeout(20000),
-  });
-  const body = await response.json().catch(() => ({}));
+    signal:controller.signal,
+  });}catch(e){if(init?.signal?.aborted)throw e;throw new Error(controller.signal.aborted?"Request timed out. Check whether the change was saved before retrying.":"Connection interrupted. Check your connection and try again.");}finally{window.clearTimeout(timer);init?.signal?.removeEventListener("abort",abort);}
+  const body = await response.json().catch(()=>null);
   if (!response.ok) {
     const supplied = String(body?.error || body?.message || "").trim();
     if (supplied && !/^loadlink could not complete/i.test(supplied)) throw new Error(supplied);
@@ -24,6 +29,7 @@ export async function dealerFetch<T>(path: string, init?: RequestInit): Promise<
     if (response.status >= 500) throw new Error("LoadLink could not save this change right now. Your information is still on this screen; try again in a moment.");
     throw new Error("This action could not be completed. Check the required information and try again.");
   }
+  if(body===null||typeof body!=="object")throw new Error("LoadLink returned an unreadable response. Refresh before retrying.");
   return body as T;
 }
 
@@ -78,6 +84,7 @@ export function formatZar(value?: number | null) {
 export function relativeAge(value?: string | null) {
   if (!value) return "";
   const ms = Date.now() - new Date(value).getTime();
+  if(!Number.isFinite(ms))return "";
   const minutes = Math.max(0, Math.floor(ms / 60000));
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
