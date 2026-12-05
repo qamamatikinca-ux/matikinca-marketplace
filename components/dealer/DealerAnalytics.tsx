@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { dealerFetch } from "@/lib/dealer/client";
 import type { DealerAnalytics as AnalyticsType } from "@/lib/dealer/types";
-import { EmptyState, SectionHeading, Select, Surface } from "./ui";
+import { EmptyState, SecondaryButton, SectionHeading, Select, Surface } from "./ui";
 
 const empty: AnalyticsType = {
   range_days: 30,
@@ -36,15 +36,12 @@ function minutes(value: number | null) {
 export default function DealerAnalytics({ darkMode }: { darkMode: boolean }) {
   const [range, setRange] = useState("30");
   const [data, setData] = useState<AnalyticsType>(empty);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);const [error,setError]=useState("");const [revision,setRevision]=useState(0);
 
   useEffect(() => {
-    setLoading(true);
-    void dealerFetch<AnalyticsType>(`/api/dealer/analytics?days=${range}`)
-      .then(setData)
-      .catch(() => setData({ ...empty, range_days: Number(range) }))
-      .finally(() => setLoading(false));
-  }, [range]);
+    let active=true;const controller=new AbortController();setLoading(true);setError("");
+    void dealerFetch<AnalyticsType>(`/api/dealer/analytics?days=${range}`,{signal:controller.signal}).then(r=>{if(active)setData(r);}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Reports could not be loaded.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;controller.abort();};
+  }, [range,revision]);
 
   const conversion = data.totals.leads ? Math.round((data.totals.won / data.totals.leads) * 100) : 0;
   const enquiryRate = data.totals.vehicle_views ? Math.round((data.totals.enquiries / data.totals.vehicle_views) * 100) : 0;
@@ -70,7 +67,7 @@ export default function DealerAnalytics({ darkMode }: { darkMode: boolean }) {
         <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[.12em] text-[#a87900]">Dealer performance</p>
-            <h2 className="mt-1 text-2xl font-black tracking-[-.04em] sm:text-3xl">Know what is moving your showroom.</h2>
+            <h2 className="mt-1 text-2xl font-black tracking-[-.04em] sm:text-3xl">Performance reports</h2>
             <p className={`mt-2 max-w-2xl text-xs font-semibold leading-5 ${muted}`}>Real LoadLink traffic, buyer intent, response performance and stock engagement. No invented scores.</p>
           </div>
           <div className="w-full shrink-0 sm:w-36"><Select darkMode={darkMode} value={range} onChange={(event) => setRange(event.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></Select></div>
@@ -79,7 +76,7 @@ export default function DealerAnalytics({ darkMode }: { darkMode: boolean }) {
 
       {loading ? (
         <Surface darkMode={darkMode} className="px-5 py-16 text-center text-sm font-bold opacity-45">Loading dealership performance…</Surface>
-      ) : (
+      ) : error ? (<Surface darkMode={darkMode} className="p-4"><p role="alert" className="text-sm text-red-500">{error}</p><SecondaryButton darkMode={darkMode} className="mt-3" onClick={()=>setRevision(v=>v+1)}>Retry report</SecondaryButton></Surface>) : (
         <>
           <section className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Dealership analytics summary">
             {metrics.map(([label, value, detail]) => (
@@ -102,7 +99,7 @@ export default function DealerAnalytics({ darkMode }: { darkMode: boolean }) {
                       return (
                         <div key={day.date} className="group flex h-full min-w-0 flex-1 flex-col justify-end" title={`${day.date} · ${day.views} views · ${day.leads} leads · ${day.status_views} status views`}>
                           <div className="relative flex h-full items-end gap-[2px]">
-                            <span className="w-1/3 rounded-t bg-current opacity-20" style={{ height: `${Math.max(3, Math.round((day.views / maxDaily) * 100))}%` }} />
+                            <span className="w-1/3 rounded-t bg-current opacity-20" style={{ height: `${Math.max(day.views?3:0, Math.round((day.views / maxDaily) * 100))}%` }} />
                             <span className="w-1/3 rounded-t bg-[#f6b800]" style={{ height: `${Math.max(day.leads ? 4 : 0, Math.round((day.leads / maxDaily) * 100))}%` }} />
                             <span className="w-1/3 rounded-t bg-current opacity-45" style={{ height: `${Math.max(day.status_views ? 4 : 0, Math.round((day.status_views / maxDaily) * 100))}%` }} />
                           </div>
