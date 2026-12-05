@@ -123,3 +123,30 @@ html body main[data-dealer-status-release="dec05"] .ll-dealer-home-metrics butto
 html body main[data-dealer-status-release="dec05"] .ll-dealer-home-summary{border:0!important;background:transparent!important;padding:4px 0!important}
 @media(max-width:1023px){html body main[data-dealer-status-release="dec05"] .ll-dealer-native-tabs{grid-template-columns:repeat(6,minmax(0,1fr))!important;padding-inline:2px}html body main[data-dealer-status-release="dec05"] .ll-dealer-native-tabs button{font-size:11px!important;min-width:0!important}html body main[data-dealer-status-release="dec05"] .ll-dealer-native-tab-icon{width:36px!important}}
 @media(max-width:380px){html body main[data-dealer-status-release="dec05"] .ll-dealer-native-tabs button{font-size:10px!important}html body main[data-dealer-status-release="dec05"] .ll-dealer-status-home{flex-wrap:wrap}html body main[data-dealer-status-release="dec05"] .ll-dealer-status-home>[data-dealer-control]{width:100%}}
+
+/* Dec 05: task-first workspace. Keep marketing, marketplace and staff app styles separate. */
+html body main[data-dealer-status-release="dec05"] .ll-dealer-native-content{min-width:0;overflow-wrap:break-word}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-native-layout{gap:20px}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-home-v2{gap:14px}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-home-quick,html body main[data-dealer-status-release="dec05"] .ll-dealer-stock-create{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-native-header{border-bottom:1px solid var(--dc-border)!important}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-home-v2 .ll-dealer-home-metrics button{min-height:76px!important;padding:10px 12px!important}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-stock-state{display:inline-flex;align-items:center;gap:4px;font-size:12px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;line-height:1.45;color:var(--dc-muted)}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-stock-state:before{content:"";display:block;width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-stock-state:is([data-state="live"],[data-state="approved"],[data-state="available"]){color:#16734b}
+html body main[data-dealer-status-release="dec05"][data-theme="dark"] .ll-dealer-stock-state:is([data-state="live"],[data-state="approved"],[data-state="available"]){color:#71c89d}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-stock-state:is([data-state="pending"],[data-state="reserved"],[data-state="changes_required"]){color:#926300}
+html body main[data-dealer-status-release="dec05"][data-theme="dark"] .ll-dealer-stock-state:is([data-state="pending"],[data-state="reserved"],[data-state="changes_required"]){color:#f6cf6d}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-stock-state[data-state="rejected"]{color:#b91c1c}
+html body main[data-dealer-status-release="dec05"][data-theme="dark"] .ll-dealer-stock-state[data-state="rejected"]{color:#fca5a5}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-surface :is(h1,h2,h3){overflow-wrap:break-word}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-surface :is(p,span,div)[class~="opacity-45"],html body main[data-dealer-status-release="dec05"] .ll-dealer-surface :is(p,span,div)[class~="opacity-50"]{opacity:.78}
+html body main[data-dealer-status-release="dec05"] [role="alert"]{overflow-wrap:anywhere}
+html body main[data-dealer-status-release="dec05"] [role="dialog"]{overscroll-behavior:contain}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-native-content :is(button,a)[data-dealer-control]{min-height:48px!important}
+@media(max-width:1023px){
+html body main[data-dealer-status-release="dec05"] .ll-dealer-native-layout{padding-inline:12px}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-home-v2 .ll-dealer-directory-grid{grid-template-columns:minmax(0,1fr)}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-directory-label{font-size:14px!important}
+html body main[data-dealer-status-release="dec05"] .ll-dealer-native-content .ll-dealer-native-filters{grid-template-columns:minmax(0,1fr) minmax(85px,auto)}
+}
