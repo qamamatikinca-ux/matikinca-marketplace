@@ -48,11 +48,11 @@ export default function DealerShell({darkMode,toggleTheme,profile,context,sectio
  const activeClass=darkMode?"bg-[#f6b800]/15 text-[#ffd25b]":"bg-[#fff1cb] text-[#725000]";
  const adminName=account.profile.full_name||profile.name||"Your account";
  function navigationRow(item:{id:DealerSection;label:string;description:string},detail=false){return <button key={item.id} type="button" onClick={()=>go(item.id)} aria-current={section===item.id?"page":undefined} className={"ll-dealer-native-row "+(section===item.id?activeClass:"")}><Icon name={item.id} active={section===item.id}/><span className="min-w-0 flex-1"><strong>{item.label}</strong>{detail?<small>{item.description}</small>:null}</span>{!can(item.id)?<span className="text-xs opacity-65">Access</span>:null}{detail?<Chevron/>:null}</button>;}
- return <main data-loadlink-dealer-native="true" data-loadlink-dealer-design="dec04-polish" data-dealer-status-release="dec05" data-theme={darkMode?"dark":"light"} className={`min-h-screen ${darkMode?"bg-[#090909] text-white":"bg-[#f6f7f8] text-[#171717]"}`}>
+ return <main data-loadlink-dealer-native="true" data-loadlink-dealer-design="dec04-polish" data-dealer-status-release="dec05" data-dealer-clean="true" data-theme={darkMode?"dark":"light"} className={`min-h-screen ${darkMode?"bg-[#090909] text-white":"bg-[#f6f7f8] text-[#171717]"}`}>
   <header className={`ll-dealer-native-header ${surface}`}>
    <div className="ll-dealer-native-header-inner">
     <Link href="/" aria-label="Return to LoadLink marketplace" className="ll-dealer-native-logo"><LoadLinkLogo theme={darkMode?"dark":"light"} showGlow={false}/></Link>
-    <span className="ll-dealer-native-header-title">Dealer Centre<span className="hidden lg:inline"> / {title}</span></span>
+    <span className="ll-dealer-native-header-title">Dealership Centre</span>
     <div className="ll-dealer-native-header-actions">
      <button type="button" className="ll-dealer-native-icon" aria-label="Search dealership" aria-expanded={searchOpen} onClick={()=>setSearchOpen(v=>!v)}><SearchIcon/></button>
      <Link href="/notifications" aria-label="Notifications" className="ll-dealer-native-icon"><BellIcon/></Link>
@@ -68,8 +68,8 @@ export default function DealerShell({darkMode,toggleTheme,profile,context,sectio
     <button type="button" onClick={openMenu} className="ll-dealer-native-row"><MenuIcon/><span className="flex-1">Account & preferences</span><Chevron/></button>
    </aside>
    <div className="ll-dealer-native-content" data-dealer-section={section}>
-    {action?<div className="ll-dealer-native-attention" role="status"><span>{action.text}</span><button type="button" onClick={()=>go(action.section)}>Review <Chevron/></button></div>:null}
-    {section!=="overview"?<div className="ll-dealer-section-context"><button type="button" onClick={()=>go("overview")} aria-label="Back to dealer home">Home</button><Chevron/><span>{title}</span></div>:null}
+    {action&&(section==="overview"||section==="billing"||section==="verification"||section==="support")?<div className="ll-dealer-native-attention" role="status"><span>{action.text}</span><button type="button" onClick={()=>go(action.section)}>Review <Chevron/></button></div>:null}
+
     {children}
    </div>
   </div>
@@ -79,8 +79,8 @@ export default function DealerShell({darkMode,toggleTheme,profile,context,sectio
     <div className="ll-dealer-native-dialog-header"><h2 id="dealer-menu-title">All tools</h2><button type="button" className="ll-dealer-native-icon" aria-label="Close tools" onClick={()=>menu.current?.close()}><CloseIcon/></button></div>
     <div className="ll-dealer-native-business"><span className="ll-dealer-native-avatar">{account.profile.avatar_url?<LoadLinkImage src={account.profile.avatar_url} alt="" className="h-full w-full object-cover"/>:adminName.slice(0,2).toUpperCase()}</span><div className="min-w-0"><strong className="block truncate">{profile.name}</strong><p className="mt-1 text-xs opacity-65">{adminName} · {context.role.replaceAll("_"," ")}</p></div></div>
     <div className="ll-dealer-native-menu">
-     <section><h2>Daily work</h2>{mainTabs.map(item=>navigationRow(item,true))}</section>
-     {groups.map(group=><section key={group.label}><h2>{group.label}</h2>{group.items.map(item=>navigationRow(item,true))}</section>)}
+     <section><h2>Daily work</h2>{mainTabs.map(item=>navigationRow(item))}</section>
+     {groups.map(group=><section key={group.label}><h2>{group.label}</h2>{group.items.map(item=>navigationRow(item))}</section>)}
      <section><h2>Account</h2><button type="button" onClick={toggleTheme} className="ll-dealer-native-row" aria-pressed={darkMode}><ThemeIcon/><span className="flex-1">Dark mode</span><span>{darkMode?"On":"Off"}</span></button><Link href="/account/settings" className="ll-dealer-native-row"><Icon name="settings"/><span className="flex-1">Account settings</span><Chevron/></Link><Link href="/" className="ll-dealer-native-row"><Icon name="overview"/><span className="flex-1">Back to marketplace</span><Chevron/></Link><button type="button" disabled={signingOut} onClick={()=>void signOut()} className="ll-dealer-native-row"><span className="text-red-500">{signingOut?"Signing out…":"Sign out"}</span></button>{signOutError?<p role="alert" className="p-3 text-sm text-red-500">{signOutError}</p>:null}</section>
     </div>
    </div>
