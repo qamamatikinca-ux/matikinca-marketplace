@@ -20,7 +20,7 @@ export default function DealerSalesTools({ darkMode, selectedLead, inventory, al
   const [appointmentOpen, setAppointmentOpen] = useState(false);
   const [tradeOpen, setTradeOpen] = useState(false);
   const [message, setMessage] = useState("");
-  const loadSeq=useRef(0);const actionLock=useRef(false);const [busy,setBusy]=useState(false);const [financeState,setFinanceState]=useState<string>(selectedLead?.finance_status||"not_required");
+  const loadSeq=useRef(0);const actionLock=useRef(false);const [busy,setBusy]=useState(false);const [financeState,setFinanceState]=useState<string>(selectedLead?.finance_status||(selectedLead?.finance_required?"documents_needed":"not_required"));
   async function runAction(work:()=>Promise<void>){if(actionLock.current||tradeLock.current)return;actionLock.current=true;setBusy(true);setMessage("");try{await work();}catch(e){setMessage(e instanceof Error?e.message:"Could not save the change.");}finally{actionLock.current=false;setBusy(false);}}const tradeLock=useRef(false);const [tradeSaving,setTradeSaving]=useState(false);
   const [quoteForm, setQuoteForm] = useState({ listing_id: selectedLead?.listing_id || "", vehicle_price: "", fees: "0", extras: "0", trade_in: "0", expires_at: "", notes: "" });
   const [appointmentForm, setAppointmentForm] = useState({ listing_id: selectedLead?.listing_id || "", starts_at: "", ends_at: "", location: "", notes: "" });
@@ -72,13 +72,13 @@ export default function DealerSalesTools({ darkMode, selectedLead, inventory, al
   async function appointmentStatus(id: string, status: "scheduled" | "completed" | "cancelled" | "no_show") {await runAction(async()=>{await dealerFetch("/api/dealer/appointments", { method: "POST", body: JSON.stringify({ action: "status", appointment_id: id, status }) });await load();setMessage("Saved.");});}
   async function tradeInStatus(id: string, status: DealerTradeIn["status"]) {await runAction(async()=>{await dealerFetch("/api/dealer/trade-ins", { method: "POST", body: JSON.stringify({ action: "status", trade_in_id: id, status }) });await load();setMessage("Saved.");});}
   async function shareQuote(id: string) {
-    setMessage("");
+    if(actionLock.current||tradeLock.current)return;actionLock.current=true;setBusy(true);setMessage("");
     try {
       const result = await dealerFetch<{ share_token: string }>("/api/dealer/quotes", { method: "POST", body: JSON.stringify({ action: "share", quote_id: id }) });
       const url = `${window.location.origin}/dealer/quote/share/${result.share_token}`;
-      if (navigator.share) { try { await navigator.share({ title: "LoadLink vehicle quote", url }); await load(); return; } catch {} }
+      if(navigator.share){try{await navigator.share({title:"LoadLink vehicle quote",url});await load();return;}catch(e){if(e instanceof DOMException&&e.name==="AbortError")return;}}
       await navigator.clipboard.writeText(url); setMessage("Quote link copied."); await load();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Quote link could not be created."); }
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Quote link could not be created."); }finally{actionLock.current=false;setBusy(false);}
   }
 
   if (!selectedLead) return <Surface darkMode={darkMode} className="overflow-hidden"><EmptyState title="Select a lead" detail="Quotes, viewings, trade-ins and sales actions appear here when you open a lead." /></Surface>;
@@ -87,7 +87,7 @@ export default function DealerSalesTools({ darkMode, selectedLead, inventory, al
     <Surface darkMode={darkMode} className="p-4 sm:p-5">
       <SectionHeading title={selectedLead.customer_name || "Lead"} detail={`${selectedLead.listing_title || "No vehicle selected"} · ${selectedLead.source}`} />
       <div className="ll-dealer-equal-actions mt-4"><PrimaryButton type="button" disabled={busy||tradeSaving} onClick={() => {setMessage("");setQuoteOpen(true);}}>Create quote</PrimaryButton><SecondaryButton darkMode={darkMode} type="button" disabled={busy||tradeSaving} onClick={() => {setMessage("");setAppointmentOpen(true);}}>Book viewing</SecondaryButton><SecondaryButton darkMode={darkMode} type="button" disabled={busy||tradeSaving} onClick={() => {setMessage("");setTradeOpen(true);}}>Capture trade-in</SecondaryButton>{selectedLead.customer_phone ? <a className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-black ${darkMode ? "border-white/14" : "border-black/10"}`} data-dealer-control="secondary" href={`tel:${selectedLead.customer_phone}`}>Call</a> : null}{selectedLead.customer_phone ? <a className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-black ${darkMode ? "border-white/14" : "border-black/10"}`} data-dealer-control="secondary" href={`https://wa.me/${selectedLead.customer_phone.replace(/\D/g,"").replace(/^0/,"27")}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}</div>
-      <div className="mt-4 max-w-sm"><label className="text-xs font-black">Finance<Select darkMode={darkMode} className="mt-1" value={selectedLead.finance_status || (selectedLead.finance_required ? "documents_needed" : "not_required")} onChange={(e) => void finance(e.target.value)}>{FINANCE.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</Select></label></div>
+      <div className="mt-4 max-w-sm"><label className="text-xs font-black">Finance<Select darkMode={darkMode} className="mt-1" value={financeState} disabled={busy||tradeSaving} onChange={(e) => void finance(e.target.value)}>{FINANCE.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</Select></label></div>
       <details className="mt-4 border-t border-current/10 pt-3"><summary className="cursor-pointer text-sm font-semibold">Quick reply templates</summary><SalesTemplates lead={selectedLead} inventory={inventory} darkMode={darkMode}/></details>
       {message ? <p className="mt-3 text-sm font-bold text-red-500">{message}</p> : null}
     </Surface>
