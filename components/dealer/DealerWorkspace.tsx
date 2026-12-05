@@ -84,7 +84,7 @@ export default function DealerWorkspace() {
         dealerFetch<{context:DealerWorkspaceState|null;profile:DealerProfile|null}>("/api/dealer/context"),
       ]);
       if(contextRef.current?.dealership_id!==scope)return;
-      if(latestContext.status==="fulfilled"){const next=latestContext.value.context;if(!next||next.dealership_id!==scope){contextRef.current=null;setContext(null);setProfile(null);setError("Your dealership access changed. Reload to continue.");return;}contextRef.current=next;setContext(next);if(latestContext.value.profile)setProfile(old=>old?{...old,...latestContext.value.profile}:latestContext.value.profile);}
+      if(latestContext.status==="fulfilled"){const next=latestContext.value.context;if(!next||next.dealership_id!==scope){contextRef.current=null;setContext(null);setProfile(null);setSummary(emptySummary);setHasSummary(false);setLeads([]);setInventory([]);setAppointments([]);setStaff([]);setInsights([]);setError("Your dealership access changed. Reload to continue.");return;}contextRef.current=next;setContext(next);if(latestContext.value.profile){const incoming=latestContext.value.profile;setProfile(old=>old&&JSON.stringify(old)===JSON.stringify(incoming)?old:incoming);}}
       if (summaryData.status === "fulfilled") {setSummary(summaryData.value);setHasSummary(true);setUpdatedAt(new Date().toISOString());}
       setFailedAreas([summaryData,intelligence,leadData,inventoryData,appointmentData,teamData,latestContext].flatMap((result,index)=>result.status==="rejected"?[["Summary","Briefing","Leads","Inventory","Appointments","Team","Account access"][index]]:[]));
       if (intelligence.status === "fulfilled") setInsights(intelligence.value.items || []);
