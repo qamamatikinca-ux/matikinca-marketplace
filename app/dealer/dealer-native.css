@@ -197,3 +197,39 @@ html body main[data-dealer-clean="true"] .ll-dealer-native-layout{padding:24px 2
 html body main[data-dealer-clean="true"] .ll-clean-stock-toolbar{padding:0}
 html body main[data-dealer-clean="true"] .ll-clean-desktop-stock .ll-clean-stock-photo{width:64px;height:48px}
 }
+
+/* Showroom and route loading — flat, readable and theme-aware. */
+html body main[data-dealer-clean="true"] .ll-showroom{max-width:760px;margin:0 auto;display:grid;gap:20px;padding-bottom:16px}
+html body main[data-dealer-clean="true"] .ll-showroom-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+html body main[data-dealer-clean="true"] .ll-showroom-heading h1{font-size:25px!important;line-height:1.25!important;font-weight:700!important;letter-spacing:-.025em!important}
+html body main[data-dealer-clean="true"] :is(.ll-showroom-heading p,.ll-showroom-muted,.ll-showroom-identity p){font-size:13px;line-height:1.5;color:var(--dc-muted);margin-top:3px}
+html body main[data-dealer-clean="true"] .ll-showroom-cover{height:clamp(110px,30vw,220px);border-radius:10px;overflow:hidden;background:var(--dc-surface);border:1px solid var(--dc-border)}
+html body main[data-dealer-clean="true"] .ll-showroom-identity{display:flex;align-items:center;gap:14px;margin-top:12px}
+html body main[data-dealer-clean="true"] .ll-showroom-avatar{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;overflow:hidden;border:1px solid var(--dc-border);background:var(--dc-surface);font-weight:600;flex:none}
+html body main[data-dealer-clean="true"] .ll-showroom-identity h2{font-size:20px!important;font-weight:700!important;line-height:1.3;overflow-wrap:anywhere}
+html body main[data-dealer-clean="true"] .ll-showroom-bio{margin-top:12px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+html body main[data-dealer-clean="true"] .ll-showroom-fields{display:grid;gap:16px}
+html body main[data-dealer-clean="true"] .ll-showroom-field{display:grid;gap:6px;font-size:14px;font-weight:600}
+html body main[data-dealer-clean="true"] .ll-showroom-field :is(input,textarea){font-weight:400!important}
+html body main[data-dealer-clean="true"] .ll-showroom-day{display:grid;gap:8px;padding:8px 0 14px;border-bottom:1px solid var(--dc-border)}
+html body main[data-dealer-clean="true"] .ll-showroom-day>label,html body main[data-dealer-clean="true"] .ll-showroom-visibility>label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+html body main[data-dealer-clean="true"] .ll-showroom-switch{display:flex;align-items:center;gap:8px}
+html body main[data-dealer-clean="true"] .ll-showroom :is(.ll-showroom-switch,.ll-showroom-visibility) input[type="checkbox"]{accent-color:#f6b800;width:20px;height:20px;flex:none}
+html body main[data-dealer-clean="true"] .ll-showroom-times{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;font-size:13px}
+html body main[data-dealer-clean="true"] .ll-showroom-times input{min-width:0;padding-inline:8px!important}
+html body main[data-dealer-clean="true"] .ll-showroom-visibility{padding:14px 0;border-top:1px solid var(--dc-border);border-bottom:1px solid var(--dc-border)}
+html body main[data-dealer-clean="true"] .ll-showroom-visibility small{display:block;font-size:12px;color:var(--dc-muted);margin-top:4px;font-weight:400}
+html body main[data-dealer-clean="true"] .ll-showroom-error{font-size:14px;color:#b91c1c;padding:12px 0;overflow-wrap:anywhere}
+html body main[data-dealer-clean="true"][data-theme="dark"] .ll-showroom-error{color:#fca5a5}
+html body .ll-dealer-loading{display:grid;place-items:center;min-height:100dvh;background:#fff;color:#171717;padding:24px;box-sizing:border-box}
+html body .ll-dealer-loading[data-loading-theme="dark"],html[data-loadlink-theme="dark"] body .ll-dealer-loading[data-loading-theme="auto"]{background:#101010;color:#f5f5f5}
+html body .ll-dealer-loading-body{width:min(280px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
+html body .ll-dealer-loading-logo{width:180px!important;max-width:100%;display:block}
+html body .ll-dealer-loading-logo img{width:100%!important;height:auto!important}
+html body .ll-dealer-loading-track{width:112px;height:3px;background:rgba(128,128,128,.24);border-radius:4px;overflow:hidden}
+html body .ll-dealer-loading-track span{display:block;width:42%;height:100%;border-radius:4px;background:#f6b800;animation:ll-dealer-loading-slide 1.35s ease-in-out infinite}
+@keyframes ll-dealer-loading-slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+html body .ll-dealer-loading-body p{font-size:13px;line-height:1.5;opacity:.78;overflow-wrap:anywhere}
+html body .ll-dealer-loading-body h1{font-size:19px;font-weight:650;line-height:1.3}
+html body .ll-dealer-loading-body button{min-height:48px!important;border-radius:10px!important;background:#f6b800!important;color:#111!important;padding:0 24px!important;font-size:14px!important;font-weight:600!important;border:0!important;box-shadow:none!important}
+@media(prefers-reduced-motion:reduce){html body .ll-dealer-loading-track span{animation:none;transform:translateX(70%)}}
