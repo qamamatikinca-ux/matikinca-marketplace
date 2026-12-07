@@ -339,7 +339,7 @@ begin
     update public.job_listings set dealer_entitlement_paused=true,lifecycle_status='paused',updated_at=now() where dealership_id=d and lifecycle_status='live';
   elsif st in ('active','past_due','grace_period') then
     update public.dealership_profiles set showroom_status=case when showroom_status='hidden' and showroom_status_before_billing_hold='live' and verification_status='approved' and platform_status='active' then 'live' when showroom_status='hidden' and verification_status='approved' then 'ready' else showroom_status end,is_public=case when showroom_status_before_billing_hold='live' and verification_status='approved' and platform_status='active' then true else is_public end,showroom_status_before_billing_hold=null,updated_at=now() where id=d;
-    update public.dealership_profiles p set showroom_status='live',is_public=true,updated_at=now() where p.id=d and p.verification_status='approved' and p.platform_status='active' and p.showroom_status='ready' and exists(select 1 from public.dealership_verification v where v.dealership_id=d and v.business_details is not null and v.status='approved');
+
     update public.job_listings set lifecycle_status='live',dealer_entitlement_paused=false,updated_at=now() where dealership_id=d and dealer_entitlement_paused=true and moderation_status='approved' and stock_status='available';
   end if;
   return new;
@@ -362,10 +362,12 @@ begin
    new.showroom_status:=case when eligible and new.platform_status='active' then 'live' else 'ready' end;
    new.is_public:=eligible and new.platform_status='active';
    new.approved_at:=now();
+   if business_app and not eligible and new.platform_status='active' then new.showroom_status_before_billing_hold:='live';end if;
  elsif new.verification_status<>'approved' or new.platform_status<>'active' or not eligible then
    new.is_public:=false;
    if new.showroom_status='live' then new.showroom_status:=case when new.verification_status='approved' then 'ready' else 'draft' end; end if;
  elsif new.is_public then new.showroom_status:='live';
+ elsif new.showroom_status='live' then new.showroom_status:='ready';
  end if;
  new.verified:=new.verification_status='approved';
  new.public_visible:=new.is_public and new.showroom_status='live' and new.verified and new.platform_status='active' and eligible;
@@ -449,14 +451,14 @@ begin
  elsif p_status='suspended' then d.platform_status:='suspended';d.is_public:=false;
  elsif p_status='rejected' then d.verification_status:='rejected';d.is_public:=false;
  elsif p_status='pending' then d.verification_status:='submitted';d.is_public:=false; end if;
- if p_visible is not null then d.is_public:=p_visible; end if;
+ if p_visible is not null then d.is_public:=p_visible; if not p_visible then d.showroom_status_before_billing_hold:=null;end if;end if;
  if d.is_public and not public.loadlink_user_has_dealer_subscription(d.owner_user_id) then
    if p_visible is true then raise exception 'DEALERSHIP_PACKAGE_NOT_ACTIVE'; end if;
    d.is_public:=false;
  end if;
  if d.is_public and (d.verification_status<>'approved' or d.platform_status<>'active') then raise exception 'DEALERSHIP_NOT_READY'; end if;
  if d.is_public and exists(select 1 from public.user_moderation_profiles m where m.user_id=d.owner_user_id and (m.status='blocked' or (m.status='suspended' and (m.suspended_until is null or m.suspended_until>now())))) then raise exception 'DEALERSHIP_ACCOUNT_RESTRICTED'; end if;
- update public.dealership_profiles set verification_status=d.verification_status,platform_status=d.platform_status,is_public=d.is_public,updated_at=now() where id=p_id returning * into d;
+ update public.dealership_profiles set verification_status=d.verification_status,platform_status=d.platform_status,is_public=d.is_public,showroom_status_before_billing_hold=d.showroom_status_before_billing_hold,updated_at=now() where id=p_id returning * into d;
  v_status:=case when d.platform_status in ('suspended','blocked') then 'suspended' when d.verification_status='approved' then 'approved' when d.verification_status='rejected' then 'rejected' else 'pending' end;
  insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url,metadata)
  values(d.owner_user_id,'dealership_'||coalesce(p_status,'visibility'),'Dealership account updated','The LoadLink team updated '||d.name||'.','dealership',p_id,'/dealer',jsonb_build_object('status',v_status,'public_visible',d.is_public));
