@@ -1,7 +1,7 @@
 "use client";
 import ListingHeart from "@/components/ListingHeart";
 import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import Link from "next/link";
 import LoadLinkImage from "@/components/LoadLinkImage";
 import ListingReportDialog from "@/components/ListingReportDialog";
@@ -46,6 +46,7 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
  const account=useLoadLinkAccount();const isOwner=Boolean(account.user?.id&&row.user_id===account.user.id);const canAct=account.ready&&!isOwner;
  const [reportOpen,setReportOpen]=useState(false);
  const [applyOpen,setApplyOpen]=useState(false);
+ useEffect(()=>{if(!canAct||!account.user)return;const url=new URL(window.location.href);if(url.searchParams.get("apply")===row.id){setApplyOpen(true);url.searchParams.delete("apply");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);}},[canAct,account.user?.id,row.id]);
  const [photo,setPhoto]=useState(0);
  const photos=row.photos||[];
  const requested=field(String(row.description||""),"Vehicle needed");
@@ -68,7 +69,7 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
       <button type="button" onClick={()=>setPhoto(i=>(i+photos.length-1)%photos.length)} className="h-9 w-9 rounded-full bg-black/75 text-white" aria-label="Previous contract photo">‹</button>
       <button type="button" onClick={()=>setPhoto(i=>(i+1)%photos.length)} className="h-9 w-9 rounded-full bg-black/75 text-white" aria-label="Next contract photo">›</button>
     </div>:null}
-   <span className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-xs font-black text-white">{photos.length||1} photo{photos.length===1?"":"s"}</span>
+   <span className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-xs font-black text-white">{photos.length||1} photo{(photos.length||1)===1?"":"s"}</span>
   </div>
   <div className="p-5 sm:p-6">
    <p className="text-3xl font-bold tracking-[-.04em]">{formatRate(row.rate)}</p>
@@ -96,7 +97,7 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
     </div>
    </details>
    {canAct?<button type="button" onClick={()=>setApplyOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-center text-sm font-black text-black">Apply with LoadLink profile</button>:isOwner?<Link href="/my-posts" className="mt-3 flex min-h-12 items-center justify-center rounded-xl border border-current/15 text-sm font-semibold">Manage post</Link>:null}
-   <div className={`mt-4 grid grid-cols-2 overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
+   <div className={`mt-4 grid ${canAct?"grid-cols-2":"grid-cols-1"} overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
     <button type="button" onClick={()=>void share()} className={`flex min-h-12 items-center justify-center border-r text-xs font-black uppercase ${darkMode?"border-white/10":"border-black/10"}`}>Share</button>
     {canAct?<button type="button" onClick={()=>setReportOpen(true)} className="min-h-12 text-xs font-black uppercase text-red-500">Report</button>:null}
    </div>
