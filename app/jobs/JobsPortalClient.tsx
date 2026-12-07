@@ -16,7 +16,7 @@ import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import LoadLinkSiteFooter20260822 from "@/components/LoadLinkSiteFooter20260822";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import HomeLogoLink from "@/components/HomeLogoLink";
 import SiteMenu from "@/components/SiteMenu";
 import LoadLinkLoading from "@/components/LoadLinkLoading";
@@ -346,6 +346,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const [sharedJobs, setSharedJobs] = useState<JobListing[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [loadingJobs, setLoadingJobs] = useState(true);
+  const requestSequence=useRef(0);
   const [galleryJob, setGalleryJob] = useState<JobListing | null>(null);
   const account=useLoadLinkAccount();
   const [ownedJobs, setOwnedJobs] = useState<Record<string, string>>({});
@@ -358,13 +359,14 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const [sortMode, setSortMode] = useState<JobSortMode>("newest");
 
   async function fetchJobs() {
+    const sequence=++requestSequence.current;
     setLoadError("");
     setLoadingJobs(true);
 
     try {
       const response = await fetch("/api/job-listings", {
         method: "GET",
-        cache: "default",
+        cache: "no-store",
       });
       const payload = await response.json();
 
@@ -386,12 +388,11 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
         });
       }
 
-      setSharedJobs(rows.map((row) => mapJobRow(row, verifiedUsers)));
+      if(sequence===requestSequence.current)setSharedJobs(rows.map((row) => mapJobRow(row, verifiedUsers)));
     } catch (error) {
-      setSharedJobs([]);
-      setLoadError(error instanceof Error ? error.message : "Listings could not load.");
+      if(sequence===requestSequence.current)setLoadError(error instanceof Error ? error.message : "Listings could not load.");
     } finally {
-      setLoadingJobs(false);
+      if(sequence===requestSequence.current)setLoadingJobs(false);
     }
   }
 
@@ -603,7 +604,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     fetchJobs();
   }
 
-  const portalRailJobs = useMemo(() => matchingJobs.filter((job) => job.sponsored || ["pro", "dealer"].includes(job.packageType || "")).slice(0, 8), [matchingJobs]);
+  const portalRailJobs = useMemo(() => matchingJobs.filter((job) => job.sponsored).slice(0, 8), [matchingJobs]);
 
   const portalCopy = portalFilter === "contract"
     ? { title: "Find logistics contracts", description: "Browse posted transport, construction, mining, farming and recurring delivery contracts.", searchButton: "Search contracts", listLabel: "Post contract", listHref: "/jobs/list?mode=contract", results: "Available contracts" }
@@ -712,7 +713,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
         {!driverCategory && loadError ? <div className="mb-5 border border-red-500/40 bg-red-500/10 p-4 text-sm font-bold text-red-600">{loadError}</div> : null}
 
         <div className="grid gap-5">
-          {driverCategory ? <DriverVacancyResults term="job" keyword={keyword} city={city} darkMode={darkMode} /> : loadingJobs ? <ListingSkeletons darkMode={darkMode} /> : matchingJobs.length > 0 ? (
+          {driverCategory ? <DriverVacancyResults term="job" keyword={keyword} city={city} darkMode={darkMode} /> : loadingJobs&&!sharedJobs.length ? <ListingSkeletons darkMode={darkMode} /> : matchingJobs.length > 0 ? (
             paginatedJobs.map((job) => (
               <JobCard
                 key={job.id}
@@ -756,7 +757,7 @@ function FeaturedJobsRail({ jobs, darkMode, onOpen }: { jobs: JobListing[]; dark
     <section data-loadlink-promoted-rail="true" className={`border-b px-5 py-8 md:px-12 ${darkMode ? "border-white/10 bg-black text-white" : "border-black/10 bg-[#f8f8f7] text-black"}`}>
       <div className="mx-auto max-w-5xl">
         <h2 className="text-3xl font-black tracking-[-.04em]">Promoted listings</h2>
-        <div data-loadlink-swipe-dots="true" className="no-scrollbar mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
+        <div data-loadlink-swipe-dots="true" className="relative no-scrollbar mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
           {jobs.map((job) => (
             <button key={job.id} type="button" onClick={() => onOpen(job)} data-loadlink-promoted-card="true" className={`w-[84vw] max-w-[390px] shrink-0 snap-start overflow-hidden rounded-2xl border text-left sm:w-[46vw] sm:max-w-[420px] ${darkMode ? "border-white/10 bg-[#0b0b0b] text-white" : "border-black/10 bg-white text-[#151515]"}`}>
               <div className="relative aspect-[16/9] bg-black">
