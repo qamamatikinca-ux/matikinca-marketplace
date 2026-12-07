@@ -93,8 +93,8 @@ export default function FollowingPage({ initialView = "following" }: { initialVi
 
   const dealerById = useMemo(() => new Map(dealers.map((d) => [d.id, d])), [dealers]);
   const followedIds = useMemo(() => new Set(dealers.map((d) => d.id)), [dealers]);
-  const matched = useMemo(() => { const q = locationQuery.trim().toLowerCase(); return discoverDealers.filter((d) => !followedIds.has(d.id) && (!q || `${d.name} ${d.physical_location || ""} ${d.short_bio || ""}`.toLowerCase().includes(q))); }, [discoverDealers, followedIds, locationQuery]);
-  const fallback = useMemo(() => discoverDealers.filter((d) => !followedIds.has(d.id)).slice(0, 12), [discoverDealers, followedIds]);
+  const matched = useMemo(() => { const q = locationQuery.trim().toLowerCase(); return discoverDealers.filter((d) => (!q || `${d.name} ${d.physical_location || ""} ${d.short_bio || ""}`.toLowerCase().includes(q))); }, [discoverDealers, locationQuery]);
+  const fallback = useMemo(() => discoverDealers.slice(0, 12), [discoverDealers]);
   const discoveryRows = discoveryLoading || discoveryError ? [] : matched.length ? matched : fallback;
   const fallbackMode = Boolean(locationQuery.trim() && !matched.length);
   const muted = darkMode ? "text-white/52" : "text-black/52";
