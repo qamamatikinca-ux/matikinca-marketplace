@@ -51,27 +51,29 @@ export default function PosterTransportPriceGuide({
   return <section data-loadlink-post-price-guide="true" className="min-w-0 border-t border-current/10 pt-3">
     <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}
       className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
-      <span><strong className="block text-sm font-semibold">Automatic price determination</strong>
+      <span><strong className="block text-sm font-semibold">Estimate transport rate</strong>
         <span role="status" aria-live="polite" className="mt-1 block text-xs opacity-75">
           {estimate ? `Suggested rate: ${formatZar(estimate.suggestedRate)} per trip`
-            : "Enter actual trip distance and operating costs. The estimate updates automatically."}
+            : "Calculate from your trip distance and costs."}
         </span>
       </span>
       <span className="text-base opacity-65" aria-hidden="true">{expanded?"−":"+"}</span>
     </button>
     {expanded?<div className="min-w-0 pb-3 pt-4">
-      <p className="mb-4 text-xs leading-5 opacity-70">The estimate recalculates automatically from the figures below. No price-check button is required.</p>
+      
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         {field("loadedKm","Loaded distance (km)","Required")}
-        {field("emptyKm","Empty or return distance (km)","0")}
         {field("litresPer100Km","Fuel consumption (L/100 km)","Required")}
         {field("dieselRandPerLitre","Diesel price (R/L)","Required")}
+        {field("emptyKm","Return / empty distance (km)","0")}
+      </div>
+      <details className="mt-3 text-sm"><summary className="cursor-pointer py-2 font-semibold">Additional costs and profit margin</summary><div className="grid min-w-0 gap-3 sm:grid-cols-2">
         {field("tolls","Tolls (R)","0")}
         {field("driverExpenses","Driver expenses (R)","0")}
         {field("maintenanceRandPerKm","Maintenance (R/km)","0")}
         {field("otherCosts","Other operating costs (R)","0")}
         {field("targetMarginPercent","Target profit margin (%)","15")}
-      </div>
+      </div></details>
       {contract?<div className="mt-4 border-t border-current/10 pt-4">
         <p className="mb-3 text-xs font-semibold">Contract schedule · optional</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -98,7 +100,7 @@ export default function PosterTransportPriceGuide({
           <p><strong>Projected full contract: {formatZar(contractSpend.contractTotal)}</strong></p>
         </div>:null}
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={()=>onUseRate(`R${estimate.suggestedRate.toFixed(2)}${contract?" per trip":""}`)}
+          <button type="button" onClick={()=>onUseRate(`R${estimate.suggestedRate.toFixed(2)} per trip`)}
             className="min-h-10 rounded-lg bg-[#f6b800] px-4 text-xs font-semibold text-black">
             Use per-trip rate
           </button>
