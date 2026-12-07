@@ -13,7 +13,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import SubmissionSuccess from "@/components/SubmissionSuccess";
 import { supabase } from "@/lib/supabaseClient";
-import { isAuthenticatedUser, loginHref } from "@/lib/auth";
+import { isAuthenticatedUser, loginHref, safeNextPath } from "@/lib/auth";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 
 type Step = "details" | "documents" | "done";
@@ -24,7 +24,8 @@ export default function VerifyPage() {
   const [accountCheck,setAccountCheck]=useState<"loading"|"guest"|"ready"|"verified"|"pending"|"unavailable"|"error">("loading");
   const [retry,setRetry]=useState(0);
   const [returnTo,setReturnTo]=useState("/");
-  useEffect(()=>{const path=new URLSearchParams(window.location.search).get("return");if(path&&/^\/(?:list-your-vehicle|jobs|contracts|messages|dealer|packages|trade-ins)(?:[/?#]|$)/.test(path)&&!path.includes("\\"))setReturnTo(path);},[]);
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);const path=safeNextPath(params.get("return")||params.get("next")||params.get("returnTo"));if(!/^\/(?:verify|login|signup|auth)(?:[/?#]|$)/.test(path))setReturnTo(path);},[]);
+  const continueLabel=returnTo.startsWith("/jobs/list")?"Continue posting job":returnTo.startsWith("/contracts/post")?"Continue posting contract":returnTo.startsWith("/list-your-vehicle")?"Continue listing vehicle":returnTo.startsWith("/dealer")?"Continue dealership setup":returnTo.startsWith("/messages")?"Return to messages":returnTo==="/"?"Continue browsing":"Continue where you left off";
   const [phone,setPhone]=useState("");
   const [lockedName,setLockedName]=useState(false);const [lockedPhone,setLockedPhone]=useState(false);
   const [confirmed,setConfirmed]=useState(false);
@@ -58,7 +59,7 @@ export default function VerifyPage() {
         if(identity.data?.legal_name){setFullName(String(identity.data.legal_name));setLockedName(true);}
         setLockedPhone(identity.data?.contact_locked===true);
         setPhone(String(identity.data?.contact_number||profile.data?.phone||"").replace(/^\+27/,"0").replace(/\D/g,"").slice(0,10));
-        setMessage(result.data?.rejection_reason||"");
+        setMessage(result.data?.rejection_reason?.includes("previous submission has been closed")?"Please resubmit your documents.":result.data?.rejection_reason||"");
         setAccountCheck("ready");
       }catch{if(active)setAccountCheck("error");}
     }
@@ -135,10 +136,10 @@ export default function VerifyPage() {
         <h1 className="mb-5 text-2xl font-bold tracking-tight sm:text-3xl">{accountCheck==="verified"?"Identity verified":accountCheck==="pending"?"Submission complete":"Verify your identity"}</h1>
         <section className={`rounded-xl border p-4 sm:p-6 ${surface}`}>
           {accountCheck==="loading"?<div role="status" aria-label="Checking your account" className="space-y-3"><div className="h-4 w-2/3 animate-pulse rounded bg-current/10"/><div className="h-11 animate-pulse rounded-lg bg-current/5"/></div>:null}
-          {accountCheck==="guest"?<><p className="text-sm">Sign in to continue.</p><Link href={loginHref("/verify")} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Sign in</Link></>:null}
-          {accountCheck==="verified"?<><LoadLinkTruckProgress step={2} total={2} complete scope="Identity verification" label="Verified"/><p className="flex items-center gap-2 text-sm font-semibold text-emerald-600"><LoadLinkIcon name="check" size={18}/>Your identity is already verified.</p><Link href={returnTo} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">{returnTo==="/"?"Continue browsing":"Return to posting"}</Link></>:null}
-          {accountCheck==="pending"?<div className="space-y-4"><LoadLinkTruckProgress step={2} total={2} complete scope="Document submission" label="Received"/><div className="flex items-center gap-3 border-b border-current/10 pb-4"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f6b800]/15 text-[#b48700]"><LoadLinkIcon name="check" size={19}/></span><div><p className="text-sm font-semibold">Documents submitted</p><p className="mt-0.5 text-xs opacity-65">Submission complete</p></div></div><p className="text-sm leading-6 opacity-80">Your documents have been received. You can continue using LoadLink.</p><Link href="/verification-status" className="flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">View submission</Link><Link href="/" className="flex min-h-11 items-center justify-center text-sm font-semibold">Continue browsing</Link>{returnTo!=="/"?<Link href={returnTo} className="flex min-h-11 items-center justify-center text-sm font-semibold">Return to your draft</Link>:null}</div>:null}
-          {accountCheck==="unavailable"?<><p className="text-sm leading-6">Confirm your account email to continue with identity verification.</p><Link href={returnTo} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">{returnTo==="/"?"Continue browsing":"Return to posting"}</Link></>:null}
+          {accountCheck==="guest"?<><p className="text-sm">Sign in to continue.</p><Link href={loginHref(`/verify?return=${encodeURIComponent(returnTo)}`)} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Sign in</Link></>:null}
+          {accountCheck==="verified"?<><LoadLinkTruckProgress step={2} total={2} complete scope="Identity verification" label="Verified"/><p className="flex items-center gap-2 text-sm font-semibold text-emerald-600"><LoadLinkIcon name="check" size={18}/>Your identity is already verified.</p><Link href={returnTo} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">{continueLabel}</Link></>:null}
+          {accountCheck==="pending"?<div className="space-y-4"><LoadLinkTruckProgress step={2} total={2} complete scope="Document submission" label="Received"/><div className="flex items-center gap-3 border-b border-current/10 pb-4"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f6b800]/15 text-[#b48700]"><LoadLinkIcon name="check" size={19}/></span><div><p className="text-sm font-semibold">Documents submitted</p><p className="mt-0.5 text-xs opacity-65">Submission complete</p></div></div><p className="text-sm leading-6 opacity-80">Your documents have been received.</p><Link href={returnTo} className="flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">{continueLabel}</Link><Link href="/verification-status" className="flex min-h-11 items-center justify-center text-sm font-semibold">View submission</Link></div>:null}
+          {accountCheck==="unavailable"?<><p className="text-sm leading-6">Confirm your account email to continue with identity verification.</p><Link href={returnTo} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">{continueLabel}</Link></>:null}
           {accountCheck==="error"?<><p role="alert" className="text-sm">Your account could not be checked.</p><button type="button" onClick={()=>{setAccountCheck("loading");setRetry(v=>v+1)}} className="mt-4 min-h-12 w-full rounded-xl border border-current/20 text-sm font-semibold">Try again</button></>:null}
           <div>
             {accountCheck === "ready" ? <>
@@ -150,8 +151,8 @@ export default function VerifyPage() {
                 <label className="block text-sm font-semibold">{idType==="south_african_id"?"South African ID number":"Passport number"}<input required className={input} value={documentNumber} onChange={e=>setDocumentNumber(idType==="south_african_id"?e.target.value.replace(/\D/g,"").slice(0,13):e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20))} key={idType} data-loadlink-numeric-keypad={idType==="south_african_id"?"true":"false"} type={idType==="south_african_id"?"tel":"text"} maxLength={idType==="south_african_id"?13:20} pattern={idType==="south_african_id"?"[0-9]{13}":"[A-Za-z0-9]{4,20}"} inputMode={idType==="south_african_id"?"numeric":"text"} autoComplete="off" spellCheck={false}/></label>
                 {idType==="passport"?<label className="block text-sm font-semibold">Passport issuing country<PassportCountrySelect className={input} value={issuer} onChange={setIssuer}/></label>:null}
                 <label className="block text-sm font-semibold">South African contact number<input required className={input} type="tel" inputMode="tel" maxLength={10} pattern="0[0-9]{9}" autoComplete="tel-national" readOnly={lockedPhone} value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))}/></label>
-                <p className="text-xs leading-5 opacity-70">Your legal name and contact number will be reused for future vehicle listings. These details may appear on your listings. Your ID number and documents remain private.</p>
-                <label className="flex items-start gap-3 text-sm leading-5"><input type="checkbox" required checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[#f6b800]"/><span>I confirm these details are correct. For security, I cannot edit them myself after submission; corrections must go through LoadLink support.</span></label>
+                <p className="text-xs leading-5 opacity-70">Your name and contact number may appear on listings. Your ID and documents stay private.</p>
+                <label className="flex items-start gap-3 text-sm leading-5"><input type="checkbox" required checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[#f6b800]"/><span>I confirm these details are correct. Contact support to change them later.</span></label>
                 {message?<p role="alert" className="text-sm leading-5">{message}</p>:null}
                 <button type="submit" className="min-h-12 rounded-xl bg-[#f6b800] font-semibold !text-black">Continue</button>
                 <SensitiveInformationNotice/>
