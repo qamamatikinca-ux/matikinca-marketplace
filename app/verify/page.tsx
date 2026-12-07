@@ -25,7 +25,7 @@ export default function VerifyPage() {
   const [retry,setRetry]=useState(0);
   const [returnTo,setReturnTo]=useState("/");
   useEffect(()=>{const params=new URLSearchParams(window.location.search);const path=safeNextPath(params.get("return")||params.get("next")||params.get("returnTo"));if(!/^\/(?:verify|login|signup|auth)(?:[/?#]|$)/.test(path))setReturnTo(path);},[]);
-  const continueLabel=returnTo.startsWith("/jobs/list")?"Continue posting job":returnTo.startsWith("/contracts/post")?"Continue posting contract":returnTo.startsWith("/list-your-vehicle")?"Continue listing vehicle":returnTo.startsWith("/dealer")?"Continue dealership setup":returnTo.startsWith("/messages")?"Return to messages":returnTo==="/"?"Continue browsing":"Continue where you left off";
+  const continueLabel=returnTo.startsWith("/jobs/list")?"Continue posting job":returnTo.startsWith("/contracts/post")?"Continue posting contract":returnTo.startsWith("/list-your-vehicle")?"Continue listing vehicle":returnTo.startsWith("/dealer")?"Continue dealership setup":returnTo.startsWith("/messages")?(returnTo.includes("application=1")?"Continue application":"Return to messages"):returnTo==="/"?"Continue browsing":"Continue where you left off";
   const [phone,setPhone]=useState("");
   const [lockedName,setLockedName]=useState(false);const [lockedPhone,setLockedPhone]=useState(false);
   const [confirmed,setConfirmed]=useState(false);
