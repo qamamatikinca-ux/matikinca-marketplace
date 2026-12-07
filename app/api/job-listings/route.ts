@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const PUBLIC_FIELDS = [
-  "id","title","city","vehicle_group","rate","posted_by","contact_number","whatsapp_number","poster_photo","description","photos","sponsored","package_type","created_at","view_count","last_viewed_at","user_id","listing_kind","status","moderation_status","expires_at","stock_status","dealership_id","boost_expires_at","display_tier","availability_confirmed_at","completion_score","dealer_stock_number",
+  "id","title","city","vehicle_group","rate","posted_by","contact_number","whatsapp_number","poster_photo","description","photos","sponsored","package_type","created_at","view_count","last_viewed_at","user_id","listing_kind","status","lifecycle_status","work_starts_at","moderation_status","expires_at","stock_status","dealership_id","boost_expires_at","display_tier","availability_confirmed_at","completion_score","dealer_stock_number",
 ].join(",");
 
 type DealerMeta = {
@@ -33,7 +33,7 @@ type DealerMaps = {
 
 function isPublicListingRow(row: Record<string, unknown>) {
   if (row.moderation_status !== "approved") return false;
-  if (row.status && row.status !== "active") return false;
+  if (row.status !== "active" || row.lifecycle_status !== "live") return false;
   if (["removed","sold","unavailable"].includes(String(row.stock_status || ""))) return false;
   if (row.expires_at) {
     const expiry = new Date(String(row.expires_at)).getTime();
