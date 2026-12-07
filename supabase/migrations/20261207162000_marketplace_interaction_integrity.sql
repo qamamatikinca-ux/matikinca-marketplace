@@ -40,9 +40,9 @@ begin
  elsif tg_table_name in ('dealership_followers','dealership_reviews','dealership_leads') then
    dealer:=(newj->>'dealership_id')::uuid;
    actor:=case tg_table_name when 'dealership_followers' then (newj->>'user_id')::uuid when 'dealership_reviews' then (newj->>'reviewer_user_id')::uuid else (newj->>'customer_user_id')::uuid end;
-   if actor is not null and private.loadlink_logic_business_member(dealer,actor) then raise exception 'You cannot create customer activity for your own dealership';end if;
+   if actor is not null and private.loadlink_logic_business_member(dealer,actor) and (tg_op='INSERT' or newj->'dealership_id' is distinct from oldj->'dealership_id' or newj->'customer_user_id' is distinct from oldj->'customer_user_id' or newj->'rating' is distinct from oldj->'rating' or newj->'body' is distinct from oldj->'body' or newj->'review_text' is distinct from oldj->'review_text') then raise exception 'You cannot create customer activity for your own dealership';end if;
    if tg_table_name='dealership_leads' then
-      if new.listing_id is not null and not exists(select 1 from public.job_listings j where j.id=new.listing_id and j.dealership_id=dealer) then raise exception 'Lead listing belongs to a different dealership';end if;
+      if (tg_op='INSERT' or newj->'listing_id' is distinct from oldj->'listing_id' or newj->'dealership_id' is distinct from oldj->'dealership_id') and new.listing_id is not null and not exists(select 1 from public.job_listings j where j.id=new.listing_id and j.dealership_id=dealer) then raise exception 'Lead listing belongs to a different dealership';end if;
    elsif tg_table_name='dealership_reviews' then
       if tg_op='UPDATE' and (new.dealership_id is distinct from old.dealership_id or new.reviewer_user_id is distinct from old.reviewer_user_id or new.id is distinct from old.id) then raise exception 'Review ownership cannot be changed';end if;
       if tg_op='INSERT' or new.rating is distinct from old.rating or new.body is distinct from old.body or new.review_text is distinct from old.review_text then
@@ -52,7 +52,7 @@ begin
    end if;
  elsif tg_table_name='profile_reviews' then
    actor:=new.reviewer_user_id;target:=new.target_user_id;
-   if actor=target then raise exception 'You cannot review yourself';end if;
+   if actor=target and (tg_op='INSERT' or newj->'rating' is distinct from oldj->'rating' or newj->'body' is distinct from oldj->'body') then raise exception 'You cannot review yourself';end if;
    if tg_op='UPDATE' and (new.id is distinct from old.id or new.reviewer_user_id is distinct from old.reviewer_user_id or new.target_user_id is distinct from old.target_user_id) then raise exception 'Review ownership cannot be changed';end if;
    if tg_op='INSERT' or new.rating is distinct from old.rating or new.body is distinct from old.body or new.related_listing_id is distinct from old.related_listing_id then
      select j.id into target_id from public.job_listings j join public.job_closures c on c.listing_id=j.id and c.outcome='completed'
