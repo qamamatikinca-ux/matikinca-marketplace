@@ -1,6 +1,5 @@
 "use client";
 
-import {getMyIdentityAccess} from "@/lib/identityAccess";
 import DealerSellerClassification from "@/components/DealerSellerClassification";
 import { VEHICLE_PLAN_RULES } from "@/lib/vehiclePlanBenefits";
 import { useEffect, useMemo, useState } from "react";
@@ -284,7 +283,8 @@ export default function PackagesPage() {
         setNotice(fresh.account_reason || "This account cannot request a plan right now.");
         return;
       }
-      if(plan==="dealer"&&!fresh.seller_kind){const identity=await getMyIdentityAccess();if(!identity.full){window.location.assign("/verify?return=%2Fpackages");return;}setSellerChoice(true);return;}
+      if(plan==="dealer"&&!fresh.seller_kind){setSellerChoice(true);return;}
+      if(plan==="dealer"&&fresh.seller_kind==="dealership"){const {data:ctx,error}=await supabase.rpc("loadlink_get_my_dealer_context");if(error)throw error;if(!ctx||ctx.verification_status!=="approved"){window.location.assign("/dealer/apply");return;}}
       const freshPending = fresh.plan_request_state === "under_review" && (fresh.plan_request_plan === "pro" || fresh.plan_request_plan === "dealer")
         ? fresh.plan_request_plan
         : null;
@@ -384,7 +384,7 @@ export default function PackagesPage() {
 
   function subscriptionButtonLabel(plan: SubscriptionPlan) {
     if (busy === plan || (busy === "manage" && activePlan === plan)) return "Working…";
-    if (activePlan === plan) return `Manage ${titleCasePlan(plan)}`;
+    if (activePlan === plan) return plan==="dealer"&&state?.seller_kind==="dealership"?"Manage dealership package":`Manage ${titleCasePlan(plan)}`;
     if (activePlan === "dealer" && plan === "pro") return "Included with Dealer";
     if (pendingPlan === plan) return "Under review";
     if (pendingPlan && pendingPlan !== plan) return "Request already in review";
