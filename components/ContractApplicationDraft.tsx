@@ -5,7 +5,7 @@ import SensitiveInformationNotice from "@/components/SensitiveInformationNotice"
 import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {supabase} from "@/lib/supabaseClient";
-import {loginHref} from "@/lib/auth";
+import {loginHref,isAuthenticatedUser} from "@/lib/auth";
 import LoadLinkDocumentPreview from "@/components/LoadLinkDocumentPreview";
 import { savePendingApplication, type LoadLinkApplication } from "@/lib/loadlinkApplication";
 
@@ -67,16 +67,19 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
   setBusy(true);
   setHandoffError("");
   void supabase.auth.getUser().then(async ({data:{user}})=>{
-   if(user){const own=await supabase.from("job_listings").select("id").eq("id",listingId).eq("user_id",user.id).maybeSingle();if(own.error)throw Error("Could not check this listing. Please retry.");if(own.data){onClose();return;}const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,kind==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}}setIdentityNeeded(null);
+   if(!isAuthenticatedUser(user)){const next=new URL(window.location.href);next.searchParams.set("apply",listingId);window.location.assign(loginHref(next.pathname+next.search+next.hash));return;}
+   const own=await supabase.from("job_listings").select("id").eq("id",listingId).eq("user_id",user.id).maybeSingle();if(own.error)throw Error("Could not check this listing. Please retry.");if(own.data){throw Error("You cannot apply to your own listing.");}
+   setIdentityNeeded(null);
    const draft: LoadLinkApplication = {
-    listing_id: listingId, kind, listing_title: title, city, advertised_rate: rate,
+    listing_id: listingId, account_id:user.id, kind, listing_title: title, city, advertised_rate: rate,
     vehicle, applicant_name: name || "LoadLink member", company, email, phone,
     area, offer, note: message, details: prepared, client_token: window.crypto.randomUUID(),
     created_at: Date.now(),
    };
    if(!savePendingApplication(draft)) throw new Error("This browser could not save your application preview. Enable session storage and retry.");
    const href=`/messages?listing=${encodeURIComponent(listingId)}&application=1`;
-   if(!user){window.location.assign(loginHref(href));return;}
+   const identity=await getMyIdentityAccess();
+   if(!identityLevelReady(identity,kind==="contract"?"full":"basic")){window.location.assign(`/verify?return=${encodeURIComponent(href)}`);return;}
    window.location.assign(href);
   }).catch((error)=>{
     setHandoffError(error instanceof Error ? error.message : "Your application preview could not be opened.");
