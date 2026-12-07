@@ -408,3 +408,86 @@ create trigger loadlink_complete_dealership_application_review after update of v
 
 -- Reconcile existing public rows only. Never approve an unverified dealership or grant a subscription.
 update public.dealership_profiles set updated_at=updated_at where verification_status='approved' and is_public and showroom_status='live' and platform_status='active' and public.loadlink_user_has_dealer_subscription(owner_user_id);
+
+CREATE OR REPLACE FUNCTION public.loadlink_dealer_register_verification_document(p_document_type text, p_storage_path text, p_filename text, p_mime text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare c jsonb; d uuid; ver int; doc_id uuid;
+begin
+  c:=public.loadlink_get_my_dealer_context(); d:=(c->>'dealership_id')::uuid;
+  if not (c->'permissions' ? 'verification.write') then raise exception 'You do not have verification upload permission'; end if;
+  if p_document_type not in ('company_registration','tax','business_address','representative_authority') then raise exception 'Invalid verification document type'; end if;
+  if p_mime not in ('application/pdf','image/jpeg','image/png','image/webp') then raise exception 'Unsupported verification file type'; end if;
+  if d is null or p_storage_path is null or p_storage_path not like d::text||'/'||p_document_type||'/%' or position('..' in p_storage_path)>0 then raise exception 'Invalid verification document path'; end if;
+  perform pg_advisory_xact_lock(hashtext(d::text||':verification'));
+  if exists(select 1 from public.dealership_profiles where id=d and verification_status in ('submitted','under_review','approved')) then raise exception 'This application has already been submitted'; end if;
+  if not exists(select 1 from storage.objects where bucket_id='dealership-documents' and name=p_storage_path and owner_id=auth.uid()::text) then raise exception 'The verification file could not be found'; end if;
+  select coalesce(max(version),0)+1 into ver from public.dealership_verification_documents where dealership_id=d and document_type=p_document_type;
+  update public.dealership_verification_documents set is_current=false where dealership_id=d and document_type=p_document_type and is_current=true;
+  insert into public.dealership_verification_documents(dealership_id,document_type,version,storage_path,filename,mime_type,status,uploaded_by,is_current)
+  values(d,p_document_type,ver,p_storage_path,p_filename,p_mime,'pending',auth.uid(),true) returning id into doc_id;
+  update public.dealership_profiles set verification_status=case when verification_status='approved' then 'changes_required' else 'documents_required' end,verification_reason=null,updated_at=now() where id=d;
+  perform public.loadlink_log_dealer_activity(d,'uploaded a verification document','verification',doc_id::text,p_document_type,'Version '||ver,null,null);
+  return jsonb_build_object('ok',true,'document_id',doc_id,'version',ver);
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.control_update_dealership(p_id uuid, p_status text, p_visible boolean, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare d public.dealership_profiles%rowtype; v_status text;
+begin
+ if coalesce(auth.jwt()->>'role','')<>'service_role' then raise insufficient_privilege; end if;
+ if p_status is not null and p_status not in ('pending','approved','suspended','rejected') then raise exception 'INVALID_DEALERSHIP_STATUS'; end if;
+ select * into d from public.dealership_profiles where id=p_id for update;
+ if not found then raise exception 'DEALERSHIP_NOT_FOUND'; end if;
+ if p_status='approved' then d.verification_status:='approved';d.platform_status:='active';d.is_public:=true;
+ elsif p_status='suspended' then d.platform_status:='suspended';d.is_public:=false;
+ elsif p_status='rejected' then d.verification_status:='rejected';d.is_public:=false;
+ elsif p_status='pending' then d.verification_status:='submitted';d.is_public:=false; end if;
+ if p_visible is not null then d.is_public:=p_visible; end if;
+ if d.is_public and not public.loadlink_user_has_dealer_subscription(d.owner_user_id) then
+   if p_visible is true then raise exception 'DEALERSHIP_PACKAGE_NOT_ACTIVE'; end if;
+   d.is_public:=false;
+ end if;
+ if d.is_public and (d.verification_status<>'approved' or d.platform_status<>'active') then raise exception 'DEALERSHIP_NOT_READY'; end if;
+ if d.is_public and exists(select 1 from public.user_moderation_profiles m where m.user_id=d.owner_user_id and (m.status='blocked' or (m.status='suspended' and (m.suspended_until is null or m.suspended_until>now())))) then raise exception 'DEALERSHIP_ACCOUNT_RESTRICTED'; end if;
+ update public.dealership_profiles set verification_status=d.verification_status,platform_status=d.platform_status,is_public=d.is_public,updated_at=now() where id=p_id returning * into d;
+ v_status:=case when d.platform_status in ('suspended','blocked') then 'suspended' when d.verification_status='approved' then 'approved' when d.verification_status='rejected' then 'rejected' else 'pending' end;
+ insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url,metadata)
+ values(d.owner_user_id,'dealership_'||coalesce(p_status,'visibility'),'Dealership account updated','The LoadLink team updated '||d.name||'.','dealership',p_id,'/dealer',jsonb_build_object('status',v_status,'public_visible',d.is_public));
+ insert into public.admin_audit_logs(admin_user_id,action,entity_type,entity_id,metadata)
+ values(p_actor,'dealership_'||coalesce(p_status,'visibility'),'dealership',p_id,jsonb_build_object('verification_status',d.verification_status,'platform_status',d.platform_status,'is_public',d.is_public));
+ return jsonb_build_object('id',d.id,'owner_user_id',d.owner_user_id,'display_name',d.name,'status',v_status,'public_visible',d.is_public,'verified',d.verification_status='approved');
+end; $function$
+;
+
+create or replace function public.control_review_dealership_business(p_id uuid,p_actor uuid,p_action text,p_reason text,p_expected_documents jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare d public.dealership_profiles%rowtype; actual jsonb; expected jsonb; n int; reason text:=nullif(btrim(coalesce(p_reason,'')),'');
+begin
+ if coalesce(auth.jwt()->>'role','')<>'service_role' then raise insufficient_privilege; end if;
+ if p_actor is null or p_action not in ('approved','rejected') then raise exception 'INVALID_DEALERSHIP_DECISION'; end if;
+ perform pg_advisory_xact_lock(hashtext(p_id::text||':verification'));
+ select * into d from public.dealership_profiles where id=p_id for update;
+ if not found then raise exception 'DEALERSHIP_NOT_FOUND'; end if;
+ if d.verification_status not in ('submitted','under_review') then raise exception 'This application is not awaiting a decision. Refresh the review queue.'; end if;
+ if p_action='approved' then
+  if jsonb_typeof(p_expected_documents) is distinct from 'array' then raise exception 'Review all four documents first'; end if;
+  select count(*),jsonb_agg(jsonb_build_object('id',v.id,'version',v.version) order by v.id::text) into n,actual
+  from public.dealership_verification_documents v where v.dealership_id=p_id and v.is_current and v.status in ('pending','under_review','approved') and exists(select 1 from storage.objects o where o.bucket_id='dealership-documents' and o.name=v.storage_path and o.name like p_id::text||'/'||v.document_type||'/%');
+  select jsonb_agg(value order by value->>'id') into expected from jsonb_array_elements(p_expected_documents);
+  if n<>4 or actual is distinct from expected then raise exception 'The application documents changed or are incomplete. Reopen the current evidence before approving.'; end if;
+ elsif char_length(coalesce(reason,'')) not between 5 and 1000 then raise exception 'Provide a clear rejection reason'; end if;
+ update public.dealership_profiles set verification_status=p_action,verification_reason=case when p_action='rejected' then reason else null end,is_public=false,updated_at=now() where id=p_id returning * into d;
+ update public.dealership_verification_documents set status=p_action,reason=case when p_action='rejected' then reason else null end,reviewed_by=p_actor,reviewed_at=now() where dealership_id=p_id and is_current;
+ if p_action='rejected' then insert into public.user_notifications(user_id,type,title,message,action_url,metadata) values(d.owner_user_id,'dealership_verification','Dealership application needs attention',reason,'/dealer/apply',jsonb_build_object('dealership_id',p_id,'status','rejected')); end if;
+ insert into public.admin_audit_logs(admin_user_id,action,entity_type,entity_id,metadata) values(p_actor,'dealership_business_'||p_action,'dealership',p_id,jsonb_build_object('status',p_action,'reason',reason));
+ return jsonb_build_object('id',d.id,'status',d.verification_status,'public_visible',d.is_public,'verified',d.verification_status='approved');
+end $$;
+revoke all on function public.control_review_dealership_business(uuid,uuid,text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.control_review_dealership_business(uuid,uuid,text,text,jsonb) to service_role;
