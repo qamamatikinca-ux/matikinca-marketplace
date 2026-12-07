@@ -47,7 +47,7 @@ function enhance(rail: EnhancedRail) {
     buttons.forEach((button, index) => {
       const selected = index === active;
       button.style.width = selected ? "34px" : "9px";
-      button.style.background = selected ? "#f6b800" : "rgba(184,137,0,.28)";
+      button.style.setProperty("background-color",selected?"#f6b800":document.documentElement.dataset.loadlinkTheme==="dark"?"#535353":"#a8a8a8","important");
       button.setAttribute("aria-current", selected ? "true" : "false");
     });
   };
@@ -57,7 +57,7 @@ function enhance(rail: EnhancedRail) {
     const item = items[index];
     if (!item) return;
     const max = Math.max(0, rail.scrollWidth - rail.clientWidth);
-    const centered = item.offsetLeft - Math.max(0, (rail.clientWidth - item.offsetWidth) / 2);
+    const centered = rail.scrollLeft+item.getBoundingClientRect().left-rail.getBoundingClientRect().left-Math.max(0,(rail.clientWidth-item.offsetWidth)/2);
     rail.scrollTo({ left: Math.min(max, Math.max(0, centered)), behavior: "smooth" });
   };
 
@@ -94,13 +94,15 @@ function enhance(rail: EnhancedRail) {
       let active = 0;
       let distance = Number.POSITIVE_INFINITY;
       items.forEach((item, index) => {
-        const itemCenter = item.offsetLeft + item.offsetWidth / 2;
+        const itemCenter = rail.scrollLeft+item.getBoundingClientRect().left-rail.getBoundingClientRect().left+item.offsetWidth/2;
         const nextDistance = Math.abs(itemCenter - railCenter);
         if (nextDistance < distance) {
           distance = nextDistance;
           active = index;
         }
       });
+      if(rail.scrollLeft<=2)active=0;
+      else if(rail.scrollLeft>=rail.scrollWidth-rail.clientWidth-2)active=items.length-1;
       paint(active);
     });
   };
@@ -111,6 +113,7 @@ function enhance(rail: EnhancedRail) {
 
   const resizeObserver = new ResizeObserver(update);
   resizeObserver.observe(rail);
+  const themeObserver=new MutationObserver(update);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:["data-loadlink-theme","class"]});
   const childObserver = new MutationObserver(update);
   childObserver.observe(rail, { childList: true, subtree: false });
   rail.addEventListener("scroll", update, { passive: true });
@@ -119,7 +122,7 @@ function enhance(rail: EnhancedRail) {
   rail.__loadlinkSwipeCleanup = () => {
     cancelAnimationFrame(frame);
     resizeObserver.disconnect();
-    childObserver.disconnect();
+    childObserver.disconnect();themeObserver.disconnect();
     rail.removeEventListener("scroll", update);
     dots.remove();
     rail.removeAttribute(READY_ATTRIBUTE);
