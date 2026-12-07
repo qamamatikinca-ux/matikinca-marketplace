@@ -26,6 +26,7 @@ begin
       if tg_op='INSERT' then
         if l.listing_kind not in ('job','contract') or l.status<>'active' or l.lifecycle_status<>'live' or l.moderation_status<>'approved' or (l.expires_at is not null and l.expires_at<=now()) then raise exception 'This listing is no longer accepting applications';end if;
         if public.loadlink_account_is_restricted(actor) then raise exception 'Account access is restricted';end if;
+        if not private.loadlink_full_identity_ready(actor) then raise exception 'Verify your identity before applying';end if;
         new.status:='submitted';
       else
         if new.listing_id is distinct from old.listing_id or new.applicant_user_id is distinct from old.applicant_user_id or new.id is distinct from old.id then raise exception 'Application ownership cannot be changed';end if;
@@ -188,6 +189,7 @@ begin
   if auth.uid() is null then raise exception 'Sign in required'; end if;
   if public.loadlink_account_is_restricted(auth.uid()) then raise exception 'ACCOUNT_ACCESS_RESTRICTED'; end if;
   v_role := public.guest_chat_role(p_thread_id,p_access_key);
+  if not private.loadlink_full_identity_ready(auth.uid()) then raise exception 'Verify your identity before applying';end if;
   if v_role is distinct from 'buyer' then
     raise exception 'Only a signed-in applicant can apply to this listing';
   end if;
@@ -222,7 +224,7 @@ begin
     raise exception 'Invalid application request';
   end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(p_thread_id::text||':application',719));
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text||':'||v_listing.id::text||':application',719));
   -- An interrupted request can be retried without creating duplicate applications.
   select m.id into v_message_id
   from public.listing_guest_messages m
@@ -301,3 +303,32 @@ begin
   return query select v_case.id, v_case.case_number;
 end $function$
 ;
+
+-- Reconcile legacy staff-approved active work records only, without changing their moderation decisions.
+update public.job_listings set lifecycle_status='live',updated_at=now()
+where listing_kind in ('job','contract') and status='active' and moderation_status='approved' and lifecycle_status='draft';
+
+-- Future administrative review cannot leave an approved work opportunity marked as a draft.
+create or replace function private.loadlink_sync_work_publication()
+returns trigger language plpgsql set search_path='' as $$
+begin
+ if new.listing_kind in ('job','contract') and new.moderation_status is distinct from old.moderation_status then
+  if new.moderation_status='approved' and new.status='active' and new.lifecycle_status='draft' then new.lifecycle_status:='live';
+  elsif new.moderation_status in ('rejected','changes_required','pending') and new.lifecycle_status='live' then new.lifecycle_status:='draft';end if;
+ end if;
+ return new;
+end $$;
+revoke all on function private.loadlink_sync_work_publication() from public,anon,authenticated;
+drop trigger if exists loadlink_zzz_sync_work_publication on public.job_listings;
+create trigger loadlink_zzz_sync_work_publication before update of moderation_status on public.job_listings for each row execute function private.loadlink_sync_work_publication();
+
+create or replace function public.get_public_job_listings()
+returns setof public.job_listings language sql stable security definer set search_path='public','pg_temp' as $$
+ select j.* from public.job_listings j
+ where j.moderation_status='approved' and j.status='active' and j.lifecycle_status='live'
+ and (j.expires_at is null or j.expires_at>now())
+ and coalesce(j.stock_status,'available') not in ('removed','sold','unavailable')
+ and not public.loadlink_marketplace_is_restricted(j.user_id)
+ and (j.dealership_id is null or exists(select 1 from public.dealership_profiles d where d.id=j.dealership_id and d.verification_status='approved' and d.platform_status='active' and public.loadlink_user_has_dealer_subscription(d.owner_user_id)))
+ order by j.created_at desc nulls last;
+$$;
