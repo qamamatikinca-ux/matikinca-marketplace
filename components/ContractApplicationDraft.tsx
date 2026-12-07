@@ -67,7 +67,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
   setBusy(true);
   setHandoffError("");
   void supabase.auth.getUser().then(async ({data:{user}})=>{
-   if(!isAuthenticatedUser(user)){const next=new URL(window.location.href);next.searchParams.set("apply",listingId);window.location.assign(loginHref(next.pathname+next.search+next.hash));return;}
+   if(!isAuthenticatedUser(user)){const next=kind==="contract"?`/contracts/${encodeURIComponent(listingId)}?apply=${encodeURIComponent(listingId)}`:`/jobs?portal=job&apply=${encodeURIComponent(listingId)}#job-${encodeURIComponent(listingId)}`;window.location.assign(loginHref(next));return;}
    const own=await supabase.from("job_listings").select("id").eq("id",listingId).eq("user_id",user.id).maybeSingle();if(own.error)throw Error("Could not check this listing. Please retry.");if(own.data){throw Error("You cannot apply to your own listing.");}
    setIdentityNeeded(null);
    const draft: LoadLinkApplication = {
@@ -79,7 +79,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
    if(!savePendingApplication(draft)) throw new Error("This browser could not save your application preview. Enable session storage and retry.");
    const href=`/messages?listing=${encodeURIComponent(listingId)}&application=1`;
    const identity=await getMyIdentityAccess();
-   if(!identityLevelReady(identity,kind==="contract"?"full":"basic")){window.location.assign(`/verify?return=${encodeURIComponent(href)}`);return;}
+   if(!identityLevelReady(identity,"full")){window.location.assign(`/verify?return=${encodeURIComponent(href)}`);return;}
    window.location.assign(href);
   }).catch((error)=>{
     setHandoffError(error instanceof Error ? error.message : "Your application preview could not be opened.");
@@ -122,7 +122,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
      </div>
      <p className="text-[11px] leading-5 opacity-55">Your application opens as a preview card in LoadLink Messages. It is not sent until you choose Send application. Private documents are never attached automatically.</p>
      <SensitiveInformationNotice purpose="listing" />
-     {identityNeeded?<IdentityRequirementPanel level={kind==="contract"?"full":"basic"} access={identityNeeded} onReady={()=>setIdentityNeeded(null)}/>:null}
+     {identityNeeded?<IdentityRequirementPanel level={"full"} access={identityNeeded} onReady={()=>setIdentityNeeded(null)}/>:null}
      {handoffError ? <p role="alert" className="text-xs text-red-500">{handoffError}</p> : null}
     </div>
     <footer className="grid shrink-0 grid-cols-[1fr_1.45fr] gap-2 border-t border-current/10 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
