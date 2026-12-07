@@ -538,6 +538,8 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
 
+  useEffect(()=>{if(loadingJobs||!account.user?.id)return;const id=new URLSearchParams(window.location.search).get("apply");if(!id)return;const index=matchingJobs.findIndex(job=>job.id===id);if(index>=0)setCurrentPage(Math.floor(index/LISTINGS_PER_PAGE)+1);},[loadingJobs,account.user?.id,matchingJobs]);
+
   function changePage(nextPage: number) {
     setCurrentPage(Math.min(totalPages, Math.max(1, nextPage)));
     requestAnimationFrame(() => document.getElementById("matching-jobs")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -781,6 +783,8 @@ function JobCard({ job, darkMode, isOwner, ownerReady, onShare, onReport, onOpen
   const coverPhoto = job.photos[0] || "/images/jobs/job-card-1.jpg";
   const photoCount = job.photos.length;
   const [applyOpen,setApplyOpen]=useState(false);
+  const applicantAccount=useLoadLinkAccount();
+  useEffect(()=>{if(!ownerReady||isOwner||!applicantAccount.user?.id)return;const url=new URL(window.location.href);if(url.searchParams.get("apply")!==job.id)return;setApplyOpen(true);url.searchParams.delete("apply");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);},[ownerReady,isOwner,applicantAccount.user?.id,job.id]);
   const isPro = ["pro", "dealer"].includes(job.packageType || "");
 
   return (
