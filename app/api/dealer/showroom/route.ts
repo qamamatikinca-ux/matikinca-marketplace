@@ -6,15 +6,16 @@ const BRAND_IMAGES = ["image/jpeg","image/png","image/webp"] as const;
 function ownedPath(path: string, dealershipId: string) { return Boolean(path) && path.startsWith(`${dealershipId}/`) && !path.includes("..") && path.length < 500; }
 
 export async function POST(request: NextRequest) {
-  let uploadedPath = "";
   try {
     const client = dealerServerClient(request);
     const context = await requireDealerContext(client);
+    if (!context.permissions.includes("showroom.write")) return Response.json({error:"Your role cannot edit the showroom."},{status:403});
     const body = await request.json();
     if (body.action === "media") {
-      const kind = body.kind === "cover" ? "cover" : "logo";
-      uploadedPath = String(body.storage_path || "");
-      if (!ownedPath(uploadedPath, context.dealership_id)) throw new Error("Invalid Dealer branding path.");
+      if(body.kind!=="cover"&&body.kind!=="logo")throw new Error("Invalid image type.");
+      const kind=body.kind;
+      const uploadedPath = String(body.storage_path || "");
+      if (!ownedPath(uploadedPath, context.dealership_id)||!uploadedPath.startsWith(`${context.dealership_id}/${kind}/`)) throw new Error("Invalid Dealer branding path.");
       const download = await client.storage.from("dealership-assets").download(uploadedPath);
       if (download.error || !download.data) throw download.error || new Error("Brand image could not be verified.");
       checkedBuffer(Buffer.from(await download.data.arrayBuffer()), String(body.mime || ""), BRAND_IMAGES, 8 * 1024 * 1024);
@@ -30,7 +31,6 @@ export async function POST(request: NextRequest) {
     }
     throw new Error("Unsupported showroom action.");
   } catch (error) {
-    if (uploadedPath) { try { const client=dealerServerClient(request); await client.storage.from("dealership-assets").remove([uploadedPath]); } catch {} }
     return apiError(error);
   }
 }

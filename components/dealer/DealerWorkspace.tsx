@@ -31,6 +31,7 @@ import DealerIntelligencePanel from "./DealerIntelligencePanel";
 import DealerReviews from "./DealerReviews";
 import DealerShell, {DealerToolDirectory} from "./DealerShell";
 import DealerShowroom from "./DealerShowroom";
+import DealerLoading from "./DealerLoading";
 import DealerSettings from "./DealerSettings";
 import DealerSupport from "./DealerSupport";
 import DealerTeam from "./DealerTeam";
@@ -105,9 +106,9 @@ export default function DealerWorkspace() {
 
   const boot = useCallback(async () => {
     setLoading(true); setError(""); setRequiresDealerPlan(false);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!isAuthenticatedUser(user)) { window.location.assign(loginHref("/dealer")); return; }
     try {
+      const { data: { user },error:authError } = await supabase.auth.getUser();
+      if (!isAuthenticatedUser(user)) { if(authError&&authError.name!=="AuthSessionMissingError")throw authError;window.location.assign(loginHref("/dealer")); return; }
       const data = await dealerFetch<{ context: DealerWorkspaceState | null; profile: DealerProfile | null }>("/api/dealer/context");
       if (!data.context?.dealership_id || !data.profile) {
         const intelligence = await getLoadLinkIntelligence();
@@ -125,7 +126,7 @@ export default function DealerWorkspace() {
         return;
       }
       contextRef.current=data.context;setContext(data.context); setProfile(data.profile);
-      if (data.context?.dealership_id) await refreshCore();
+      if (data.context?.dealership_id) void refreshCore();
     } catch (e) { setError(e instanceof Error ? e.message : "Dealer could not be opened."); }
     finally { setLoading(false); }
   }, [refreshCore]);
@@ -150,7 +151,7 @@ export default function DealerWorkspace() {
   const validSection = useMemo<DealerSection>(() => ["overview","inventory","leads","customers","messages","analytics","marketing","team","showroom","verification","billing","reviews","activity","settings","support","tradeins"].includes(section) ? section : "overview", [section]);
   const sectionAllowed = context ? canOpenDealerSection(context, validSection) : false;
   useEffect(()=>{const restore=()=>{setSection((new URLSearchParams(window.location.search).get("section") as DealerSection)||"overview");setStatusComposerRequested(false);};window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);},[]);
-  function navigate(next: DealerSection) { setStatusComposerRequested(false); setSection(next); if(new URLSearchParams(window.location.search).get("section")!==next)window.history.pushState({}, "", `/dealer?section=${next}`); window.scrollTo({top:0,behavior:"auto"}); }
+  function navigate(next: DealerSection) { if(!window.dispatchEvent(new Event("loadlink-dealer-before-navigate",{cancelable:true})))return;setStatusComposerRequested(false); setSection(next); if(new URLSearchParams(window.location.search).get("section")!==next)window.history.pushState({}, "", `/dealer?section=${next}`); window.scrollTo({top:0,behavior:"auto"}); }
   function openSuccess(title: string, message: string) { setSuccessText({ title, message }); setSuccess(true); window.setTimeout(() => setSuccess(false), 1800); }
   function addVehicle() {
     if (!context?.dealership_id||!context.can_add_stock||!context.permissions.includes("inventory.write"))return;
@@ -158,11 +159,11 @@ export default function DealerWorkspace() {
   }
 
   async function createWorkspace(){if(setupBusy||!setupAuthority||!setupIdentity?.full||!setupName.trim()||!setupLocation.trim())return;setSetupBusy(true);setError("");try{await dealerFetch("/api/dealer/context",{method:"POST",body:JSON.stringify({action:"create_profile",name:setupName.trim(),location:setupLocation.trim()})});setSellerSetup(null);await boot();}catch(e){setError(e instanceof Error?e.message:"Could not create workspace.");}finally{setSetupBusy(false);}}
-  if (loading) return <main className={`min-h-screen ${darkMode ? "bg-black text-white" : "bg-[#f4f0e7] text-black"}`}><div className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4"><Surface darkMode={darkMode} className="w-full p-8 text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-current/10 border-t-[#f6b800]" /><div className="mt-4 text-sm font-black">Loading LoadLink</div></Surface></div></main>;
+  if (loading) return <DealerLoading darkMode={darkMode}/>;
   if (requiresDealerPlan) return <main className={`min-h-screen ${darkMode ? "bg-black text-white" : "bg-[#f4f0e7] text-black"}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} /><div className="px-4 py-8 sm:py-12"><DealerAccessPanel darkMode={darkMode} /></div></main>;
   if(sellerSetup&&!context)return <main className={`min-h-screen ${darkMode?"bg-black text-white":"bg-[#f8f9fa] text-black"}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/><div className="mx-auto max-w-lg px-4 py-7">{setupIdentity&&!setupIdentity.full?<IdentityRequirementPanel level="full" access={setupIdentity} onReady={()=>void boot()}/>:sellerSetup==="choose"?<DealerSellerClassification darkMode={darkMode} onSaved={()=>{setSellerSetup(null);void boot();}}/>:sellerSetup==="dealership"?<Surface darkMode={darkMode} className="p-5"><h1 className="text-xl font-bold">Set up your dealership</h1><p className="mt-2 text-sm opacity-70">Your personal identity is already verified. Only your dealership details and proof of authority are needed.</p><p className="mt-4 text-xs opacity-65">Verified representative</p><p className="mt-1 text-sm font-semibold">{setupIdentity?.legalName}</p><label className="mt-4 block text-sm font-semibold">Dealership name<input className="mt-2 min-h-12 w-full rounded-xl border border-current/15 bg-transparent px-3" value={setupName} onChange={e=>setSetupName(e.target.value)} maxLength={120}/></label><label className="mt-4 block text-sm font-semibold">Business location<input className="mt-2 min-h-12 w-full rounded-xl border border-current/15 bg-transparent px-3" value={setupLocation} onChange={e=>setSetupLocation(e.target.value)} maxLength={180}/></label>{error?<p role="alert" className="mt-3 text-sm text-red-500">{error}</p>:null}<label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={setupAuthority} onChange={e=>setSetupAuthority(e.target.checked)} className="mt-1 accent-[#f6b800]"/>I have authority to register this dealership.</label><button type="button" disabled={setupBusy||!setupAuthority||!setupIdentity?.full||!setupName.trim()||!setupLocation.trim()} onClick={()=>void createWorkspace()} className="mt-5 min-h-12 w-full rounded-xl bg-[#f6b800] text-sm font-semibold !text-black disabled:opacity-45">Continue</button><SensitiveInformationNotice purpose="business"/></Surface>:<Surface darkMode={darkMode} className="p-5"><h1 className="text-xl font-bold">{sellerSetup==="fleet"?"Your fleet listings":"Your vehicle listings"}</h1><p className="mt-2 text-sm leading-6 opacity-70">Your Dealer package includes unlimited monthly vehicle listings and up to 30 photos per vehicle. Your account is not a dealership showroom.</p><a href="/list-your-vehicle?entry=vehicle" className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">List a vehicle</a><a href="/my-posts" className="mt-2 flex min-h-12 items-center justify-center rounded-xl border border-current/15 text-sm font-semibold">Manage vehicle listings</a><a href="/packages/manage" className="mt-2 flex min-h-12 items-center justify-center text-sm underline">Manage package</a></Surface>}</div></main>;
-  if (error && !context) return <main className={`min-h-screen ${darkMode ? "bg-black text-white" : "bg-[#f4f0e7] text-black"}`}><div className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4"><Surface darkMode={darkMode} className="w-full p-8"><h1 className="text-xl font-black">Dealer could not open</h1><p className="mt-2 text-sm opacity-60">{error}</p><PrimaryButton type="button" className="mt-5" onClick={() => void boot()}>Try again</PrimaryButton></Surface></div></main>;
-  if (!context || !profile) return <main className={`min-h-screen ${darkMode ? "bg-black text-white" : "bg-[#f4f0e7] text-black"}`}><div className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-4"><Surface darkMode={darkMode} className="w-full p-8 text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-current/10 border-t-[#f6b800]" /><div className="mt-4 text-sm font-black">Preparing Dealer workspace</div></Surface></div></main>;
+  if (error && !context) return <DealerLoading darkMode={darkMode} error={error} onRetry={()=>void boot()}/>;
+  if (!context || !profile) return <DealerLoading darkMode={darkMode} error={error||"Your dealership could not be loaded."} onRetry={()=>void boot()}/>;
 
   function postStatus(){navigate("marketing");setStatusComposerRequested(true);}
   return <><SubmissionSuccess open={success} title={successText.title} message={successText.message} /><DealerShell darkMode={darkMode} toggleTheme={toggleTheme} profile={profile} context={context} section={validSection} setSection={navigate} onAddVehicle={addVehicle} unreadMessages={hasSummary ? summary.unread_messages : 0}>
@@ -179,7 +180,7 @@ export default function DealerWorkspace() {
     {validSection === "analytics" ? <DealerAnalytics darkMode={darkMode} /> : null}
     {validSection === "marketing" ? <DealerMarketing darkMode={darkMode} context={context} inventory={inventory} insights={insights} initialComposer={statusComposerRequested} onComposerConsumed={()=>setStatusComposerRequested(false)} /> : null}
     {validSection === "team" ? <DealerTeam darkMode={darkMode} context={context} /> : null}
-    {validSection === "showroom" ? <DealerShowroom darkMode={darkMode} profile={profile} context={context} onProfile={(next) => { setProfile(next); openSuccess("Showroom saved", "Your dealership details are up to date."); }} /> : null}
+    {validSection === "showroom" ? <DealerShowroom darkMode={darkMode} profile={profile} context={context} onProfile={(next) => { setProfile(next); void refreshCore(); }} /> : null}
     {validSection === "verification" ? <DealerVerification darkMode={darkMode} context={context} /> : null}
     {validSection === "billing" ? <DealerBilling darkMode={darkMode} context={context} /> : null}
     {validSection === "reviews" ? <DealerReviews darkMode={darkMode} /> : null}
@@ -191,5 +192,5 @@ export default function DealerWorkspace() {
 }
 
 export function DealerWorkspaceSuspense() {
-  return <Suspense fallback={null}><DealerWorkspace /></Suspense>;
+  return <Suspense fallback={<DealerLoading/>}><DealerWorkspace /></Suspense>;
 }
