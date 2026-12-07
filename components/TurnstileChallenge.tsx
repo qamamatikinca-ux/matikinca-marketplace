@@ -69,6 +69,7 @@ export default function TurnstileChallenge({
   }, [onToken]);
 
   useEffect(() => {
+    onToken("");
     if (!SITE_KEY) return;
     if (redirectUnsupportedVercelHostname()) return;
 
