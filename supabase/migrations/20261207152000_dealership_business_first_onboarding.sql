@@ -468,7 +468,7 @@ end; $function$
 
 create or replace function public.control_review_dealership_business(p_id uuid,p_actor uuid,p_action text,p_reason text,p_expected_documents jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare d public.dealership_profiles%rowtype; actual jsonb; expected jsonb; n int; reason text:=nullif(btrim(coalesce(p_reason,'')),'');
+declare d public.dealership_profiles%rowtype; actual jsonb; expected jsonb; n int; v_reason text:=nullif(btrim(coalesce(p_reason,'')),'');
 begin
  if coalesce(auth.jwt()->>'role','')<>'service_role' then raise insufficient_privilege; end if;
  if p_actor is null or p_action not in ('approved','rejected') then raise exception 'INVALID_DEALERSHIP_DECISION'; end if;
@@ -482,11 +482,11 @@ begin
   from public.dealership_verification_documents v where v.dealership_id=p_id and v.is_current and v.status in ('pending','under_review','approved') and exists(select 1 from storage.objects o where o.bucket_id='dealership-documents' and o.name=v.storage_path and o.name like p_id::text||'/'||v.document_type||'/%');
   select jsonb_agg(value order by value->>'id') into expected from jsonb_array_elements(p_expected_documents);
   if n<>4 or actual is distinct from expected then raise exception 'The application documents changed or are incomplete. Reopen the current evidence before approving.'; end if;
- elsif char_length(coalesce(reason,'')) not between 5 and 1000 then raise exception 'Provide a clear rejection reason'; end if;
- update public.dealership_profiles set verification_status=p_action,verification_reason=case when p_action='rejected' then reason else null end,is_public=false,updated_at=now() where id=p_id returning * into d;
- update public.dealership_verification_documents set status=p_action,reason=case when p_action='rejected' then reason else null end,reviewed_by=p_actor,reviewed_at=now() where dealership_id=p_id and is_current;
- if p_action='rejected' then insert into public.user_notifications(user_id,type,title,message,action_url,metadata) values(d.owner_user_id,'dealership_verification','Dealership application needs attention',reason,'/dealer/apply',jsonb_build_object('dealership_id',p_id,'status','rejected')); end if;
- insert into public.admin_audit_logs(admin_user_id,action,entity_type,entity_id,metadata) values(p_actor,'dealership_business_'||p_action,'dealership',p_id,jsonb_build_object('status',p_action,'reason',reason));
+ elsif char_length(coalesce(v_reason,'')) not between 5 and 1000 then raise exception 'Provide a clear rejection reason'; end if;
+ update public.dealership_profiles set verification_status=p_action,verification_reason=case when p_action='rejected' then v_reason else null end,is_public=false,updated_at=now() where id=p_id returning * into d;
+ update public.dealership_verification_documents set status=p_action,reason=case when p_action='rejected' then v_reason else null end,reviewed_by=p_actor,reviewed_at=now() where dealership_id=p_id and is_current;
+ if p_action='rejected' then insert into public.user_notifications(user_id,type,title,message,action_url,metadata) values(d.owner_user_id,'dealership_verification','Dealership application needs attention',v_reason,'/dealer/apply',jsonb_build_object('dealership_id',p_id,'status','rejected')); end if;
+ insert into public.admin_audit_logs(admin_user_id,action,entity_type,entity_id,metadata) values(p_actor,'dealership_business_'||p_action,'dealership',p_id,jsonb_build_object('status',p_action,'reason',v_reason));
  return jsonb_build_object('id',d.id,'status',d.verification_status,'public_visible',d.is_public,'verified',d.verification_status='approved');
 end $$;
 revoke all on function public.control_review_dealership_business(uuid,uuid,text,text,jsonb) from public,anon,authenticated;
