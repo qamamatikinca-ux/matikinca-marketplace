@@ -9,12 +9,6 @@ import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 
 const LISTING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function caseNumberFrom(data: unknown) {
-  const value = Array.isArray(data) ? data[0] : data;
-  if (!value || typeof value !== "object") return "";
-  return String((value as { case_number?: unknown }).case_number || "").trim();
-}
-
 function reportContext(button: Element) {
   const host = button.closest<HTMLElement>("[data-listing-id], article, main");
   const candidates = [
@@ -111,21 +105,15 @@ export default function ListingReportGuard() {
         return;
       }
 
-      const { data, error } = await supabase.rpc("loadlink_create_moderation_case", {
-        p_entity_type: "listing",
-        p_entity_id: listingId,
-        p_reason: cleanReason,
-        p_case_type: "report",
-        p_evidence: [],
-      });
+      const { data, error } = await supabase.rpc("loadlink_report_listing", {p_listing_id:listingId,p_category:"other",p_details:cleanReason});
 
       if (error) {
         setNotice(error.message || "The report could not be submitted. Please try again.");
         return;
       }
 
-      setReference(caseNumberFrom(data));
-      setNotice("Report submitted to LoadLink.");
+      setReference(String(data?.report_id||"received"));
+      setNotice(data?.duplicate?"You have already reported this listing.":"Report submitted to LoadLink.");
       setReason("");
     } finally {
       pending.current.delete(listingId);
