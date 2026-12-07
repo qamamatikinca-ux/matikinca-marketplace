@@ -724,8 +724,9 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
       setPendingApplication(null);
       return;
     }
-    const draft = readPendingApplication(selectedConversation.listing_id);
-    setPendingApplication(selectedConversation.role === "buyer" ? draft : null);
+    let active=true;setPendingApplication(null);
+    void getFreshAuthenticatedUser().then(user=>{if(active&&user&&selectedConversation.role==="buyer")setPendingApplication(readPendingApplication(selectedConversation.listing_id,user.id));}).catch(()=>{});
+    return()=>{active=false;};
   }, [selectedConversation?.id, selectedConversation?.listing_id, selectedConversation?.role]);
 
   useEffect(() => {
@@ -1376,6 +1377,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
     try {
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Please sign in to send your application.");
+      if(draft.account_id!==user.id){clearPendingApplication(draft.listing_id);setPendingApplication(null);throw new Error("This application belongs to a different account.");}
       const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,draft.kind==="contract"?"full":"basic")){setApplicationIdentityNeeded(identity);return;}setApplicationIdentityNeeded(null);
       const result = await supabase.rpc("send_listing_guest_application", {
         p_thread_id: selectedConversation.id,
