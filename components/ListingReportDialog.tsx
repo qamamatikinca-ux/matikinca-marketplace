@@ -2,7 +2,9 @@
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import { isAuthenticatedUser, loginHref } from "@/lib/auth";
 
 type ListingReportDialogProps = {
   listingId: string;
@@ -16,18 +18,20 @@ export default function ListingReportDialog({ listingId, title, darkMode, onClos
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
-  function save() {
+  const lock=useRef(false);
+  const [busy,setBusy]=useState(false);
+  async function save() {
     const clean = reason.trim();
-    if (clean.length < 5) return;
-    setError("");
+    if (clean.length < 5||lock.current) return;
+    lock.current=true;setBusy(true);setError("");
     try {
-      const current = JSON.parse(localStorage.getItem("loadlink-pending-reports") || "[]");
-      const next = [{ listingId, title, reason: clean, createdAt: new Date().toISOString() }, ...(Array.isArray(current) ? current : [])];
-      localStorage.setItem("loadlink-pending-reports", JSON.stringify(next));
+      const {data:{user},error:authError}=await supabase.auth.getUser();
+      if(authError||!isAuthenticatedUser(user)){window.location.assign(loginHref());return;}
+      const {data,error}=await supabase.rpc("loadlink_report_listing",{p_listing_id:listingId,p_category:"other",p_details:clean});
+      if(error||data?.ok!==true)throw error||new Error("Report not confirmed.");
       setSaved(true);
-    } catch {
-      setError("The report could not be saved on this device. Please try again.");
-    }
+    }catch(e){setError(e&&typeof e==="object"&&"message" in e?String(e.message):"Your report could not be submitted. Try again.");}
+    finally{lock.current=false;setBusy(false);}
   }
 
   return (
@@ -41,8 +45,8 @@ export default function ListingReportDialog({ listingId, title, darkMode, onClos
         {saved ? (
           <div className="p-6 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f6b800] text-2xl font-black text-black"><LoadLinkIcon name="check" size={18} className="inline-block shrink-0 align-middle" /></div>
-            <h3 className="mt-4 text-xl font-black">Report saved</h3>
-            <p className={`mx-auto mt-2 max-w-sm text-sm leading-6 ${darkMode ? "text-white/55" : "text-black/55"}`}>Saved on this device. It will be sent when the complaints email connection is added.</p>
+            <h3 className="mt-4 text-xl font-black">Report received</h3>
+            <p className={`mx-auto mt-2 max-w-sm text-sm leading-6 ${darkMode ? "text-white/55" : "text-black/55"}`}>Your report has been submitted for review.</p>
             <button type="button" onClick={onClose} className="mt-5 h-12 w-full rounded-2xl bg-[#f6b800] text-xs font-black uppercase tracking-[.08em] text-black">Done</button>
           </div>
         ) : (
@@ -52,7 +56,7 @@ export default function ListingReportDialog({ listingId, title, darkMode, onClos
             <textarea id="loadlink-report-reason" autoFocus value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Misleading information, scam concern, incorrect details…" maxLength={600} className={`mt-2 min-h-32 w-full resize-none rounded-2xl border px-4 py-3 text-sm font-semibold outline-none focus:border-[#f6b800] ${darkMode ? "border-white/12 bg-white/[.04] text-white placeholder:text-white/30" : "border-black/10 bg-white text-black placeholder:text-black/30"}`} />
             <p className={`mt-2 text-[10px] font-semibold leading-5 ${darkMode ? "text-white/42" : "text-black/42"}`}>Reports are private. Add enough detail for the listing to be reviewed properly.</p>
             {error ? <p className="mt-3 text-xs font-bold text-red-500">{error}</p> : null}
-            <div className="mt-5 grid grid-cols-[.8fr_1.2fr] gap-2"><button type="button" onClick={onClose} className="h-12 rounded-2xl border border-current/15 text-xs font-black uppercase tracking-[.08em]">Cancel</button><button type="button" onClick={save} disabled={reason.trim().length < 5} className="h-12 rounded-2xl bg-[#f6b800] text-xs font-black uppercase tracking-[.08em] text-black disabled:opacity-35">Send report</button></div>
+            <div className="mt-5 grid grid-cols-[.8fr_1.2fr] gap-2"><button type="button" onClick={onClose} className="h-12 rounded-2xl border border-current/15 text-xs font-black uppercase tracking-[.08em]">Cancel</button><button type="button" onClick={save} disabled={busy||reason.trim().length < 5} className="h-12 rounded-2xl bg-[#f6b800] text-xs font-black uppercase tracking-[.08em] text-black disabled:opacity-35">{busy?"Submitting…":"Send report"}</button></div>
           </div>
         )}
       </section>
