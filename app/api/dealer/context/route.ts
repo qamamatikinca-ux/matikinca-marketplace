@@ -17,6 +17,9 @@ export async function POST(request: NextRequest) {
   try {
     const client = dealerServerClient(request);
     const body = await request.json();
+    if(body.action==="create_business_application"){
+      const {data,error}=await client.rpc("loadlink_create_dealership_application",{p_payload:body});if(error)throw error;return Response.json(data);
+    }
     if (body.action !== "create_profile") throw new Error("Unsupported Dealer action.");
     const { data, error } = await client.rpc("loadlink_create_dealer_workspace", { p_name: String(body.name || ""), p_location: String(body.location || "") });
     if (error) throw error;

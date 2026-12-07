@@ -112,6 +112,7 @@ export default function DealerWorkspace() {
       const data = await dealerFetch<{ context: DealerWorkspaceState | null; profile: DealerProfile | null }>("/api/dealer/context");
       if (!data.context?.dealership_id || !data.profile) {
         const intelligence = await getLoadLinkIntelligence();
+        if(!intelligence.seller_kind||intelligence.seller_kind==="dealership"){window.location.replace("/dealer/apply");return;}
         const entitled = intelligence.capabilities?.dealer_tools === true || (intelligence.plan === "dealer" && ["active","trial","trialing","grace_period","cancelled"].includes(String(intelligence.plan_state)));
         if (!entitled) {
           setRequiresDealerPlan(true);
@@ -121,6 +122,7 @@ export default function DealerWorkspace() {
         setSellerSetup(intelligence.seller_kind||"choose");
         return;
       }
+      if(data.context?.role==="owner"&&data.context.verification_status!=="approved"){window.location.replace("/dealer/apply");return;}
       if (data.context?.role === "owner" && data.context.subscription_status === "expired") {
         setRequiresDealerPlan(true);
         return;
