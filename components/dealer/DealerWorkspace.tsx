@@ -56,6 +56,9 @@ export default function DealerWorkspace() {
   const [appointments, setAppointments] = useState<DealerAppointment[]>([]);
   const [staff, setStaff] = useState<DealerStaffMember[]>([]);
   const [statusComposerRequested,setStatusComposerRequested]=useState(false);
+  const [salesStage,setSalesStage]=useState(params.get("stage")||"all");
+  const [salesQuery,setSalesQuery]=useState(params.get("q")||"");
+  const [salesSelection,setSalesSelection]=useState(params.get("lead")||"");
   const [section, setSection] = useState<DealerSection>((params.get("section") as DealerSection) || "overview");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -73,26 +76,53 @@ export default function DealerWorkspace() {
     if (refreshRunning.current) { refreshAgain.current = true; return; }
     refreshRunning.current = true;setRefreshing(true);
     try {
-      const can=(permission:string)=>Boolean(contextRef.current?.permissions.includes(permission as DealerWorkspaceState["permissions"][number]));
-      const scope=contextRef.current?.dealership_id;
-      const [summaryData, intelligence, leadData, inventoryData, appointmentData, teamData, latestContext] = await Promise.allSettled([
-        dealerFetch<DealerSummary>("/api/dealer/summary"),
-        dealerFetch<{ items: DealerInsight[] }>("/api/dealer/intelligence"),
-        can("leads.read") ? dealerFetch<{ items: DealerLead[] }>(`/api/dealer/leads?page=1&page_size=6&scope=${contextRef.current?.role==="sales_agent"?"mine":"all"}`) : Promise.resolve({items:[]}),
-        can("inventory.read") ? dealerFetch<{ items: DealerInventoryItem[] }>("/api/dealer/inventory?page=1&page_size=60&stock=all&publication=all&moderation=all&sort=newest") : Promise.resolve({items:[]}),
-        can("leads.read") ? dealerFetch<{ items: DealerAppointment[] }>("/api/dealer/appointments?range=today") : Promise.resolve({items:[]}),
-        can("team.read") ? dealerFetch<{ staff: DealerStaffMember[] }>("/api/dealer/team") : Promise.resolve({staff:[]}),
-        dealerFetch<{context:DealerWorkspaceState|null;profile:DealerProfile|null}>("/api/dealer/context"),
-      ]);
+      const previous=contextRef.current;
+      if(!previous?.dealership_id)return;
+      const scope=previous.dealership_id;
+      // Resolve current permissions before requesting or presenting dealership data.
+      let latestContext: {context:DealerWorkspaceState|null;profile:DealerProfile|null};
+      try {
+        latestContext=await dealerFetch("/api/dealer/context");
+      } catch {
+        if(contextRef.current?.dealership_id===scope){
+          setFailedAreas(["Account access"]);setHasSummary(false);
+          setSummary(emptySummary);setLeads([]);setInventory([]);setAppointments([]);setStaff([]);setInsights([]);
+        }
+        return;
+      }
       if(contextRef.current?.dealership_id!==scope)return;
-      if(latestContext.status==="fulfilled"){const next=latestContext.value.context;if(!next||next.dealership_id!==scope){contextRef.current=null;setContext(null);setProfile(null);setSummary(emptySummary);setHasSummary(false);setLeads([]);setInventory([]);setAppointments([]);setStaff([]);setInsights([]);setError("Your dealership access changed. Reload to continue.");return;}contextRef.current=next;setContext(next);if(latestContext.value.profile){const incoming=latestContext.value.profile;setProfile(old=>old&&JSON.stringify(old)===JSON.stringify(incoming)?old:incoming);}}
-      if (summaryData.status === "fulfilled") {setSummary(summaryData.value);setHasSummary(true);setUpdatedAt(new Date().toISOString());}
-      setFailedAreas([summaryData,intelligence,leadData,inventoryData,appointmentData,teamData,latestContext].flatMap((result,index)=>result.status==="rejected"?[["Summary","Briefing","Leads","Inventory","Appointments","Team","Account access"][index]]:[]));
-      if (intelligence.status === "fulfilled") setInsights(intelligence.value.items || []);
-      if (leadData.status === "fulfilled") setLeads(leadData.value.items || []);
-      if (inventoryData.status === "fulfilled") setInventory(inventoryData.value.items || []);
-      if (appointmentData.status === "fulfilled") setAppointments(appointmentData.value.items || []);
-      if (teamData.status === "fulfilled") setStaff(teamData.value.staff || []);
+      const next=latestContext.context;
+      if(!next||next.dealership_id!==scope||!latestContext.profile){
+        contextRef.current=null;setContext(null);setProfile(null);setSummary(emptySummary);setHasSummary(false);
+        setLeads([]);setInventory([]);setAppointments([]);setStaff([]);setInsights([]);
+        setFailedAreas([]);setUpdatedAt("");setError("Your dealership access changed. Reload to continue.");return;
+      }
+      const can=(permission:DealerWorkspaceState["permissions"][number])=>next.permissions.includes(permission);
+      if(previous.role!==next.role||previous.permissions.slice().sort().join(",")!==next.permissions.slice().sort().join(",")){
+        setSummary(emptySummary);setHasSummary(false);setLeads([]);setInventory([]);setAppointments([]);setStaff([]);setInsights([]);setUpdatedAt("");
+      }
+      contextRef.current=next;setContext(next);
+      const incoming=latestContext.profile;setProfile(old=>old&&JSON.stringify(old)===JSON.stringify(incoming)?old:incoming);
+      if(!can("leads.read")){setLeads([]);setAppointments([]);}
+      if(!can("inventory.read"))setInventory([]);
+      if(!can("team.read"))setStaff([]);
+      const [summaryData,intelligence,leadData,inventoryData,appointmentData,teamData]=await Promise.allSettled([
+        dealerFetch<DealerSummary>("/api/dealer/summary"),
+        dealerFetch<{items:DealerInsight[]}>("/api/dealer/intelligence"),
+        can("leads.read")?dealerFetch<{items:DealerLead[]}>(`/api/dealer/leads?page=1&page_size=6&scope=${next.role==="sales_agent"?"mine":"all"}`):Promise.resolve({items:[]}),
+        can("inventory.read")?dealerFetch<{items:DealerInventoryItem[]}>("/api/dealer/inventory?page=1&page_size=60&stock=all&publication=all&moderation=all&sort=newest"):Promise.resolve({items:[]}),
+        can("leads.read")?dealerFetch<{items:DealerAppointment[]}>("/api/dealer/appointments?range=today"):Promise.resolve({items:[]}),
+        can("team.read")?dealerFetch<{staff:DealerStaffMember[]}>("/api/dealer/team"):Promise.resolve({staff:[]}),
+      ]);
+      if(contextRef.current!==next)return;
+      if(summaryData.status==="fulfilled"){setSummary(summaryData.value);setHasSummary(true);setUpdatedAt(new Date().toISOString());}
+      else {setHasSummary(false);setSummary(emptySummary);setUpdatedAt("");}
+      setFailedAreas([summaryData,intelligence,leadData,inventoryData,appointmentData,teamData].flatMap((result,index)=>result.status==="rejected"?[["Summary","Briefing","Leads","Inventory","Appointments","Team"][index]]:[]));
+      setInsights(intelligence.status==="fulfilled"?intelligence.value.items||[]:[]);
+      setLeads(leadData.status==="fulfilled"?leadData.value.items||[]:[]);
+      setInventory(inventoryData.status==="fulfilled"?inventoryData.value.items||[]:[]);
+      setAppointments(appointmentData.status==="fulfilled"?appointmentData.value.items||[]:[]);
+      setStaff(teamData.status==="fulfilled"?teamData.value.staff||[]:[]);
     } finally {
       refreshRunning.current = false;setRefreshing(false);
       if (refreshAgain.current) { refreshAgain.current = false; void refreshCore(); }
@@ -105,6 +135,7 @@ export default function DealerWorkspace() {
   }, [refreshCore]);
 
   const boot = useCallback(async () => {
+    contextRef.current=null;setContext(null);setProfile(null);setSummary(emptySummary);setHasSummary(false);setLeads([]);setInventory([]);setAppointments([]);setStaff([]);setInsights([]);setUpdatedAt("");setFailedAreas([]);setSellerSetup(null);
     setLoading(true); setError(""); setRequiresDealerPlan(false);
     try {
       const { data: { user },error:authError } = await supabase.auth.getUser();
@@ -135,14 +166,22 @@ export default function DealerWorkspace() {
   useEffect(() => {
     if (!context?.dealership_id) return;
     const channel = supabase.channel(`dealer-${context.dealership_id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "user_notifications" }, queueRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "dealership_leads", filter: `dealership_id=eq.${context.dealership_id}` }, queueRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "job_listings", filter: `dealership_id=eq.${context.dealership_id}` }, queueRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "dealership_statuses", filter: `dealership_id=eq.${context.dealership_id}` }, queueRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "dealership_updates", filter: `dealership_id=eq.${context.dealership_id}` }, queueRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "dealership_staff", filter: `dealership_id=eq.${context.dealership_id}` }, queueRefresh)
       .subscribe();
+    const refreshVisible=()=>{if(!document.hidden)queueRefresh();};
+    window.addEventListener("focus",refreshVisible);
+    window.addEventListener("online",refreshVisible);
+    document.addEventListener("visibilitychange",refreshVisible);
+    const interval=window.setInterval(refreshVisible,90000);
     return () => {
+      window.removeEventListener("focus",refreshVisible);
+      window.removeEventListener("online",refreshVisible);
+      document.removeEventListener("visibilitychange",refreshVisible);
+      window.clearInterval(interval);
       if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
       void supabase.removeChannel(channel);
     };
@@ -150,8 +189,18 @@ export default function DealerWorkspace() {
 
   const validSection = useMemo<DealerSection>(() => ["overview","inventory","leads","customers","messages","analytics","marketing","team","showroom","verification","billing","reviews","activity","settings","support","tradeins"].includes(section) ? section : "overview", [section]);
   const sectionAllowed = context ? canOpenDealerSection(context, validSection) : false;
-  useEffect(()=>{const restore=()=>{setSection((new URLSearchParams(window.location.search).get("section") as DealerSection)||"overview");setStatusComposerRequested(false);};window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);},[]);
-  function navigate(next: DealerSection) { if(!window.dispatchEvent(new Event("loadlink-dealer-before-navigate",{cancelable:true})))return;setStatusComposerRequested(false); setSection(next); if(new URLSearchParams(window.location.search).get("section")!==next)window.history.pushState({}, "", `/dealer?section=${next}`); window.scrollTo({top:0,behavior:"auto"}); }
+  useEffect(()=>{const restore=()=>{const p=new URLSearchParams(window.location.search);setSection((p.get("section") as DealerSection)||"overview");setStatusComposerRequested(false);setSalesStage(p.get("stage")||"all");setSalesQuery(p.get("q")||"");setSalesSelection(p.get("lead")||"");};window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);},[]);
+  function navigate(next: DealerSection, options?:{stage?:string;query?:string;lead?:string}) {
+    if(!window.dispatchEvent(new Event("loadlink-dealer-before-navigate",{cancelable:true})))return false;
+    setStatusComposerRequested(false);setSection(next);setSalesStage(options?.stage||"all");setSalesQuery(options?.query||"");setSalesSelection(options?.lead||"");
+    const p=new URLSearchParams({section:next});
+    if(next==="leads"&&options?.stage)p.set("stage",options.stage);
+    if(next==="leads"&&options?.query)p.set("q",options.query);
+    if(next==="leads"&&options?.lead)p.set("lead",options.lead);
+    const href="/dealer?"+p.toString();
+    if(window.location.pathname+window.location.search!==href)window.history.pushState({},"",href);
+    window.scrollTo({top:0,behavior:"auto"});return true;
+  }
   function openSuccess(title: string, message: string) { setSuccessText({ title, message }); setSuccess(true); window.setTimeout(() => setSuccess(false), 1800); }
   function addVehicle() {
     if (!context?.dealership_id||!context.can_add_stock||!context.permissions.includes("inventory.write"))return;
@@ -165,15 +214,15 @@ export default function DealerWorkspace() {
   if (error && !context) return <DealerLoading darkMode={darkMode} error={error} onRetry={()=>void boot()}/>;
   if (!context || !profile) return <DealerLoading darkMode={darkMode} error={error||"Your dealership could not be loaded."} onRetry={()=>void boot()}/>;
 
-  function postStatus(){navigate("marketing");setStatusComposerRequested(true);}
+  function postStatus(){if(!context?.permissions.includes("marketing.write")||!canOpenDealerSection(context,"marketing"))return;if(navigate("marketing"))setStatusComposerRequested(true);}
   return <><SubmissionSuccess open={success} title={successText.title} message={successText.message} /><DealerShell darkMode={darkMode} toggleTheme={toggleTheme} profile={profile} context={context} section={validSection} setSection={navigate} onAddVehicle={addVehicle} unreadMessages={hasSummary ? summary.unread_messages : 0}>
-    {failedAreas.length ? <div className="ll-dealer-native-attention" role="status"><span>Could not refresh: {failedAreas.join(", ")}. Previous data may be shown.</span><button type="button" disabled={refreshing} onClick={()=>void refreshCore()}>{refreshing?"Refreshing…":"Retry"}</button></div> : null}
+    {failedAreas.length ? <div className="ll-dealer-native-attention" role="status"><span>Could not refresh: {failedAreas.join(", ")}. Unavailable data is not counted.</span><button type="button" disabled={refreshing} onClick={()=>void refreshCore()}>{refreshing?"Refreshing…":"Retry"}</button></div> : null}
     {!sectionAllowed ? <DealerAccessPanel darkMode={darkMode} section={validSection} reason="permission" /> : <>
-    {validSection === "overview" && !hasSummary ? <Surface darkMode={darkMode} className="p-6"><h1 className="text-xl font-bold">Your overview is unavailable</h1><p className="mt-2 text-sm opacity-60">Refresh to retry. Your other dealership tools are available below.</p><PrimaryButton type="button" className="mt-3" disabled={refreshing} onClick={()=>void refreshCore()}>Retry</PrimaryButton></Surface>:null}
+    {validSection === "overview" && !hasSummary ? <Surface darkMode={darkMode} className="p-6"><h1 className="text-xl font-bold">{refreshing?"Loading your overview…":"Your overview is unavailable"}</h1><p className="mt-2 text-sm opacity-60">{refreshing?"Fetching your latest dealership activity.":"Refresh to retry. Your other dealership tools are available below."}</p><PrimaryButton type="button" className="mt-3" disabled={refreshing} onClick={()=>void refreshCore()}>Retry</PrimaryButton></Surface>:null}
     {validSection === "overview" && !hasSummary ? <DealerToolDirectory context={context} onSelect={navigate}/>:null}
-    {validSection === "overview" && hasSummary ? <DealerCompactOverview darkMode={darkMode} summary={summary} leads={leads} appointments={appointments} setSection={navigate} onRefresh={refreshCore} context={context} onPostStatus={postStatus} onAddVehicle={addVehicle} updatedAt={updatedAt}><DealerOverview darkMode={darkMode} context={context} summary={summary} leads={leads} appointments={appointments} insights={insights} inventory={inventory} setSection={navigate} onRefresh={refreshCore} /><DealerIntelligencePanel darkMode={darkMode} insights={insights} setSection={navigate} unavailable={failedAreas.includes("Briefing")} /></DealerCompactOverview> : null}
+    {validSection === "overview" && hasSummary ? <DealerCompactOverview darkMode={darkMode} summary={summary} leads={leads} appointments={appointments} setSection={navigate} onRefresh={refreshCore} context={context} onPostStatus={postStatus} onAddVehicle={addVehicle} updatedAt={updatedAt} failedAreas={failedAreas} onOpenNewLeads={()=>navigate("leads",{stage:"new"})} onOpenLead={(lead)=>navigate("leads",{query:lead.customer_name||lead.listing_title||"",lead:lead.id})}><DealerOverview darkMode={darkMode} context={context} summary={summary} leads={leads} appointments={appointments} insights={insights} inventory={inventory} setSection={navigate} onRefresh={refreshCore} /><DealerIntelligencePanel darkMode={darkMode} insights={insights} setSection={navigate} unavailable={failedAreas.includes("Briefing")} /></DealerCompactOverview> : null}
     {validSection === "inventory" ? <DealerInventory darkMode={darkMode} context={context} onAddVehicle={addVehicle} /> : null}
-    {validSection === "leads" ? <DealerLeads darkMode={darkMode} context={context} inventory={inventory} staff={staff} /> : null}
+    {validSection === "leads" ? <DealerLeads key={`${context.dealership_id}:${context.role}:${salesStage}:${salesQuery}:${salesSelection}`} darkMode={darkMode} context={context} inventory={inventory} staff={staff} initialStage={salesStage} initialQuery={salesQuery} initialLeadId={salesSelection} onChanged={queueRefresh} /> : null}
     {validSection === "tradeins" ? <TradeInNetwork darkMode={darkMode} onCreateRequest={()=>navigate("leads")} /> : null}
     {validSection === "customers" ? <DealerCustomers darkMode={darkMode} /> : null}
     {validSection === "messages" ? <DealerMessages darkMode={darkMode} /> : null}
