@@ -12,13 +12,13 @@ alter table public.loadlink_report_evidence enable row level security;
 revoke all on public.loadlink_report_evidence from public,anon,authenticated;
 grant select,insert,delete on public.loadlink_report_evidence to service_role;
 create or replace function private.loadlink_report_evidence_unlinked(p_path text) returns boolean language sql stable security definer set search_path='' as $$
- select not exists(select 1 from public.loadlink_report_evidence where object_path=p_path);
+ select split_part(p_path,'/',1)=auth.uid()::text and not exists(select 1 from public.loadlink_report_evidence where object_path=p_path);
 $$;
 revoke all on function private.loadlink_report_evidence_unlinked(text) from public,anon;
 grant execute on function private.loadlink_report_evidence_unlinked(text) to authenticated;
 drop policy if exists loadlink_report_evidence_insert on storage.objects;
 create policy loadlink_report_evidence_insert on storage.objects for insert to authenticated with check (
- bucket_id='loadlink-report-evidence' and (storage.foldername(name))[1]=(select auth.uid())::text and array_length(storage.foldername(name),1)=2 and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+ bucket_id='loadlink-report-evidence' and (storage.foldername(name))[1]=(select auth.uid())::text and array_length(storage.foldername(name),1)=2 and public.loadlink_storage_upload_allowed('loadlink-report-evidence',12,900,30) and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
 );
 drop policy if exists loadlink_report_evidence_read on storage.objects;
 create policy loadlink_report_evidence_read on storage.objects for select to authenticated using (
@@ -48,3 +48,19 @@ begin
 end $$;
 revoke all on function public.loadlink_report_listing_with_evidence(uuid,text,text,text[]) from public,anon;
 grant execute on function public.loadlink_report_listing_with_evidence(uuid,text,text,text[]) to authenticated;
+
+-- Restrictive policies prevent unrelated permissive storage policies from widening evidence access.
+drop policy if exists loadlink_report_evidence_read_boundary on storage.objects;
+create policy loadlink_report_evidence_read_boundary on storage.objects as restrictive for select to public using (
+ bucket_id <> 'loadlink-report-evidence' or (auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false) and ((storage.foldername(name))[1]=auth.uid()::text or public.loadlink_is_staff(array['moderator','operations','admin','owner'])))
+);
+drop policy if exists loadlink_report_evidence_insert_boundary on storage.objects;
+create policy loadlink_report_evidence_insert_boundary on storage.objects as restrictive for insert to public with check (
+ bucket_id <> 'loadlink-report-evidence' or (auth.uid() is not null and (storage.foldername(name))[1]=auth.uid()::text and array_length(storage.foldername(name),1)=2 and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false))
+);
+drop policy if exists loadlink_report_evidence_update_boundary on storage.objects;
+create policy loadlink_report_evidence_update_boundary on storage.objects as restrictive for update to public using(bucket_id <> 'loadlink-report-evidence') with check(bucket_id <> 'loadlink-report-evidence');
+drop policy if exists loadlink_report_evidence_delete_boundary on storage.objects;
+create policy loadlink_report_evidence_delete_boundary on storage.objects as restrictive for delete to public using (
+ bucket_id <> 'loadlink-report-evidence' or (auth.uid() is not null and (storage.foldername(name))[1]=auth.uid()::text and private.loadlink_report_evidence_unlinked(name))
+);
