@@ -647,6 +647,8 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
   }
 
   async function save() {
+    if(saving||preparingPhotos)return;
+    if(rejected&&rejectionFocus==="photos"&&!replacementFiles.length){setError("Add replacement photos before submitting.");return;}
     if (!title.trim() || !city.trim() || !rate.trim() || contact.trim().length < 10 || !description.trim()) {
       setError("Complete the title, location, rate, contact number and description before resubmitting.");
       return;
@@ -701,9 +703,9 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
   const inputClass = `mt-2 h-12 w-full rounded-2xl border px-4 text-sm font-semibold outline-none transition focus:border-[#f6b800]/70 ${darkMode ? "border-white/10 bg-white/[.06] text-white placeholder:text-white/[.28]" : "border-black/15 bg-white text-black placeholder:text-black/35"}`;
   const feedbackLower = feedback.toLowerCase();
   const rejectionFocus =
-    /category|vehicle|wrong type|incorrect type/.test(feedbackLower) ? "category"
-    : /photo|image|picture|blur|quality/.test(feedbackLower) ? "photos"
-    : /location|city|rate|price|contact|description|detail/.test(feedbackLower) ? "details"
+    /photo|image|picture|blur|quality/.test(feedbackLower) ? "photos"
+    : /category|wrong type|incorrect type/.test(feedbackLower) ? "category"
+    : /location|city|rate|price|contact|description|detail|information/.test(feedbackLower) ? "details"
     : "general";
   const allGuideSteps = [
     { title: "Review feedback", copy: "Understand exactly why LoadLink sent the post back." },
@@ -712,7 +714,7 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
     { title: "Confirm details", copy: "Check the title, location, rate, contact details and description." },
     { title: "Final review", copy: "Review the corrected post before sending it back to LoadLink." },
   ] as const;
-  const guideSteps = allGuideSteps.filter((_,index)=>index===0||index===4||rejectionFocus==="general"||index===1&&rejectionFocus==="category"||index===2&&rejectionFocus==="photos"||index===3&&rejectionFocus==="details"||index===3&&(!title.trim()||!city.trim()||!rate.trim()||contact.trim().length<10||!description.trim()));
+  const guideSteps = allGuideSteps.filter((_,index)=>index===0||index===4||rejectionFocus==="general"||index===1&&rejectionFocus==="category"||index===2&&rejectionFocus==="photos"||index===3&&rejectionFocus==="details"||index===3&&(!listing.title?.trim()||!listing.city?.trim()||!listing.rate?.trim()||(listing.contact_number||"").trim().length<10||!cleanDescription(listing.description).trim()));
   const currentGuide = guideSteps[Math.min(guideStep,guideSteps.length-1)];
   const showGuideFeedback = guidedMode && currentGuide.title === "Review feedback";
   const showGuideCategory = guidedMode && currentGuide.title === "Choose category";
