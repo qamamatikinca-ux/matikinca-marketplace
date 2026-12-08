@@ -31,6 +31,8 @@ import LoadLinkThemeToggle from "@/components/LoadLinkThemeToggle";
 import LogisticsMessageTools, { type QuoteAutofillDefaults, type QuoteVehicleOption, type StructuredQuote } from "@/components/LogisticsMessageTools";
 import JobConversationStatusDialog from "@/components/JobConversationStatusDialog";
 import DriverMessagesInbox from "@/components/DriverMessagesInbox";
+import RecruitmentConversation from "@/components/RecruitmentConversation";
+import {loadRecruitmentInbox,type RecruitmentInboxRow} from "@/lib/recruitmentInbox";
 import LoadLinkApplicationCard from "@/components/LoadLinkApplicationCard";
 import { readPendingApplication, clearPendingApplication, type LoadLinkApplication } from "@/lib/loadlinkApplication";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
@@ -416,20 +418,22 @@ function listingRouteSummary(description: string | null | undefined) {
 }
 
 export default function MessagesPage(){
-  const [driverRoute,setDriverRoute]=useState<{profile:string;thread:string}|null>(null);
+  const [driverRoute,setDriverRoute]=useState<{profile:string;thread:string;application?:string}|null>(null);
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const profile=params.get("driver")||"";
     const thread=params.get("driverThread")||"";
-    setDriverRoute(profile||thread?{profile,thread}:null);
+    const application=params.get("applicationThread")||"";
+    setDriverRoute(application?{profile:"",thread:"",application}:profile||thread?{profile,thread}:null);
   },[]);
   function openDriverThread(id:string){setDriverRoute({profile:"",thread:id});window.history.replaceState({},"",`/messages?driverThread=${encodeURIComponent(id)}`)}
+  function openRecruitmentThread(id:string){setDriverRoute({profile:"",thread:"",application:id});window.history.replaceState({},"",`/messages?applicationThread=${encodeURIComponent(id)}`)}
   function closeDriverThread(){setDriverRoute(null);window.history.replaceState({},"","/messages")}
-  return <ListingMessagesPage driverRoute={driverRoute} onOpenDriverThread={openDriverThread} onCloseDriverThread={closeDriverThread}/>;
+  return <ListingMessagesPage driverRoute={driverRoute} onOpenDriverThread={openDriverThread} onOpenRecruitmentThread={openRecruitmentThread} onCloseDriverThread={closeDriverThread}/>;
 }
 
 type DriverInboxRow={id:string;driver_profile_id:string;driver_user_id:string;enquirer_user_id:string;driver_name:string;enquirer_name:string;updated_at:string;blocked:boolean};
-function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread}:{driverRoute:{profile:string;thread:string}|null;onOpenDriverThread:(id:string)=>void;onCloseDriverThread:()=>void}) {
+function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentThread,onCloseDriverThread}:{driverRoute:{profile:string;thread:string;application?:string}|null;onOpenDriverThread:(id:string)=>void;onOpenRecruitmentThread:(id:string)=>void;onCloseDriverThread:()=>void}) {
   // LOADLINK V2.5.4 SESSION WALLPAPER
   useEffect(() => {
     const count = 10;
@@ -466,6 +470,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
   const [starterPost, setStarterPost] = useState<(PostContext & { id: string }) | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [driverThreads,setDriverThreads]=useState<DriverInboxRow[]>([]);
+  const [recruitmentThreads,setRecruitmentThreads]=useState<RecruitmentInboxRow[]>([]);
   const [currentUserId,setCurrentUserId]=useState("");
   const [listingKinds,setListingKinds]=useState<Record<string,"job"|"contract">>({});
   const [messageAvatars,setMessageAvatars]=useState<Record<string,string>>({});
@@ -848,6 +853,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
       setCurrentUserId(user.id);
       const {data}=await supabase.from("driver_message_threads").select("id,driver_profile_id,driver_user_id,enquirer_user_id,driver_name,enquirer_name,updated_at,blocked").order("updated_at",{ascending:false}).limit(100);
       if(active&&data)setDriverThreads(data as DriverInboxRow[]);
+      try{const rows=await loadRecruitmentInbox(user.id);if(active)setRecruitmentThreads(rows)}catch{/* retain last successful inbox */}
     };
     void refresh();
     const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh()},30000);
@@ -885,8 +891,9 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onCloseDriverThread
     const driverItems=folder==="inbox"?driverThreads.filter(t=>
       !search||[t.driver_name,t.enquirer_name,"driver"].join(" ").toLowerCase().includes(search))
       .map(thread=>({kind:"driver" as const,thread,time:Date.parse(thread.updated_at||"")||0})):[];
-    return [...listingItems,...driverItems].sort((a,b)=>b.time-a.time);
-  },[visibleConversations,driverThreads,folder,query]);
+    const recruitmentItems=folder==="inbox"?recruitmentThreads.filter(t=>!search||[t.name,t.title,t.status,"driver"].join(" ").toLowerCase().includes(search)).map(thread=>({kind:"recruitment" as const,thread,time:Date.parse(thread.updated_at)||0})):[];
+    return [...listingItems,...driverItems,...recruitmentItems].sort((a,b)=>b.time-a.time);
+  },[visibleConversations,driverThreads,recruitmentThreads,folder,query]);
   useEffect(()=>{
     let active=true;
     setWorkCompleted(false);
@@ -1989,6 +1996,10 @@ ${message}` : message)}
           <div className="min-h-0 flex-1 overflow-y-auto">
             {unifiedInboxItems.length ? (
               unifiedInboxItems.map((item)=>{
+                if(item.kind==="recruitment"){
+                  const t=item.thread;
+                  return <button key={`recruitment-${t.id}`} type="button" onClick={()=>{selectedIdRef.current="";setSelectedId("");setMessages([]);onOpenRecruitmentThread(t.id)}} className={`${styles.conversationRow} flex w-full items-center gap-3 border-b p-4 text-left ${darkMode?"border-white/10 bg-[#111]":"border-black/5 bg-white"}`}><Avatar name={t.name} photo={null} size="h-12 w-12"/><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><strong className="truncate text-sm font-semibold">{t.name}</strong><span className="text-[10px] opacity-60">{formatConversationDate(t.updated_at)}</span></span><span className="mt-1 block truncate text-xs opacity-75">{t.title}</span><span className="mt-1 block text-xs opacity-60">{t.status.replaceAll("_"," ")}</span></span></button>
+                }
                 if(item.kind==="driver"){
                   const t=item.thread;
                   const other=t.driver_user_id===currentUserId?t.enquirer_name:t.driver_name;
@@ -2085,7 +2096,7 @@ ${message}` : message)}
         <section
           className={`${selectedId||driverRoute ? "flex" : "hidden md:flex"} loadlink-chat-panel min-h-0 flex-col bg-[#f3f0e8]`}
          data-loadlink-mobile-chat-fit="true" data-loadlink-unified-thread={driverRoute?"driver":selectedConversation?"listing":"none"}>
-          {driverRoute ? <DriverMessagesInbox key={driverRoute.thread||driverRoute.profile} profileId={driverRoute.profile} threadId={driverRoute.thread} onBack={onCloseDriverThread}/> : selectedConversation ? (
+          {driverRoute?.application ? <RecruitmentConversation key={driverRoute.application} applicationId={driverRoute.application} onBack={onCloseDriverThread}/> : driverRoute ? <DriverMessagesInbox key={driverRoute.thread||driverRoute.profile} profileId={driverRoute.profile} threadId={driverRoute.thread} onBack={onCloseDriverThread}/> : selectedConversation ? (
             <>
               <header className="loadlink-chat-header flex min-h-[78px] items-center gap-3 border-b border-black/10 bg-white px-3 py-3 md:px-5">
                 <button

@@ -124,7 +124,7 @@ export default function ListJobPage() {
         if (draft) {
           try {
             const data = JSON.parse(draft);
-            setPostingIntent(data.postingIntent === "driver" ? "driver" : "transport");
+            setPostingIntent(data.postingIntent === "driver" || data.postingIntent === "equipment" ? data.postingIntent : "transport");
             setGroup(data.group || "Trucks / Trailers");setVehicleNeeded(data.vehicleNeeded||"");
             setNeededOn(data.neededOn || today());
             setCity(data.city || "Johannesburg");
@@ -328,7 +328,7 @@ export default function ListJobPage() {
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
             {step === 1 ? (
               <>
-                <PostingIntentCards value={postingIntent} darkMode={darkMode} onChange={(next) => { setPostingIntent(next);setVehicleNeeded(""); setMessage(""); }} />
+                <PostingIntentCards value={postingIntent} darkMode={darkMode} onChange={(next) => { if(next!==postingIntent){setPostingIntent(next);setVehicleNeeded("");} setMessage(""); }} />
 
               </>
             ) : null}

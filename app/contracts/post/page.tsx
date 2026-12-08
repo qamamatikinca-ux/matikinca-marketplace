@@ -101,7 +101,7 @@ export default function PostContractPage() {
         if (stored) {
           try {
             const draft = JSON.parse(stored);
-            setPostingIntent(draft.postingIntent === "driver" ? "driver" : "transport");
+            setPostingIntent(draft.postingIntent === "driver" || draft.postingIntent === "equipment" ? draft.postingIntent : "transport");
             setIntentChosen(Boolean(draft.intentChosen) || Number(draft.step || 1) > 1);
             setCompanyName(draft.companyName || defaultCompany);
             setContactName(draft.contactName || defaultName);
@@ -300,7 +300,7 @@ export default function PostContractPage() {
           {!(((step>1&&!party)||identityNeeded)&&setupStage==="received")?<LoadLinkTruckProgress step={((step>1&&!party)||identityNeeded)?(1+(setupStage==="details"?3:setupStage==="identity"?2:1)):(step===1?1:step+3)} total={9} label={submitted?"Submitted":((step>1&&!party)||identityNeeded)?(setupStage==="details"?"Posting details":setupStage==="identity"?"Identity":"Posting account"): labels[step-1]} complete={submitted}/>:null}
         {(step>1&&!party)||identityNeeded?<PostingPartySetup onStage={setSetupStage} darkMode={darkMode} level="full" onReady={next=>{setParty(next);setCompanyName(next.name);setContactName(next.legalName);setContact(next.contact);setIdentityNeeded(null);setMessage("");}}/>:<form onSubmit={submit}>
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
-            {step === 1 ? <PostingIntentCards value={intentChosen?postingIntent:null} darkMode={darkMode} onChange={(next)=>{setPostingIntent(next);setEquipmentNeeded("");setIntentChosen(true);setMessage("")}}/> : null}
+            {step === 1 ? <PostingIntentCards value={intentChosen?postingIntent:null} darkMode={darkMode} onChange={(next)=>{if(next!==postingIntent){setPostingIntent(next);setEquipmentNeeded("");setContractType("");}setIntentChosen(true);setMessage("")}}/> : null}
             {step === 2 ? <div className="grid gap-4">
               <h2 className="text-2xl font-black">Contact details</h2>
               <p className={`text-xs font-semibold ${muted}`}>These details are taken from your posting account.</p>
