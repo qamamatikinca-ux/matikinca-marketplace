@@ -20,9 +20,10 @@ export default function PostingPartySetup({level,onReady,onStage,darkMode=false}
  const stageRef=useRef(onStage);stageRef.current=onStage;useEffect(()=>{stageRef.current?.(stage);},[stage]);
  const [identity,setIdentity]=useState<IdentityAccess|null>(null),[org,setOrg]=useState<Org>(empty),[phone,setPhone]=useState(""),[authority,setAuthority]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const field=`mt-2 h-12 min-h-12 w-full rounded-[15px] border px-4 text-base !font-normal outline-none focus:border-[#f6b800] ${darkMode?"border-white/15 bg-[#181818] text-white":"border-black/15 bg-white text-black"}`;
- function applyIdentity(id:IdentityAccess,selected:PostingParty["kind"]|"",allowBasicPending=false){
+ function applyIdentity(id:IdentityAccess,selected:PostingParty["kind"]|"",_allowBasicPending=false){
   setIdentity(id);const number=normalPhone(id.contactNumber||"");setPhone(number);
-  if(!id.full&&["pending","under_review"].includes(id.status)&&(!identitySubmissionReady(id,level)||(!selected&&!allowBasicPending))){setStage("received");return;}
+  // Existing submissions are not a fresh success event. Reuse available identity and continue.
+  if(!identitySubmissionReady(id,level)&&["pending","under_review"].includes(id.status)){setStage("identity");return;}
   if(!selected){setStage("choose");return;}
   if(!identitySubmissionReady(id,level)){setStage("identity");return;}
   if(selected==="individual"&&id.legalName&&validPhone(number)){readyRef.current({kind:selected,name:id.legalName,legalName:id.legalName,contact:number});return;}

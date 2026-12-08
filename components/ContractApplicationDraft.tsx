@@ -2,6 +2,7 @@
 import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
 import {getMyIdentityAccess,identityLevelReady,type IdentityAccess} from "@/lib/identityAccess";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
+import {isEquipmentOption} from "@/components/PostingSelect";
 import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {supabase} from "@/lib/supabaseClient";
@@ -18,6 +19,9 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
  const [phone,setPhone]=useState("");
  const [area,setArea]=useState("");
  const [identityLoaded,setIdentityLoaded]=useState(false);
+ const equipment=isEquipmentOption(vehicle||"");
+ const [availability,setAvailability]=useState("");
+ const [capacity,setCapacity]=useState("");
  const [offer,setOffer]=useState("");
  const [message,setMessage]=useState("");
  const [customDraft,setCustomDraft]=useState<string|null>(null);
@@ -54,6 +58,8 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
   email?`Email: ${email}`:"",
   phone?`Contact: ${phone}`:"",
   area?`Operating area: ${area}`:"",
+  equipment&&availability.trim()?`Availability / hire period: ${availability.trim()}`:"",
+  equipment&&capacity.trim()?`Equipment, quantity and delivery/setup: ${capacity.trim()}`:"",
   offer.trim()?`Proposed rate: ${offer.trim()}`:"",
   "",
   `Hello, I would like to apply for this ${kind==="job"?"job":"contract"} through LoadLink.`,
@@ -64,6 +70,7 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
  const prepared=customDraft??proposal;
  function continueToMessages(){
   if(busy || !prepared.trim() || !identityLoaded) return;
+  if(equipment&&(!availability.trim()||!capacity.trim())){setHandoffError("Add your equipment specifications and availability.");return;}
   setBusy(true);
   setHandoffError("");
   void supabase.auth.getUser().then(async ({data:{user}})=>{
@@ -105,11 +112,12 @@ export default function ContractApplicationDraft({listingId,title,city,rate,vehi
        {(email||phone)?<p className="mt-1 truncate text-[11px] opacity-60">{[email,phone].filter(Boolean).join(" · ")}</p>:null}</div>
       <span className={`shrink-0 text-xs ${identityLoaded?"opacity-60":"opacity-40"}`}>{identityLoaded?"Prefilled":"Loading…"}</span>
      </div>
+     {equipment?<><label className="block text-xs font-semibold">Equipment offered, quantity and setup<input className={inputClass} value={capacity} maxLength={300} onChange={e=>{setCapacity(e.target.value);setCustomDraft(null)}} placeholder="e.g. Two 6m mobile kitchens, delivery included" required/></label><label className="block text-xs font-semibold">Availability and hire period<input className={inputClass} value={availability} maxLength={160} onChange={e=>{setAvailability(e.target.value);setCustomDraft(null)}} placeholder="Available from / minimum hire period" required/></label></>:null}
      <label className="block text-xs font-bold">Your offer <span className="font-normal opacity-55">(optional)</span>
       <input className={inputClass} value={offer} onChange={e=>{setOffer(e.target.value.slice(0,100));setCustomDraft(null)}} placeholder="e.g. R28/km or R20 000" />
      </label>
      <label className="block text-xs font-bold">Message <span className="font-normal opacity-55">(optional)</span>
-      <textarea value={message} onChange={e=>{setMessage(e.target.value.slice(0,600));setCustomDraft(null)}} rows={2} placeholder="Availability, fleet suitability or conditions…" className={`mt-2 min-h-20 w-full resize-y rounded-xl border p-3 text-[14px] leading-5 outline-none focus:border-[#e5b52b] ${darkMode?"border-white/20 bg-[#222] text-white":"border-[#dedede] bg-white text-black"}`}/>
+      <textarea value={message} onChange={e=>{setMessage(e.target.value.slice(0,600));setCustomDraft(null)}} rows={2} placeholder={equipment?"Delivery, installation, maintenance or hire conditions…":"Availability, fleet suitability or conditions…"} className={`mt-2 min-h-20 w-full resize-y rounded-xl border p-3 text-[14px] leading-5 outline-none focus:border-[#e5b52b] ${darkMode?"border-white/20 bg-[#222] text-white":"border-[#dedede] bg-white text-black"}`}/>
      </label>
      <div className={`overflow-hidden rounded-xl border ${darkMode?"border-white/15":"border-black/10"}`}>
       <button type="button" onClick={()=>setPreview(v=>!v)} aria-expanded={preview} className="flex min-h-11 w-full items-center justify-between px-3 text-left text-xs font-bold">Preview and edit proposal <span>{preview?"−":"+"}</span></button>

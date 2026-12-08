@@ -1,7 +1,7 @@
 "use client";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
-import {PostingSelect, VEHICLE_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
+import {PostingSelect, EQUIPMENT_OPTIONS, TRANSPORT_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
 
 import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@/lib/identityAccess";
 
@@ -328,7 +328,7 @@ export default function ListJobPage() {
           <section className={`rounded-[30px] border p-5 sm:p-7 ${surface}`}>
             {step === 1 ? (
               <>
-                <PostingIntentCards value={postingIntent} darkMode={darkMode} onChange={(next) => { setPostingIntent(next); setMessage(""); }} />
+                <PostingIntentCards value={postingIntent} darkMode={darkMode} onChange={(next) => { setPostingIntent(next);setVehicleNeeded(""); setMessage(""); }} />
 
               </>
             ) : null}
@@ -371,12 +371,12 @@ export default function ListJobPage() {
                 <h2 className="text-2xl font-black tracking-[-.035em]">{postNameTitle} details</h2>
                 <p className={`mt-2 text-xs font-semibold ${muted}`}>Keep it clear enough for an operator to decide whether the work suits them.</p>
                 <div className="mt-5 grid gap-4">
-                  <Field label="Vehicle or equipment needed"><PostingSelect required value={vehicleNeeded} onChange={value=>{setVehicleNeeded(value);setGroup(vehicleGroupForOption(value));}} options={VEHICLE_OPTIONS} className={input}/></Field>
+                  <Field label={postingIntent==="equipment"?"Equipment / mobile unit needed":"Vehicle needed"}><PostingSelect required value={vehicleNeeded} onChange={value=>{setVehicleNeeded(value);setGroup(vehicleGroupForOption(value));}} options={postingIntent==="equipment"?EQUIPMENT_OPTIONS:TRANSPORT_OPTIONS} className={input}/></Field>
                   <Field label={`${postNameTitle} title`}><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={`Short ${postName} title`} className={input} /></Field>
                   <Field label="Rate or budget — optional"><input value={rate} onChange={(event) => setRate(event.target.value)} inputMode="decimal" placeholder="e.g. R18 000 or R28/km" className={input} /></Field>
-                  <PosterTransportPriceGuide darkMode={darkMode} contract={isContract} onUseRate={setRate}/>
-                  <label className="flex items-start gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={acceptOffers} onChange={e=>setAcceptOffers(e.target.checked)}/><span>Accept formal transport offers<span className="mt-1 block text-xs font-normal opacity-65">Transporters can send a structured quotation through LoadLink Messages. You can accept or decline.</span></span></label>
-                   <Field label="Details"><textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder={isContract ? "Describe the transport scope, suitable vehicles, route, duration and requirements" : "Describe the goods, pickup and delivery route, suitable vehicle and any requirements"} className={`${input} min-h-36 resize-y py-4`} /></Field>
+                  {postingIntent!=="equipment"?<PosterTransportPriceGuide darkMode={darkMode} contract={isContract} onUseRate={setRate}/>:null}
+                  <label className="flex items-start gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={acceptOffers} onChange={e=>setAcceptOffers(e.target.checked)}/><span>Accept formal offers<span className="mt-1 block text-xs font-normal opacity-65">Suppliers can send a structured quotation through LoadLink Messages. You can accept or decline.</span></span></label>
+                   <Field label="Details"><textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder={postingIntent==="equipment"?"Quantity, capacity, site access, hire period, delivery, installation and operator requirements":isContract ? "Describe the transport scope, suitable vehicles, route, duration and requirements" : "Describe the goods, pickup and delivery route, suitable vehicle and any requirements"} className={`${input} min-h-36 resize-y py-4`} /></Field>
                 </div>
               </>
             ) : null}

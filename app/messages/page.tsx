@@ -1969,7 +1969,7 @@ ${message}` : message)}
                 unread
               </span>
             </div>
-            <Link href="/messages/recruitment" className={`mt-4 flex min-h-10 items-center justify-between rounded-lg border border-current/15 px-3 text-sm font-semibold ${darkMode?"text-white":"text-black"}`}>Driver applications <LoadLinkIcon name="chevronRight" size={16}/></Link>
+
             <label className="mt-5 block">
               <span className="sr-only">Search conversations</span>
               <input

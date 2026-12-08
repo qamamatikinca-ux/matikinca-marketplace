@@ -739,7 +739,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
           )}
         </div>
 
-        {!driverCategory && !loadingJobs && matchingJobs.length > LISTINGS_PER_PAGE ? (
+        {!driverCategory && !loadingJobs && matchingJobs.length > 0 ? (
           <LoadLinkPagination current={currentPage} total={totalPages} onChange={changePage} darkMode={darkMode} label="Listing pages" />
         ) : null}
       </section>
@@ -755,6 +755,9 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 }
 
 function FeaturedJobsRail({ jobs, darkMode, onOpen }: { jobs: JobListing[]; darkMode: boolean; onOpen: (job: JobListing) => void }) {
+  const [ratings,setRatings]=useState<Record<string,{average_rating:number;review_count:number}>>({});
+  const userIds=Array.from(new Set(jobs.map(job=>job.userId).filter((id):id is string=>Boolean(id)))).sort().join(",");
+  useEffect(()=>{let active=true;if(!userIds)return;void supabase.rpc("loadlink_profile_review_summary",{p_target_user_ids:userIds.split(",")}).then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRatings(Object.fromEntries(data.map(row=>[row.target_user_id,{average_rating:Number(row.average_rating),review_count:Number(row.review_count)}])));});return()=>{active=false};},[userIds]);
   return (
     <section data-loadlink-promoted-rail="true" className={`border-b px-5 py-8 md:px-12 ${darkMode ? "border-white/10 bg-black text-white" : "border-black/10 bg-[#f8f8f7] text-black"}`}>
       <div className="mx-auto max-w-5xl">
@@ -766,10 +769,11 @@ function FeaturedJobsRail({ jobs, darkMode, onOpen }: { jobs: JobListing[]; dark
                 <LoadLinkImage src={job.photos[0] || "/images/jobs/job-card-1.jpg"} alt={job.title} className="h-full w-full object-cover" />
                 <span className="absolute left-3 top-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase tracking-[.16em] text-black">Promoted</span>
               </div>
-              <div className="p-4">
-                <p className={`text-xs font-bold ${darkMode ? "text-white/55" : "text-black/55"}`}>{job.city} · {job.group}</p>
-                <h3 className="mt-2 text-lg font-black leading-tight">{job.title}</h3>
-                <p className="mt-3 text-base font-bold">{formatListingRate(job.rate)}</p>
+              <div className="grid h-[116px] content-between gap-1 px-4 py-2.5">
+                <div className="flex min-w-0 items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-current/10">{job.posterPhoto?<LoadLinkImage src={job.posterPhoto} alt="" sizes="48px" className="h-full w-full object-cover"/>:<PosterUserIcon/>}</span><span className="min-w-0 flex-1 truncate text-[11px] font-semibold">{job.postedBy||"LoadLink member"}</span><span className="shrink-0 text-[10px] opacity-65">{job.userId&&ratings[job.userId]?.review_count?`★ ${ratings[job.userId].average_rating.toFixed(1)} (${ratings[job.userId].review_count})`:"No ratings"}</span></div>
+                <p className={`truncate text-[11px] font-bold ${darkMode ? "text-white/55" : "text-black/55"}`}>{job.city} · {job.group} · {formatPostedDate(job.createdAt)}</p>
+                <h3 className="truncate text-base font-bold leading-tight">{job.title}</h3>
+                <p className="text-sm font-bold">{formatListingRate(job.rate)}</p>
               </div>
             </button>
           ))}
