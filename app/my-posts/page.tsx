@@ -437,7 +437,7 @@ export default function MyPostsPage() {
                 );
               })}
             </div>
-            {totalPages > 1 ? <LoadLinkPagination current={currentPage} total={totalPages} onChange={setCurrentPage} darkMode={darkMode} label="My post pages" /> : null}
+            {filteredListings.length > 0 ? <LoadLinkPagination current={currentPage} total={totalPages} onChange={setCurrentPage} darkMode={darkMode} label="My post pages" /> : null}
           </>
         ) : (
           <>
@@ -647,6 +647,8 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
   }
 
   async function save() {
+    if(saving||preparingPhotos)return;
+    if(rejected&&needsPhotos&&!replacementFiles.length){setError("Add replacement photos before submitting.");return;}
     if (!title.trim() || !city.trim() || !rate.trim() || contact.trim().length < 10 || !description.trim()) {
       setError("Complete the title, location, rate, contact number and description before resubmitting.");
       return;
@@ -672,7 +674,7 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
         if (/function|schema cache|does not exist/i.test(raw)) {
           const categoryChanged = vehicleGroup !== (listing.vehicle_group || "Trucks / Trailers");
           if (replacementFiles.length || categoryChanged) {
-            throw new Error("Run the latest LoadLink Marketplace V2.5.9 SQL once to enable category/photo corrections on rejected posts.");
+            throw new Error("This correction could not be saved. Please contact support with your listing reference.");
           }
           const fallback = await supabase.rpc("update_my_listing", {
             p_listing_id: listing.id,
@@ -700,28 +702,35 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
   const feedback = rejected ? (listing.moderation_notes || "Update the requested details and send the post back to LoadLink for review.") : "Changes to an active post are reviewed before they return to the marketplace.";
   const inputClass = `mt-2 h-12 w-full rounded-2xl border px-4 text-sm font-semibold outline-none transition focus:border-[#f6b800]/70 ${darkMode ? "border-white/10 bg-white/[.06] text-white placeholder:text-white/[.28]" : "border-black/15 bg-white text-black placeholder:text-black/35"}`;
   const feedbackLower = feedback.toLowerCase();
+  const needsPhotos=/photo|image|picture|blur|quality/.test(feedbackLower);
+  const needsCategory=/category|wrong type|incorrect type/.test(feedbackLower);
+  const needsDetails=/location|city|rate|price|contact|description|detail|information/.test(feedbackLower);
   const rejectionFocus =
-    /category|vehicle|wrong type|incorrect type/.test(feedbackLower) ? "category"
-    : /photo|image|picture|blur|quality/.test(feedbackLower) ? "photos"
-    : /location|city|rate|price|contact|description|detail/.test(feedbackLower) ? "details"
+    /photo|image|picture|blur|quality/.test(feedbackLower) ? "photos"
+    : /category|wrong type|incorrect type/.test(feedbackLower) ? "category"
+    : /location|city|rate|price|contact|description|detail|information/.test(feedbackLower) ? "details"
     : "general";
-  const guideSteps = [
+  const allGuideSteps = [
     { title: "Review feedback", copy: "Understand exactly why LoadLink sent the post back." },
     { title: "Choose category", copy: "Confirm the post is filed under the correct vehicle group." },
     { title: "Check photos", copy: "Use clear, relevant photos that match the post." },
     { title: "Confirm details", copy: "Check the title, location, rate, contact details and description." },
     { title: "Final review", copy: "Review the corrected post before sending it back to LoadLink." },
   ] as const;
-  const currentGuide = guideSteps[guideStep];
-  const showGuideFeedback = guidedMode && guideStep === 0;
-  const showGuideCategory = guidedMode && guideStep === 1;
-  const showGuidePhotos = guidedMode && guideStep === 2;
-  const showGuideDetails = guidedMode && guideStep === 3;
-  const showGuideReview = guidedMode && guideStep === 4;
+  const guideSteps = allGuideSteps.filter((_,index)=>index===0||index===4||rejectionFocus==="general"||index===1&&needsCategory||index===2&&needsPhotos||index===3&&needsDetails||index===3&&(!listing.title?.trim()||!listing.city?.trim()||!listing.rate?.trim()||(listing.contact_number||"").trim().length<10||!cleanDescription(listing.description).trim()));
+  const currentGuide = guideSteps[Math.min(guideStep,guideSteps.length-1)];
+  const showGuideFeedback = guidedMode && currentGuide.title === "Review feedback";
+  const showGuideCategory = guidedMode && currentGuide.title === "Choose category";
+  const showGuidePhotos = guidedMode && currentGuide.title === "Check photos";
+  const showGuideDetails = guidedMode && currentGuide.title === "Confirm details";
+  const showGuideReview = guidedMode && currentGuide.title === "Final review";
   const editorVisible = !rejected || guidedMode || showFullEditor;
 
   function nextGuideStep() {
     setError("");
+    if(showGuideCategory&&!vehicleGroup){setError("Choose the correct category.");return;}
+    if(showGuidePhotos&&(!photosToShow.length||needsPhotos&&!replacementFiles.length)){setError("Add replacement photos that address the feedback.");return;}
+    if(showGuideDetails&&(!title.trim()||!city.trim()||!rate.trim()||contact.trim().length<10||!description.trim())){setError("Complete the listing details before continuing.");return;}
     setGuideStep((current) => Math.min(guideSteps.length - 1, current + 1));
   }
 
@@ -762,7 +771,7 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
                   <div><p className="text-[9px] font-black uppercase tracking-[.13em] text-[#ffd45a]">Guided correction</p><p className="mt-1 text-xs font-black text-white">Step {guideStep + 1} of {guideSteps.length} · {currentGuide.title}</p></div>
                   <button type="button" onClick={() => { setGuidedMode(false); setShowFullEditor(true); }} className="shrink-0 rounded-full border border-white/12 px-3 py-1.5 text-[9px] font-black text-white/[.58]">Edit all</button>
                 </div>
-                <div className="mt-3 grid grid-cols-5 gap-1.5" aria-hidden="true">{guideSteps.map((step, index) => <span key={step.title} className={`h-1.5 rounded-full ${index <= guideStep ? "bg-[#f6b800]" : "bg-white/10"}`} />)}</div>
+                <div className="mt-3 flex gap-1.5" aria-hidden="true">{guideSteps.map((step, index) => <span key={step.title} className={`h-1.5 flex-1 rounded-full ${index <= guideStep ? "bg-[#f6b800]" : "bg-white/10"}`} />)}</div>
               </div>
             ) : showFullEditor ? (
               <div className="flex items-center justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[.13em] text-white/[.35]">Editing all fields</p><p className="mt-1 text-xs font-semibold text-white/[.55]">Everything is available below, but only change what is needed.</p></div><button type="button" onClick={() => setShowFullEditor(false)} className="rounded-full border border-white/12 px-3 py-1.5 text-[9px] font-black">Overview</button></div>
@@ -778,7 +787,7 @@ function EditModal({ listing, darkMode, onClose, onSaved }: { listing: MyListing
               <section className="overflow-hidden rounded-[26px] border border-white/10 bg-white/[.035]">
                 <div className="p-5 sm:p-6"><p className="text-[10px] font-black uppercase tracking-[.14em] text-red-300">What needs attention</p><p className="mt-2 text-base font-semibold leading-7 text-white/[.78]">{feedback}</p></div>
                 <div className="grid gap-2 border-t border-white/10 p-4 sm:grid-cols-2 sm:p-5">
-                  <button type="button" onClick={() => { setGuidedMode(true); setGuideStep(0); setError(""); }} className="rounded-[20px] bg-white p-4 text-left text-black"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-black text-white text-[11px] font-black">1</span><strong className="mt-4 block text-sm font-black">Fix step by step</strong><span className="mt-1 block text-[10px] font-semibold leading-4 text-black/60">LoadLink shows one correction at a time so the screen stays simple.</span></button>
+                  <button type="button" onClick={() => { setGuidedMode(true); setGuideStep(0); setError(""); }} className="rounded-xl border border-[#f6b800] bg-[#f6b800] p-4 text-left !text-black"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-black !text-white text-[11px] font-bold">1</span><strong className="mt-4 block text-sm font-black">Fix step by step</strong><span className="mt-1 block text-[10px] font-semibold leading-4 text-black/60">LoadLink shows one correction at a time so the screen stays simple.</span></button>
                   <button type="button" onClick={() => setShowFullEditor(true)} className="rounded-[20px] border border-white/12 bg-black/20 p-4 text-left"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[.07] text-white/70 text-lg"><LoadLinkIcon name="edit" size={18} className="inline-block shrink-0 align-middle" /></span><strong className="mt-4 block text-sm font-black">Edit all at once</strong><span className="mt-1 block text-[10px] font-semibold leading-4 text-white/[.45]">Open category, photos and listing details together.</span></button>
                 </div>
               </section>

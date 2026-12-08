@@ -1,6 +1,5 @@
 "use client";
 
-import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,7 +53,7 @@ export default function LoginPage() {
     if (busy) return;
     setMessage("");
     if (!isSupabaseConfigured) { setMessage("Secure sign-in is temporarily unavailable."); return; }
-    if (loadLinkTurnstileConfigured && !captchaToken) { setMessage("Complete the security check before signing in."); return; }
+    if (!loadLinkTurnstileConfigured || !captchaToken) { setMessage("Complete the security check before signing in."); return; }
 
     setBusy(true);
     try {
@@ -129,9 +128,10 @@ export default function LoginPage() {
         </label>
 
         <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
+        {!captchaToken?<p role="status" className="text-center text-xs opacity-65">Complete the security check to sign in.</p>:null}
 
-        <button type="submit" disabled={busy || !email.trim() || !password} className="h-11 bg-[#f6b800] px-5 text-sm font-black text-black active:scale-[.99] disabled:opacity-45">{busy ? "Signing in…" : "Sign in"}</button>
-      <SensitiveInformationNotice purpose="account" />
+        <button type="submit" disabled={busy || !email.trim() || !password || !loadLinkTurnstileConfigured || !captchaToken} className="h-11 bg-[#f6b800] px-5 text-sm font-black text-black active:scale-[.99] disabled:opacity-45">{busy ? "Signing in…" : "Sign in"}</button>
+
           </form>
 
       {message ? <p role="status" aria-live="polite" className={`mt-3 text-center text-[11px] font-semibold leading-5 ${darkMode ? "text-white/68" : "text-black/65"}`}>{message}</p> : null}

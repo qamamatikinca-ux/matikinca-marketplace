@@ -4,6 +4,7 @@
  */
 export type LoadLinkApplication = {
   listing_id: string;
+  account_id?: string;
   kind: "job" | "contract";
   listing_title: string;
   city: string;
@@ -41,7 +42,7 @@ export function parseLoadLinkApplication(value: unknown, listingId: string, now 
   const applicantName = text(raw.applicant_name, 160);
   if (!title || !applicantName) return null;
   return {
-    listing_id: listingId, kind, listing_title: title,
+    listing_id: listingId, account_id: UUID.test(text(raw.account_id,40))?text(raw.account_id,40):undefined, kind, listing_title: title,
     city: text(raw.city, 160), advertised_rate: text(raw.advertised_rate, 160),
     vehicle: text(raw.vehicle, 160), applicant_name: applicantName,
     company: text(raw.company, 160), email: text(raw.email, 180),
@@ -57,19 +58,19 @@ function keyFor(listingId: string) { return KEY_PREFIX + listingId; }
 export function savePendingApplication(application: LoadLinkApplication): boolean {
   if (typeof window === "undefined") return false;
   const validated = parseLoadLinkApplication(application, application.listing_id);
-  if (!validated) return false;
+  if (!validated||!validated.account_id) return false;
   try {
     window.sessionStorage.setItem(keyFor(application.listing_id), JSON.stringify(validated));
     return true;
   } catch { return false; }
 }
 
-export function readPendingApplication(listingId: string): LoadLinkApplication | null {
+export function readPendingApplication(listingId: string,accountId?:string): LoadLinkApplication | null {
   if (typeof window === "undefined" || !UUID.test(listingId)) return null;
   try {
     const saved = window.sessionStorage.getItem(keyFor(listingId));
     const parsed = saved ? parseLoadLinkApplication(JSON.parse(saved), listingId) : null;
-    if (saved && !parsed) clearPendingApplication(listingId);
+    if (saved && (!parsed||!accountId||parsed.account_id!==accountId)){clearPendingApplication(listingId);return null;}
     return parsed;
   } catch {
     clearPendingApplication(listingId);

@@ -23,13 +23,13 @@ export default function AuthStatusButton({ darkMode, className = "" }: { darkMod
     return (
       <Link
         href="/account/settings"
-        aria-label={`Signed in as ${email}. Open profile settings`}
+        data-loadlink-account-avatar="true" aria-label={`Signed in as ${email}. Open profile settings`}
         title={`Signed in as ${email}`}
         className={`${base} border-2 border-[#f6b800] bg-black p-[2px] text-[#f6b800] shadow-none`}
       >
         <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-black">
           {account.profile.avatar_url ? (
-            <LoadLinkImage src={account.profile.avatar_url} alt="Profile photo" loading="eager" className="h-full w-full object-cover" />
+            <LoadLinkImage src={account.profile.avatar_url} alt="Profile photo" loading="eager" sizes="80px" className="block h-full w-full object-cover" />
           ) : (
             <LoadLinkGearIcon />
           )}

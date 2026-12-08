@@ -59,6 +59,8 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
   const [stock, setStock] = useState("all");
   const [loading, setLoading] = useState(true);
   const [stockLoading, setStockLoading] = useState(false);
+  const [stockError,setStockError]=useState(false),[stockRetry,setStockRetry]=useState(0),[profileError,setProfileError]=useState(false),[profileRetry,setProfileRetry]=useState(0),[clockTick,setClockTick]=useState(0);
+  useEffect(()=>{const timer=window.setInterval(()=>setClockTick(v=>v+1),30000);return()=>window.clearInterval(timer)},[]);
   const [verificationOpen, setVerificationOpen] = useState(false);
 
   useEffect(() => {
@@ -83,15 +85,16 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
   const muted = darkMode ? "text-white/55" : "text-black/55";
   const glass = darkMode ? "border-white/10 bg-white/[.045]" : "border-black/10 bg-white/65";
   const average = useMemo(() => reviews.length ? reviews.reduce((s, r) => s + Number(r.rating || 0), 0) / reviews.length : null, [reviews]);
-  const trading = useMemo(() => openState(dealer?.trading_hours), [dealer?.trading_hours]);
+  const trading = useMemo(() => openState(dealer?.trading_hours), [dealer?.trading_hours,clockTick]);
   const schedule = useMemo(() => parseHours(dealer?.trading_hours), [dealer?.trading_hours]);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
-      setLoading(true);
+      setLoading(true);setProfileError(false);setCanEdit(false);setFollowing(false);
       const profile = await supabase.from("public_dealership_profiles").select("*").eq("slug", slug).maybeSingle();
       if (!alive) return;
+      if(profile.error){setProfileError(true);setDealer(null);setLoading(false);return;}
       if (!profile.data) { setDealer(null); setLoading(false); return; }
       const current = profile.data as Dealer; setDealer(current);
       const [inventory, reviewResult, updateResult, auth] = await Promise.all([
@@ -101,14 +104,14 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
         supabase.auth.getUser(),
       ]);
       if (!alive) return;
-      setListings(((inventory.data || { items: [] }) as { items?: Listing[] }).items || []);
+      if(inventory.error)setStockError(true);else setListings(((inventory.data || { items: [] }) as { items?: Listing[] }).items || []);
       setReviews((reviewResult.data || []) as Review[]); setUpdates((updateResult.data || []) as Update[]);
       const user = auth.data.user;
       if (user) {
         const [follow, owner, staff] = await Promise.all([
           supabase.from("dealership_followers").select("dealership_id").eq("dealership_id", current.id).eq("user_id", user.id).maybeSingle(),
           supabase.from("dealership_profiles").select("id").eq("id", current.id).eq("owner_user_id", user.id).maybeSingle(),
-          supabase.from("dealership_staff").select("dealership_id").eq("dealership_id", current.id).eq("user_id", user.id).limit(1).maybeSingle(),
+          supabase.from("dealership_staff").select("dealership_id").eq("dealership_id", current.id).eq("user_id", user.id).eq("is_active",true).limit(1).maybeSingle(),
         ]);
         if (!alive) return; setFollowing(Boolean(follow.data)); setCanEdit(Boolean(owner.data || staff.data));
       }
@@ -116,20 +119,20 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
       setLoading(false);
     })();
     return () => { alive = false; };
-  }, [slug]);
+  }, [slug,profileRetry]);
 
   useEffect(() => {
     if (!dealer) return;
+    let active=true;setStockLoading(true);setStockError(false);
     const timer = window.setTimeout(async () => {
-      setStockLoading(true);
-      const result = await supabase.rpc("loadlink_public_dealer_inventory", { p_dealership_id: dealer.id, p_page: 1, p_page_size: 60, p_query: query.trim(), p_stock: stock });
-      setListings(((result.data || { items: [] }) as { items?: Listing[] }).items || []); setStockLoading(false);
+      try{const result = await supabase.rpc("loadlink_public_dealer_inventory", { p_dealership_id: dealer.id, p_page: 1, p_page_size: 60, p_query: query.trim(), p_stock: stock });
+      if(!active)return;if(result.error)throw result.error;setListings(((result.data || { items: [] }) as { items?: Listing[] }).items || []);}catch{if(active)setStockError(true);}finally{if(active)setStockLoading(false);}
     }, 220);
-    return () => window.clearTimeout(timer);
-  }, [dealer?.id, query, stock]);
+    return () => {active=false;window.clearTimeout(timer);};
+  }, [dealer?.id, query, stock,stockRetry]);
 
   async function toggleFollow() {
-    if (!dealer) return;
+    if (!dealer||canEdit) return;
     const auth = await supabase.auth.getUser(); if (!auth.data.user) { window.location.assign(`/login?returnTo=${encodeURIComponent(`/dealership/${dealer.slug}`)}`); return; }
     if (following) { const result = await supabase.from("dealership_followers").delete().eq("dealership_id", dealer.id).eq("user_id", auth.data.user.id); if (!result.error) setFollowing(false); }
     else { const result = await supabase.from("dealership_followers").insert({ dealership_id: dealer.id, user_id: auth.data.user.id }); if (!result.error) setFollowing(true); }
@@ -137,7 +140,7 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
   }
 
   if (loading) return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} /><div className="grid min-h-[72vh] place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-2 border-current/10 border-t-[#f6b800]" /></div></main>;
-  if (!dealer) return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} /><section className="mx-auto max-w-xl px-5 py-24 text-center"><h1 className="text-3xl font-black">Showroom unavailable</h1><p className={`mt-3 text-sm font-semibold ${muted}`}>This dealership has not published a showroom.</p><Link href="/following?discover=1" className="mt-6 inline-flex rounded-full bg-[#f6b800] px-6 py-3 text-sm font-black text-black">Find dealerships</Link></section></main>;
+  if (!dealer) return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} /><section className="mx-auto max-w-xl px-5 py-24 text-center"><h1 className="text-3xl font-black">Showroom unavailable</h1><p className={`mt-3 text-sm font-semibold ${muted}`}>{profileError?"The showroom could not load.":"This dealership has not published a showroom."}</p>{profileError?<button type="button" onClick={()=>setProfileRetry(v=>v+1)} className="mt-4 rounded-xl border border-current/15 px-5 py-3 text-sm font-semibold">Try again</button>:null}<Link href="/following?discover=1" className="mt-6 inline-flex rounded-full bg-[#f6b800] px-6 py-3 text-sm font-black text-black">Find dealerships</Link></section></main>;
 
   const count = Number(dealer.active_listing_count ?? listings.length);
   const about = dealer.short_bio || dealer.business_description || "Commercial vehicles and mobile units on LoadLink.";
@@ -163,10 +166,10 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
         <div className="grid grid-cols-3 divide-x divide-current/10 text-center"><Stat value={String(count)} label="Stock" /><Stat value={String(dealer.follower_count || 0)} label="Followers" /><Stat value={average === null ? "—" : average.toFixed(1)} label="Rating" /></div>
         <p className={`mx-auto mt-4 max-w-3xl text-center text-sm font-semibold leading-6 ${muted}`}>{about}</p>
         <div className="mx-auto mt-4 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
-          <button type="button" onClick={() => void toggleFollow()} className={`min-h-11 rounded-xl border border-[#f6b800] px-4 text-xs font-black ${following ? "bg-transparent text-[#f6b800]" : "bg-[#f6b800] text-black"}`}>{following ? "Following" : "Follow"}</button>
+          {!canEdit?<><button type="button" onClick={() => void toggleFollow()} className={`min-h-11 rounded-xl border border-[#f6b800] px-4 text-xs font-black ${following ? "bg-transparent text-[#f6b800]" : "bg-[#f6b800] text-black"}`}>{following ? "Following" : "Follow"}</button>
           <Link href={`/messages?dealer=${encodeURIComponent(dealer.id)}`} className="flex min-h-11 items-center justify-center rounded-xl bg-[#f6b800] px-4 text-xs font-black text-black">Message</Link>
           {dealer.phone_number ? <a href={`tel:${dealer.phone_number}`} className="flex min-h-11 items-center justify-center rounded-xl border border-current/14 px-4 text-xs font-black">Call</a> : <span />}
-          {whatsapp ? <a href={`https://wa.me/${whatsapp}`} className="flex min-h-11 items-center justify-center rounded-xl border border-current/14 px-4 text-xs font-black">WhatsApp</a> : null}
+          {whatsapp ? <a href={`https://wa.me/${whatsapp}`} className="flex min-h-11 items-center justify-center rounded-xl border border-current/14 px-4 text-xs font-black">WhatsApp</a> : null}</>:<Link href="/dealer?section=inventory" className="col-span-full flex min-h-11 items-center justify-center rounded-xl bg-[#f6b800] text-sm font-semibold !text-black">Manage stock</Link>}
         </div>
         <PublicDealerStatus dealerId={dealer.id} dealerSlug={dealer.slug} dealerName={dealer.name} avatarUrl={dealer.profile_image_url} phoneNumber={dealer.phone_number} darkMode={darkMode} />
       </div>
@@ -174,7 +177,7 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
 
     <section id="showroom" className="mx-auto max-w-6xl scroll-mt-24">
       <div className={`flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 ${border}`}><div><h2 className="text-2xl font-bold tracking-tight">Commercial stock</h2><p className={`mt-0.5 text-xs font-semibold ${muted}`}>{listings.length} matching vehicles · {count} in showroom</p></div><div className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto"><input aria-label="Search dealership stock" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search stock" className={`h-11 min-w-[140px] flex-1 rounded-full border px-4 text-sm font-semibold outline-none sm:w-48 ${darkMode ? "border-white/10 bg-white/[.045] text-white" : "border-black/10 bg-white"}`} /><select aria-label="Filter dealership stock" value={stock} onChange={(e) => setStock(e.target.value)} className={`h-11 rounded-full border px-3 text-xs font-bold ${darkMode ? "border-white/10 bg-[#111]" : "border-black/10 bg-white"}`}><option value="all">All</option><option value="available">Available</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select></div></div>
-      {stockLoading ? <div className="border-b border-current/10 px-4 py-2 text-xs font-semibold opacity-60" role="status">Updating stock…</div> : null}{listings.length ? <div className="grid grid-cols-2 gap-[3px] pt-[3px] sm:grid-cols-3">{listings.map((item) => <Link key={item.id} href={`/vehicles/${item.id}`} aria-label={`View ${listingTitle(item)} - ${price(item)}`} className="group relative aspect-square overflow-hidden rounded-lg bg-[#111]"><LoadLinkImage src={item.photos?.[0] || "/images/truck-1.jpg"} onError={imageFallback} loading="lazy" alt={listingTitle(item)} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]" /><div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/88 to-transparent px-2 pb-2 pt-7 text-white"><p className="truncate text-[9px] font-black sm:text-xs">{price(item)}</p><p className="truncate text-[8px] text-white/65 sm:text-[10px]">{listingTitle(item)}</p></div></Link>)}</div> : <div className="px-4 py-14 text-center"><h3 className="text-xl font-black">No matching stock</h3><p className={`mt-2 text-sm font-semibold ${muted}`}>Try a broader search or choose all stock.</p></div>}
+      {stockLoading ? <div className="border-b border-current/10 px-4 py-2 text-xs font-semibold opacity-60" role="status">Updating stock…</div> : null}{stockError?<div role="alert" className="p-6 text-center"><p>Stock could not load.</p><button type="button" onClick={()=>setStockRetry(v=>v+1)} className="mt-3 rounded-lg border border-current/15 px-4 py-2">Retry</button></div>:stockLoading&&!listings.length?<div className="h-28 animate-pulse bg-current/5"/>:listings.length ? <div className="grid grid-cols-2 gap-[3px] pt-[3px] sm:grid-cols-3">{listings.map((item) => <Link key={item.id} href={`/vehicles/${item.id}`} aria-label={`View ${listingTitle(item)} - ${price(item)}`} className="group relative aspect-square overflow-hidden rounded-lg bg-[#111]"><LoadLinkImage src={item.photos?.[0] || "/images/truck-1.jpg"} onError={imageFallback} loading="lazy" alt={listingTitle(item)} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]" /><div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/88 to-transparent px-2 pb-2 pt-7 text-white"><p className="truncate text-[9px] font-black sm:text-xs">{price(item)}</p><p className="truncate text-[8px] text-white/65 sm:text-[10px]">{listingTitle(item)}</p></div></Link>)}</div> : <div className="mx-4 my-5 rounded-xl border border-current/10 px-5 py-8 text-center"><h3 className="text-lg font-semibold">{query||stock!=="all"?"No matching vehicles":"No vehicles listed yet"}</h3><p className={`mt-2 text-sm ${muted}`}>{query||stock!=="all"?"Try another search.":"Check back for new stock."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{query||stock!=="all"?<button type="button" onClick={()=>{setQuery("");setStock("all");}} className="rounded-lg bg-[#f6b800] px-4 py-3 text-sm font-semibold !text-black">View all stock</button>:null}{canEdit?<Link href="/dealer?section=inventory" className="rounded-lg border border-current/15 px-4 py-3 text-sm font-semibold">Manage inventory</Link>:<Link href={`/messages?dealer=${encodeURIComponent(dealer.id)}`} className="rounded-lg border border-current/15 px-4 py-3 text-sm font-semibold">Contact dealership</Link>}</div></div>}
     </section>
 
     {updates.length ? <section className={`mx-auto max-w-6xl border-t px-4 py-6 sm:px-6 ${border}`}><h2 className="text-lg font-black">Latest from {dealer.name}</h2><div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto">{updates.map((u) => <article key={u.id} className={`w-[220px] shrink-0 rounded-2xl border p-3 ${glass}`}><div className="flex items-center gap-2">{u.image_url ? <LoadLinkImage src={u.image_url} alt="" className="h-10 w-10 rounded-xl object-cover" /> : null}<strong className="line-clamp-2 text-xs">{u.title}</strong></div><p className={`mt-2 line-clamp-3 text-[11px] font-semibold leading-5 ${muted}`}>{u.body}</p></article>)}</div></section> : null}
@@ -182,9 +185,9 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
     <section className={`mx-auto max-w-6xl border-t px-4 pb-14 pt-7 sm:px-6 ${border}`}>
       <div className="grid gap-4 lg:grid-cols-[.85fr_1.15fr]">
         <div className={`rounded-[20px] border p-4 ${glass}`}>
-          <div className="flex items-center justify-between gap-3"><div><p className={`text-[9px] font-black uppercase tracking-[.11em] ${muted}`}>Opening hours</p><h2 className="mt-1 text-xl font-black">Trading times</h2></div><span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-black ${trading.open ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400" : "border-current/10"}`}><span className={`h-1.5 w-1.5 rounded-full ${trading.open ? "bg-emerald-400" : "bg-current opacity-40"}`} />{trading.label}</span></div>
+          <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Opening hours</h2></div><span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-black ${trading.open ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400" : "border-current/10"}`}><span className={`h-1.5 w-1.5 rounded-full ${trading.open ? "bg-emerald-400" : "bg-current opacity-40"}`} />{trading.label}</span></div>
           <p className={`mt-2 text-xs font-semibold ${muted}`}>{trading.detail}</p>
-          <div className="mt-4 grid gap-1.5">{schedule ? DAYS.map((day) => { const h = schedule[day]; return <div key={day} className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs ${day === clock().day ? darkMode ? "bg-white/[.055]" : "bg-black/[.035]" : ""}`}><span className="font-bold">{day}</span><span className={muted}>{!h || h.closed ? "Closed" : `${h.open || "–"} – ${h.close || "–"}`}</span></div>; }) : <p className={`text-sm font-semibold ${muted}`}>Trading hours have not been supplied.</p>}</div>
+          <div className="mt-4 divide-y divide-current/10">{schedule ? DAYS.map((day) => { const h = schedule[day]; return <div key={day} className={`flex items-center justify-between px-2 py-3 text-sm ${day === clock().day ? darkMode ? "bg-white/[.055]" : "bg-black/[.035]" : ""}`}><span className="font-bold">{day}</span><span className={muted}>{!h || h.closed ? "Closed" : `${h.open || "–"} – ${h.close || "–"}`}</span></div>; }) : <p className={`text-sm font-semibold ${muted}`}>Trading hours have not been supplied.</p>}</div>
         </div>
 
         <div id="reviews" className={`rounded-[20px] border p-4 ${glass}`}>

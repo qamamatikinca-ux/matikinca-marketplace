@@ -36,6 +36,10 @@ export default function LoadLinkToastCenter() {
     const onToast = (event: CustomEvent<ToastDetail>) => {
       const incoming = event.detail || ({} as ToastDetail);
       if (!incoming.title) return;
+      const title = incoming.title.trim();
+      const completed = /(?:submitted|submission received|documents received|verification received|post published|listing published)/i.test(title) && !/not submitted|failed|could not/i.test(title);
+      // Upload progress belongs in its form. Keep actionable errors, and confirmed submissions only.
+      if (incoming.kind !== "error" && !(incoming.kind === "success" && completed)) return;
       const id = incoming.id || `loadlink-toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const next: ToastItem = {
         id,

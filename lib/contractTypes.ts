@@ -11,6 +11,10 @@ export const CONTRACT_TYPES = [
   "Events & mobile services",
   "Municipal & waste services",
   "Public-sector tenders",
+  "Equipment hire & operation",
+  "Mobile facilities & site services",
+  "Plant hire & site support",
+  "Power & temporary utilities",
   "Other transport services",
 ] as const;
 

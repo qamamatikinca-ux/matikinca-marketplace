@@ -16,7 +16,7 @@ import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import LoadLinkSiteFooter20260822 from "@/components/LoadLinkSiteFooter20260822";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import HomeLogoLink from "@/components/HomeLogoLink";
 import SiteMenu from "@/components/SiteMenu";
 import LoadLinkLoading from "@/components/LoadLinkLoading";
@@ -346,6 +346,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const [sharedJobs, setSharedJobs] = useState<JobListing[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [loadingJobs, setLoadingJobs] = useState(true);
+  const requestSequence=useRef(0);
   const [galleryJob, setGalleryJob] = useState<JobListing | null>(null);
   const account=useLoadLinkAccount();
   const [ownedJobs, setOwnedJobs] = useState<Record<string, string>>({});
@@ -358,13 +359,14 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const [sortMode, setSortMode] = useState<JobSortMode>("newest");
 
   async function fetchJobs() {
+    const sequence=++requestSequence.current;
     setLoadError("");
     setLoadingJobs(true);
 
     try {
       const response = await fetch("/api/job-listings", {
         method: "GET",
-        cache: "default",
+        cache: "no-store",
       });
       const payload = await response.json();
 
@@ -386,12 +388,11 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
         });
       }
 
-      setSharedJobs(rows.map((row) => mapJobRow(row, verifiedUsers)));
+      if(sequence===requestSequence.current)setSharedJobs(rows.map((row) => mapJobRow(row, verifiedUsers)));
     } catch (error) {
-      setSharedJobs([]);
-      setLoadError(error instanceof Error ? error.message : "Listings could not load.");
+      if(sequence===requestSequence.current)setLoadError(error instanceof Error ? error.message : "Listings could not load.");
     } finally {
-      setLoadingJobs(false);
+      if(sequence===requestSequence.current)setLoadingJobs(false);
     }
   }
 
@@ -537,6 +538,8 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
 
+  useEffect(()=>{if(loadingJobs||!account.user?.id)return;const id=new URLSearchParams(window.location.search).get("apply");if(!id)return;const index=matchingJobs.findIndex(job=>job.id===id);if(index>=0)setCurrentPage(Math.floor(index/LISTINGS_PER_PAGE)+1);},[loadingJobs,account.user?.id,matchingJobs]);
+
   function changePage(nextPage: number) {
     setCurrentPage(Math.min(totalPages, Math.max(1, nextPage)));
     requestAnimationFrame(() => document.getElementById("matching-jobs")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -603,7 +606,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     fetchJobs();
   }
 
-  const portalRailJobs = useMemo(() => matchingJobs.filter((job) => job.sponsored || ["pro", "dealer"].includes(job.packageType || "")).slice(0, 8), [matchingJobs]);
+  const portalRailJobs = useMemo(() => matchingJobs.filter((job) => job.sponsored).slice(0, 8), [matchingJobs]);
 
   const portalCopy = portalFilter === "contract"
     ? { title: "Find logistics contracts", description: "Browse posted transport, construction, mining, farming and recurring delivery contracts.", searchButton: "Search contracts", listLabel: "Post contract", listHref: "/jobs/list?mode=contract", results: "Available contracts" }
@@ -712,7 +715,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
         {!driverCategory && loadError ? <div className="mb-5 border border-red-500/40 bg-red-500/10 p-4 text-sm font-bold text-red-600">{loadError}</div> : null}
 
         <div className="grid gap-5">
-          {driverCategory ? <DriverVacancyResults term="job" keyword={keyword} city={city} darkMode={darkMode} /> : loadingJobs ? <ListingSkeletons darkMode={darkMode} /> : matchingJobs.length > 0 ? (
+          {driverCategory ? <DriverVacancyResults term="job" keyword={keyword} city={city} darkMode={darkMode} /> : loadingJobs&&!sharedJobs.length ? <ListingSkeletons darkMode={darkMode} /> : matchingJobs.length > 0 ? (
             paginatedJobs.map((job) => (
               <JobCard
                 key={job.id}
@@ -736,7 +739,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
           )}
         </div>
 
-        {!driverCategory && !loadingJobs && matchingJobs.length > LISTINGS_PER_PAGE ? (
+        {!driverCategory && !loadingJobs && matchingJobs.length > 0 ? (
           <LoadLinkPagination current={currentPage} total={totalPages} onChange={changePage} darkMode={darkMode} label="Listing pages" />
         ) : null}
       </section>
@@ -752,21 +755,25 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 }
 
 function FeaturedJobsRail({ jobs, darkMode, onOpen }: { jobs: JobListing[]; darkMode: boolean; onOpen: (job: JobListing) => void }) {
+  const [ratings,setRatings]=useState<Record<string,{average_rating:number;review_count:number}>>({});
+  const userIds=Array.from(new Set(jobs.map(job=>job.userId).filter((id):id is string=>Boolean(id)))).sort().join(",");
+  useEffect(()=>{let active=true;if(!userIds)return;void supabase.rpc("loadlink_profile_review_summary",{p_target_user_ids:userIds.split(",")}).then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRatings(Object.fromEntries(data.map(row=>[row.target_user_id,{average_rating:Number(row.average_rating),review_count:Number(row.review_count)}])));});return()=>{active=false};},[userIds]);
   return (
     <section data-loadlink-promoted-rail="true" className={`border-b px-5 py-8 md:px-12 ${darkMode ? "border-white/10 bg-black text-white" : "border-black/10 bg-[#f8f8f7] text-black"}`}>
       <div className="mx-auto max-w-5xl">
         <h2 className="text-3xl font-black tracking-[-.04em]">Promoted listings</h2>
-        <div data-loadlink-swipe-dots="true" className="no-scrollbar mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
+        <div data-loadlink-swipe-dots="true" className="relative no-scrollbar mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
           {jobs.map((job) => (
             <button key={job.id} type="button" onClick={() => onOpen(job)} data-loadlink-promoted-card="true" className={`w-[84vw] max-w-[390px] shrink-0 snap-start overflow-hidden rounded-2xl border text-left sm:w-[46vw] sm:max-w-[420px] ${darkMode ? "border-white/10 bg-[#0b0b0b] text-white" : "border-black/10 bg-white text-[#151515]"}`}>
               <div className="relative aspect-[16/9] bg-black">
                 <LoadLinkImage src={job.photos[0] || "/images/jobs/job-card-1.jpg"} alt={job.title} className="h-full w-full object-cover" />
                 <span className="absolute left-3 top-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase tracking-[.16em] text-black">Promoted</span>
               </div>
-              <div className="p-4">
-                <p className={`text-xs font-bold ${darkMode ? "text-white/55" : "text-black/55"}`}>{job.city} · {job.group}</p>
-                <h3 className="mt-2 text-lg font-black leading-tight">{job.title}</h3>
-                <p className="mt-3 text-base font-bold">{formatListingRate(job.rate)}</p>
+              <div className="grid h-[116px] content-between gap-1 px-4 py-2.5">
+                <div className="flex min-w-0 items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-current/10">{job.posterPhoto?<LoadLinkImage src={job.posterPhoto} alt="" sizes="48px" className="h-full w-full object-cover"/>:<PosterUserIcon/>}</span><span className="min-w-0 flex-1 truncate text-[11px] font-semibold">{job.postedBy||"LoadLink member"}</span><span className="shrink-0 text-[10px] opacity-65">{job.userId&&ratings[job.userId]?.review_count?`★ ${ratings[job.userId].average_rating.toFixed(1)} (${ratings[job.userId].review_count})`:"No ratings"}</span></div>
+                <p className={`truncate text-[11px] font-bold ${darkMode ? "text-white/55" : "text-black/55"}`}>{job.city} · {job.group} · {formatPostedDate(job.createdAt)}</p>
+                <h3 className="truncate text-base font-bold leading-tight">{job.title}</h3>
+                <p className="text-sm font-bold">{formatListingRate(job.rate)}</p>
               </div>
             </button>
           ))}
@@ -780,6 +787,8 @@ function JobCard({ job, darkMode, isOwner, ownerReady, onShare, onReport, onOpen
   const coverPhoto = job.photos[0] || "/images/jobs/job-card-1.jpg";
   const photoCount = job.photos.length;
   const [applyOpen,setApplyOpen]=useState(false);
+  const applicantAccount=useLoadLinkAccount();
+  useEffect(()=>{if(!ownerReady||isOwner||!applicantAccount.user?.id)return;const url=new URL(window.location.href);if(url.searchParams.get("apply")!==job.id)return;setApplyOpen(true);url.searchParams.delete("apply");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);},[ownerReady,isOwner,applicantAccount.user?.id,job.id]);
   const isPro = ["pro", "dealer"].includes(job.packageType || "");
 
   return (
