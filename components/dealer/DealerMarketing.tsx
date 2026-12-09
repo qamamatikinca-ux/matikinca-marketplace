@@ -20,9 +20,10 @@ export default function DealerMarketing({ darkMode, context, inventory, insights
   const [composer, setComposer] = useState(initialComposer);
   const [statusError,setStatusError]=useState("");const [statusLoading,setStatusLoading]=useState(true);
   const canWrite=context.permissions.includes("marketing.write");const canPost=canWrite&&context.can_publish_marketing;
-  useEffect(()=>{if(initialComposer){setComposer(true);onComposerConsumed?.();}},[initialComposer,onComposerConsumed]);
+  useEffect(()=>{if(initialComposer){if(canWrite)setComposer(true);onComposerConsumed?.();}},[initialComposer,onComposerConsumed,canWrite]);
   const [view, setView] = useState<View>("status");
-  const [followers, setFollowers] = useState(0);
+  const [followers, setFollowers] = useState<number|null>(null);
+  const [calendarFailed,setCalendarFailed]=useState(false);
 
   async function loadStatuses() {
     setStatusLoading(true);setStatusError("");try { const data = await dealerFetch<{ items: DealerStatus[] }>("/api/dealer/statuses"); setStatuses(data.items || []); }
@@ -33,12 +34,13 @@ export default function DealerMarketing({ darkMode, context, inventory, insights
       dealerFetch<{ items: DealerUpdate[] }>("/api/dealer/updates"),
       dealerFetch<{ items: DealerCampaign[] }>("/api/dealer/campaigns"),
     ]);
-    if (u.status === "fulfilled") setUpdates(u.value.items || []);
-    if (c.status === "fulfilled") setCampaigns(c.value.items || []);
+    setCalendarFailed(u.status==="rejected"||c.status==="rejected");
+    setUpdates(u.status==="fulfilled"?u.value.items||[]:[]);
+    setCampaigns(c.status==="fulfilled"?c.value.items||[]:[]);
   }
   useEffect(() => {
     void loadStatuses(); void loadCalendarData();
-    void dealerFetch<{ followers?: number }>("/api/dealer/summary").then((r) => setFollowers(Number(r.followers || 0))).catch(() => setFollowers(0));
+    void dealerFetch<{ followers?: number }>("/api/dealer/summary").then((r) => setFollowers(Number(r.followers || 0))).catch(() => setFollowers(null));
   }, []);
 
   const marketingInsights = useMemo(() => insights.filter((item) => item.kind === "marketing" || item.kind === "inventory"), [insights]);
@@ -49,13 +51,14 @@ export default function DealerMarketing({ darkMode, context, inventory, insights
   return <div className="grid gap-3 sm:gap-4">
     <header className="ll-dealer-status-heading"><h1>Status & updates</h1></header>
     <nav className="ll-dealer-status-nav" aria-label="Marketing tools">{([["status","Status"],["updates","Updates"],["campaigns","Campaigns"],["calendar","Calendar"],["media","Media"]] as [View,string][]).map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} onClick={()=>setView(id)}>{label}</button>)}</nav>
-    {view==="status"?<><Surface darkMode={darkMode} className="p-4"><div className="ll-dealer-status-home"><span className="ll-dealer-status-home-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9" strokeDasharray="12 4"/><path d="M12 8v8M8 12h8"/></svg></span><div className="min-w-0 flex-1"><h2 className="font-semibold">My Status</h2><p className="mt-1 text-sm opacity-70">{statusLoading?"Loading…":statusError?"Status unavailable":activeStatus+" live"} · {followers} followers</p></div><PrimaryButton type="button" onClick={()=>setComposer(true)}>Post Status</PrimaryButton></div>{!canWrite?<p className="mt-3 text-sm opacity-75">Your team role can view statuses but cannot create them. Ask your dealership administrator for marketing access.</p>:!canPost?<p className="mt-3 text-sm opacity-75">Check your subscription and verification before publishing. Publishing eligibility is checked on the server.</p>:null}</Surface>
+    {view==="status"?<><Surface darkMode={darkMode} className="p-4"><div className="ll-dealer-status-home"><span className="ll-dealer-status-home-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9" strokeDasharray="12 4"/><path d="M12 8v8M8 12h8"/></svg></span><div className="min-w-0 flex-1"><h2 className="font-semibold">My Status</h2><p className="mt-1 text-sm opacity-70">{statusLoading?"Loading…":statusError?"Status unavailable":activeStatus+" live"} · {followers===null?"Followers unavailable":`${followers} followers`}</p></div><PrimaryButton type="button" disabled={!canWrite} onClick={()=>setComposer(true)}>Post Status</PrimaryButton></div>{!canWrite?<p className="mt-3 text-sm opacity-75">Your team role can view statuses but cannot create them. Ask your dealership administrator for marketing access.</p>:!canPost?<p className="mt-3 text-sm opacity-75">Check your subscription and verification before publishing. Publishing eligibility is checked on the server.</p>:null}</Surface>
     {statusError?<Surface darkMode={darkMode} className="p-4"><p role="alert" className="text-sm text-red-500">{statusError}</p><SecondaryButton darkMode={darkMode} className="mt-3" type="button" onClick={()=>void loadStatuses()}>Retry</SecondaryButton></Surface>:null}</>:null}
     {view!=="status"&&marketingInsights.length ? <details className="ll-workbench-advice"><summary>Marketing suggestions</summary><Surface darkMode={darkMode} className="overflow-hidden rounded-3xl"><div className="border-b border-current/10 px-4 py-3.5 sm:px-5"><SectionHeading title="Opportunities" /></div><div className="divide-y divide-current/10">{marketingInsights.slice(0, 3).map((item) => <div key={item.id} className="flex items-start gap-3 px-4 py-3.5 sm:px-5"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.severity === "important" ? "bg-red-500" : item.severity === "recommended" ? "bg-[#f6b800]" : "bg-current opacity-20"}`} /><div><div className="text-sm font-black">{item.title}</div><div className="mt-1 text-sm opacity-50">{item.message}</div></div></div>)}</div></Surface></details> : null}
 
     {view === "status" && !statusLoading && !statusError ? <StatusList darkMode={darkMode} items={statuses} canWrite={context.permissions.includes("marketing.write")} canPublish={context.permissions.includes("marketing.publish")} onChanged={loadStatuses} onCreate={()=>setComposer(true)} /> : null}
     {view === "updates" ? <DealerUpdates darkMode={darkMode} context={context} inventory={inventory} onChanged={setUpdates} /> : null}
     {view === "campaigns" ? <DealerCampaigns darkMode={darkMode} inventory={inventory} /> : null}
+    {view==="calendar"&&calendarFailed?<Surface darkMode={darkMode} className="p-4"><p role="alert" className="text-sm">Some scheduled items could not be loaded.</p><SecondaryButton darkMode={darkMode} onClick={()=>void loadCalendarData()}>Retry calendar</SecondaryButton></Surface>:null}
     {view === "calendar" ? <MarketingCalendar darkMode={darkMode} statuses={statuses} updates={updates} campaigns={campaigns} /> : null}
     {view === "media" ? <DealerMediaLibrary darkMode={darkMode} /> : null}
     <DealerStatusComposer darkMode={darkMode} open={composer} onClose={() => setComposer(false)} inventory={inventory} context={context} onDone={async () => { await loadStatuses(); await loadCalendarData(); }} />
