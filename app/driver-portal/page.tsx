@@ -1,5 +1,6 @@
 "use client";
 
+import PortalFeatureCard from "@/components/PortalFeatureCard";
 import LoadLinkImage from "@/components/LoadLinkImage";
 
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
@@ -59,6 +60,7 @@ export default function DriverPortalPage() {
 
       <div className="mx-auto max-w-6xl px-5"><OwnDriverProfileCard darkMode={darkMode} compact /></div>
       <div id="available-drivers" className="scroll-mt-24"><DriversAvailableForWork darkMode={darkMode} showHero={false} fullPage /></div>
+      <PortalFeatureCard portal="drivers" darkMode={darkMode}/>
     </main>
   );
 }

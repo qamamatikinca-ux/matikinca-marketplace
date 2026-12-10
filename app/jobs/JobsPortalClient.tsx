@@ -1,4 +1,5 @@
 "use client";
+import PortalFeatureCard from "@/components/PortalFeatureCard";
 import ListingHeart from "@/components/ListingHeart";
 import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
 
@@ -747,6 +748,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
       {galleryJob ? <PhotoGalleryModal job={galleryJob} onClose={() => setGalleryJob(null)} /> : null}
       {analyticsJob ? <ListingAnalyticsModal job={analyticsJob} ownerKey={ownedJobs[analyticsJob.id] || ""} onClose={() => setAnalyticsJob(null)} /> : null}
       {editJob ? <EditJobModal job={editJob} ownerKey={ownedJobs[editJob.id] || ""} onClose={() => setEditJob(null)} onUpdated={() => { setEditJob(null); fetchJobs(true); }} /> : null}
+      <PortalFeatureCard portal="jobs" darkMode={darkMode}/>
     </main>
   );
 }
