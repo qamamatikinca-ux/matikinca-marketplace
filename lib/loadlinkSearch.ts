@@ -178,6 +178,8 @@ export function scoreSearchResult(item: SearchResult, query: string, location = 
   const inferred = inferSearchScope(query);
   const meaningful = tokens.filter(token => !["job", "jobs", "work", "contract", "contracts", "vehicle", "vehicles", "driver", "drivers", "dealer", "dealership", "dealerships", "any", "me", "a", "an", "for", "the"].includes(token));
   const matches = meaningful.filter(token => tokenMatches(searchable, token)).length;
+  if(meaningful.length===1&&meaningful[0].length<3){const prefix=meaningful[0];const words=normaliseSearch(item.label).split(/\s+/);return words.some(w=>w.startsWith(prefix))?item.priority+(normaliseSearch(item.label).startsWith(prefix)?100:30):-1;}
+  if(!meaningful.length&&inferred!=="all"&&item.scope!=="page"&&item.scope!==inferred)return -1;
   const aliases = equipmentAliases(query);
   const equipmentMatch = aliases.length > 0 && aliases.some(term => searchable.includes(term));
   if (aliases.length && ["asset", "job", "contract"].includes(item.scope) && !equipmentMatch) return -1;

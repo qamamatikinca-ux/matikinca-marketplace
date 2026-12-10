@@ -1,4 +1,5 @@
 "use client";
+import PortalFeatureCard from "@/components/PortalFeatureCard";
 import ListingHeart from "@/components/ListingHeart";
 import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
 
@@ -495,7 +496,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
       const searchable = `${job.title} ${job.city} ${job.group} ${job.vehicleNeeded || ""} ${job.rate} ${job.postedBy} ${job.description} ${job.packageType || "standard"} ${job.sponsored ? "premium sponsored pro" : "standard"} ${job.verified ? "verified" : ""}`;
       const keywordMatch = !meaningfulQuery || flexibleMatch(searchable, meaningfulQuery);
       const selectedCityMatch = matchesSouthAfricanLocation(job.city, city);
-      const regionMatch = !region || region[1].some((place) => normaliseSearch(job.city).includes(normaliseSearch(place)));
+      const regionMatch = !region || matchesSouthAfricanLocation(job.city,region[0]);
       const groupMatch = !group || job.group === group;
       const categoryMatch = !quickCategory || (
         quickCategory === "truck" ? /truck|trailer|tipper|superlink|lowbed|tautliner|bakkie|mobile unit/i.test(searchable) :
@@ -504,7 +505,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
         /mining|farming|farm|agriculture|agricultural/i.test(searchable)
       );
       // An explicit Jobs/Contracts tab always wins over query wording such as "truck".
-      const inferredPortalMatch = Boolean(portalFilter) || !intent || intent === "driver" || intent === "dealer" || job.listingType === intent;
+      const inferredPortalMatch = Boolean(portalFilter) || !intent || intent === "driver" || intent === "dealer" || intent === "asset" || job.listingType === intent;
       const explicitPortalMatch = !portalFilter || job.listingType === portalFilter;
       return (!vehicleFilter||flexibleMatch(`${job.vehicleNeeded||""} ${job.title} ${job.description}`,vehicleFilter)) && keywordMatch && selectedCityMatch && regionMatch && groupMatch && categoryMatch && inferredPortalMatch && explicitPortalMatch;
     });
@@ -747,6 +748,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
       {galleryJob ? <PhotoGalleryModal job={galleryJob} onClose={() => setGalleryJob(null)} /> : null}
       {analyticsJob ? <ListingAnalyticsModal job={analyticsJob} ownerKey={ownedJobs[analyticsJob.id] || ""} onClose={() => setAnalyticsJob(null)} /> : null}
       {editJob ? <EditJobModal job={editJob} ownerKey={ownedJobs[editJob.id] || ""} onClose={() => setEditJob(null)} onUpdated={() => { setEditJob(null); fetchJobs(true); }} /> : null}
+      <PortalFeatureCard portal="jobs" darkMode={darkMode}/>
     </main>
   );
 }

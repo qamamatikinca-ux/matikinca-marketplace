@@ -129,9 +129,10 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
     [location, marketplaceItems, query, scope],
   );
 
+  const suggestedTerms=useMemo(()=>{const q=query.trim().toLowerCase();if(!q)return [];const terms=[["Trucks","asset"],["Trailers","asset"],["Truck jobs","job"],["Transport contracts","contract"],["Tippers","asset"],["Tautliners","asset"],["Truck drivers","driver"],["Mobile kitchens","asset"],["Mobile units","asset"],["Equipment","asset"],["Mining jobs","job"],["All jobs","job"],["All contracts","contract"] ] as const;return terms.filter(([label,s])=>(scope==="all"||scope===s)&&label.toLowerCase().startsWith(q)).slice(0,4);},[query,scope]);
   const suggestions = useMemo(() => {
     if (!query.trim()) return [];
-    return filterAndRankResults(allSearchItems, scope, query, location).slice(0, 4);
+    const results=filterAndRankResults(allSearchItems, scope, query, location);return results.slice(0,6);
   }, [allSearchItems, location, query, scope]);
 
   function launchSearch(destination?: string) {
@@ -246,8 +247,9 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                       darkMode ? "border-white/12 bg-[#111] text-white" : "border-black/10 bg-white text-black"
                     }`}
                   >
-                    {suggestions.length ? (
+                    {suggestions.length||suggestedTerms.length ? (
                       <>
+                        {suggestedTerms.map(([label,s])=><button type="button" key={label} onClick={()=>{setQuery(label);launchSearch(searchResultsRoute(s,label,location));}} className="flex min-h-[44px] w-full items-center justify-between gap-2 border-b border-current/10 px-3 text-left text-sm"><span>{label}<small className="ml-2 opacity-50">Search</small></span><ArrowIcon/></button>)}
                         {suggestions.map((item) => (
                           <button
                             key={item.id}
@@ -275,7 +277,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                       </>
                     ) : (
                       <div className={`px-4 py-4 text-sm ${darkMode ? "text-white/50" : "text-black/50"}`}>
-                        No matching public result found. Try a simpler search.
+                        No exact matches yet. Keep typing or search all listings.
                       </div>
                     )}
                   </div>

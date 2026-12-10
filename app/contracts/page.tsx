@@ -1,5 +1,6 @@
 "use client";
 
+import PortalFeatureCard from "@/components/PortalFeatureCard";
 import WorkListingFilters from "@/components/WorkListingFilters";
 import {VEHICLE_OPTIONS} from "@/components/PostingSelect";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
@@ -141,7 +142,7 @@ export default function ContractsPage() {
   const categories = useMemo(() => [...CONTRACT_TYPES, ...Array.from(new Set(rows.filter((row) => !contractTypeFromDescription(row.description)).map((row) => String(row.vehicle_group || "").trim()).filter(Boolean))).sort()], [rows]);
 
   function filterContracts(query:string,city:string,group:string,sortMode:SortMode,vehicleFilter:string) {
-    const q = normaliseSearch(query);
+    const q = normaliseSearch(query).split(/\s+/).filter(t=>!["all","work","jobs","job","contract","contracts","tender","tenders","opportunities","opportunity"].includes(t)).join(" ");
     const next = rows.filter((row) => {
       const requested = vehicleNeeded(row);
       const searchable = `${row.title || ""} ${row.city || ""} ${row.vehicle_group || ""} ${requested} ${row.rate || ""} ${row.posted_by || ""} ${cleanDescription(row.description)}`;
@@ -259,6 +260,7 @@ export default function ContractsPage() {
 
         {group!=="Professional Driver" && !loading && !error && filtered.length>0 ? <LoadLinkPagination current={page} total={totalPages} onChange={(next)=>{setPage(next);requestAnimationFrame(()=>document.getElementById("matching-contracts")?.scrollIntoView({behavior:"smooth",block:"start"}));}} darkMode={darkMode} label="Contract pages" /> : null}
       </section>
+      <PortalFeatureCard portal="contracts" darkMode={darkMode}/>
     </main>
   );
 }

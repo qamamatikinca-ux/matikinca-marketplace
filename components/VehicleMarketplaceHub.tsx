@@ -1,4 +1,5 @@
 "use client";
+import PortalFeatureCard from "@/components/PortalFeatureCard";
 import ListingHeart from "@/components/ListingHeart";
 
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
@@ -579,6 +580,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
           </div>
         )}
       </div>
+      <PortalFeatureCard portal="vehicles" darkMode={darkMode}/>
     </section>
   );
 }
