@@ -137,6 +137,7 @@ export async function prepareImageForUpload(
     context.fillRect(0, 0, outputWidth, outputHeight);
     context.drawImage(decoded.bitmap ?? decoded.image!, 0, 0, outputWidth, outputHeight);
 
+    decoded.bitmap?.close();if(decoded.image)decoded.image.src="";decoded=null;
     let blob = await canvasToBlob(canvas, "image/jpeg", quality);
     if (blob.size > SAFE_UPLOAD_BYTES) {
       blob = await canvasToBlob(canvas, "image/jpeg", Math.max(0.58, quality - 0.18));
@@ -176,7 +177,7 @@ export async function prepareImageFileForForm(
     .replace(/[^a-z0-9_-]+/gi, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 70) || "loadlink-photo";
-  const output = new File([prepared.blob], `${base}.jpg`, {
+  const output = new File([prepared.blob], `${base}.${prepared.extension}`, {
     type: prepared.contentType,
     lastModified: Date.now(),
   });

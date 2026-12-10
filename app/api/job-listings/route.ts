@@ -91,7 +91,8 @@ function getSupabaseConfig() {
 async function supabaseRequest(url: string, key: string, path: string, init?: RequestInit) {
   return fetch(`${url}/rest/v1/${path}`, {
     ...init,
-    next: { revalidate: 10 },
+    next: { revalidate: 15 },
+    signal: AbortSignal.timeout(6500),
     headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(init?.headers || {}) },
   });
 }
@@ -189,8 +190,8 @@ export async function GET(request: Request) {
   const { url, key } = getSupabaseConfig();
   if (!url.startsWith("https://") || !key) return NextResponse.json({ error: "Listings are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
 
-  const response = await supabaseRequest(url, key, "rpc/get_public_job_listings", { method: "POST", body: "{}" });
-  if (!response.ok) {
+  const response = await supabaseRequest(url, key, "rpc/get_public_job_listings", { method: "POST", body: "{}" }).catch(()=>null);
+  if (!response?.ok) {
     const service = await tryPostService(url, key);
     if (service) return NextResponse.json({ rows: service.rows, dealers: service.dealers, source: "post-service" }, { headers: { "Cache-Control": "public, max-age=5, s-maxage=15, stale-while-revalidate=60" } });
     return NextResponse.json({ error: "Listings are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -201,7 +202,7 @@ export async function GET(request: Request) {
     ? (rows as Array<Record<string, unknown>>).filter(isPublicListingRow).map(toPublicRow)
     : [];
 
-  const maps = await loadDealerMaps(url, key, visibleRows);
+  const maps = await loadDealerMaps(url, key, visibleRows).catch(()=>({byDealerId:{},byUserId:{}}));
   return NextResponse.json(
     { rows: enrichDealerRows(visibleRows, maps), dealers: maps.byDealerId, source: "public-rpc" },
     { headers: { "Cache-Control": "public, max-age=5, s-maxage=10, stale-while-revalidate=30" } },

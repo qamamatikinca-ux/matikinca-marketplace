@@ -7,6 +7,7 @@ import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
+import {saveVehiclePhotos,restoreVehiclePhotos,clearVehiclePhotos} from "@/lib/vehiclePhotoDraft";
 import LoadLinkImage from "@/components/LoadLinkImage";
 import PostingIntentCards, { type PostingIntent } from "@/components/PostingIntentCards";
 import LoadLinkContractCancel20260826 from "@/components/LoadLinkContractCancel20260826";
@@ -59,6 +60,7 @@ export default function PostContractPage() {
   const [applicationDeadline, setApplicationDeadline] = useState("");
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const photoOwner=useRef("");const photoBusy=useRef(false);const [preparingPhotos,setPreparingPhotos]=useState(false);
   const [previews, setPreviews] = useState<string[]>([]);
   const [businessCover,setBusinessCover]=useState<File|null>(null);
   const [businessCoverPreview,setBusinessCoverPreview]=useState("");
@@ -89,6 +91,7 @@ export default function PostContractPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (auth.user) {
         requestId.current = localStorage.getItem(`${DRAFT}:request:${auth.user.id}`) || createSafeRandomId();
+        photoOwner.current=auth.user.id;void restoreVehiclePhotos(auth.user.id,"contract:"+requestId.current).then(restored=>{if(restored.length&&!photoBusy.current){setFiles(restored);setPreviews(restored.map(file=>URL.createObjectURL(file)))}});
         localStorage.setItem(`${DRAFT}:request:${auth.user.id}`, requestId.current);
         const profile = await supabase.from("profiles").select("full_name,company_name,phone").eq("id", auth.user.id).maybeSingle();
         const defaultCompany = String(profile.data?.company_name || "");
@@ -139,24 +142,10 @@ export default function PostContractPage() {
     }catch(e){setMessage(readableUploadError(e,"The business image could not be prepared."))}
   }
   async function choosePhotos(event: ChangeEvent<HTMLInputElement>) {
-    const selected = Array.from(event.target.files || []).slice(0, 5);
-    event.target.value = "";
-    setMessage("");
-    const nextFiles: File[] = [];
-    const nextPreviews: string[] = [];
-    try {
-      for (let index = 0; index < selected.length; index += 1) {
-        const source = selected[index];
-        const validation = validateImageFile(source, source.name || `Contract photo ${index + 1}`);
-        if (validation) throw new Error(validation);
-        const prepared = await prepareImageFileForForm(source, { maxWidth: 1440, maxHeight: 1440, quality: .78, namePrefix: "loadlink-contract" });
-        nextFiles.push(prepared.file);
-        nextPreviews.push(prepared.previewUrl);
-      }
-      setFiles(nextFiles); setPreviews(nextPreviews);
-    } catch (error) {
-      setMessage(readableUploadError(error, "One selected photo could not be prepared."));
-    }
+    const selected=Array.from(event.target.files||[]);event.target.value="";if(!selected.length||photoBusy.current)return;
+    if(files.length>=5){setMessage("Five photo slots are filled.");return;}
+    photoBusy.current=true;setPreparingPhotos(true);setMessage("");let next=[...files],urls=[...previews];
+    try{for(const source of selected.slice(0,5-files.length)){const issue=validateImageFile(source);if(issue){setMessage(issue);continue;}try{const prepared=await prepareImageFileForForm(source,{maxWidth:1200,maxHeight:1200,quality:.72,namePrefix:"loadlink-contract"});next=[...next,prepared.file];urls=[...urls,prepared.previewUrl];setFiles(next);setPreviews(urls);if(photoOwner.current)await saveVehiclePhotos(photoOwner.current,"contract:"+requestId.current,next);await new Promise(resolve=>setTimeout(resolve,20));}catch(error){setMessage(readableUploadError(error,"Photo could not be prepared. Try a smaller JPG."));}}}finally{photoBusy.current=false;setPreparingPhotos(false);}
   }
 
   function next() {
@@ -206,6 +195,7 @@ export default function PostContractPage() {
   }
 
   async function submit(event: FormEvent) {
+    if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
     if (saving || submitted || !party || identityNeeded) return;
     setSaving(true); setMessage("");
@@ -276,6 +266,7 @@ export default function PostContractPage() {
         const locationUpdate = await supabase.from("job_listings").update({ latitude: coordinates.latitude, longitude: coordinates.longitude }).eq("id", listingId).eq("user_id", auth.user.id);
         if (locationUpdate.error) console.warn("LoadLink location coordinates could not be attached", locationUpdate.error.message);
       }
+      void clearVehiclePhotos(auth.user.id,"contract:"+requestId.current);
       localStorage.removeItem(`${DRAFT}:${auth.user.id}`);
       localStorage.removeItem(`${DRAFT}:request:${auth.user.id}`);
       setSubmitted(true);
@@ -324,7 +315,7 @@ export default function PostContractPage() {
               <p className={`text-xs leading-5 ${muted}`}>{postingIntent==="equipment"?"Specify quantity, capacity, site requirements, hire period, setup and maintenance responsibilities.":"Specify the vehicles needed for this contract."}</p>
               <Field label="Scope and requirements"><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Routes, cargo/service, capacity, compliance requirements, number of units and what operators need to deliver" className={`${input} min-h-36 resize-y py-4`} /></Field></div></> : null}
             {step === 4 ? <><h2 className="text-2xl font-black">Timeline and location</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Set the operating area and how long/frequently the contract will run.</p><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Operating location"><ExactListingLocationField value={city} onChange={setCity} onCoordinatesChange={setCoordinates} darkMode={darkMode} className={input} id="loadlink-contract-operating-location" /></Field><Field label="Contract starts"><LoadLinkDatePicker value={startDate} onChange={setStartDate} min={today()} darkMode={darkMode} ariaLabel="Contract start date" /></Field><Field label="Duration"><input type="text" inputMode="text" data-loadlink-text-keyboard="true" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="e.g. 12 months" className={input} /></Field><Field label="Expected completion date — optional"><LoadLinkDatePicker value={expectedEndDate} onChange={(value)=>{setEndDate(value);setEndDateOverridden(true)}} min={startDate||today()} darkMode={darkMode} ariaLabel="Expected contract completion date" /><span className={`mt-1 block text-[11px] leading-4 ${muted}`}>For a History reminder after the contract ends. Simple durations such as 12 months fill this automatically; check the date.</span></Field><Field label="Frequency"><PostingSelect value={frequency} onChange={setFrequency} options={["Daily","Weekly","Monthly","On demand","Continuous","Project-based","Other — see scope"]} className={input}/></Field></div></> : null}
-            {step === 5 ? <><h2 className="text-2xl font-black">Commercial details</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Give operators enough information to decide whether the opportunity fits.</p><div className="mt-5 grid gap-4"><Field label="Rate / budget / tender terms"><input value={rate} onChange={(e) => setRate(e.target.value)} inputMode="decimal" placeholder="e.g. R28/km, R180 000/month or tender terms" className={input} /></Field>{postingIntent!=="equipment"?<PosterTransportPriceGuide darkMode={darkMode} contract onUseRate={setRate}/>:null}<label className="flex items-start gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={acceptOffers} onChange={e=>setAcceptOffers(e.target.checked)}/><span>Accept formal offers<span className="mt-1 block text-xs font-normal opacity-65">Suppliers can quote through LoadLink Messages.</span></span></label><Field label="Application or decision deadline — optional"><LoadLinkDatePicker value={applicationDeadline} onChange={setApplicationDeadline} min={today()} darkMode={darkMode} ariaLabel="Application or decision deadline" /></Field><label className={`block rounded-[20px] border p-4 ${darkMode ? "border-white/12" : "border-black/8"}`}><span className="text-xs font-black">Supporting photos — optional</span><span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 relevant images.</span><input type="file" accept="image/*" multiple onChange={choosePhotos} className="mt-3 block w-full text-xs" /></label>{previews.length ? <div className="grid grid-cols-3 gap-2">{previews.map((url, index) => <LoadLinkImage key={url} src={url} alt={`Selected contract photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" />)}</div> : null}</div></> : null}
+            {step === 5 ? <><h2 className="text-2xl font-black">Commercial details</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Give operators enough information to decide whether the opportunity fits.</p><div className="mt-5 grid gap-4"><Field label="Rate / budget / tender terms"><input value={rate} onChange={(e) => setRate(e.target.value)} inputMode="decimal" placeholder="e.g. R28/km, R180 000/month or tender terms" className={input} /></Field>{postingIntent!=="equipment"?<PosterTransportPriceGuide darkMode={darkMode} contract onUseRate={setRate}/>:null}<label className="flex items-start gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={acceptOffers} onChange={e=>setAcceptOffers(e.target.checked)}/><span>Accept formal offers<span className="mt-1 block text-xs font-normal opacity-65">Suppliers can quote through LoadLink Messages.</span></span></label><Field label="Application or decision deadline — optional"><LoadLinkDatePicker value={applicationDeadline} onChange={setApplicationDeadline} min={today()} darkMode={darkMode} ariaLabel="Application or decision deadline" /></Field><label className={`block rounded-[20px] border p-4 ${darkMode ? "border-white/12" : "border-black/8"}`}><span className="text-xs font-black">Supporting photos — optional</span><span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 relevant images.</span><input type="file" accept="image/*" multiple disabled={preparingPhotos} onChange={choosePhotos} className="mt-3 block w-full text-xs" /></label>{previews.length ? <div className="grid grid-cols-3 gap-2">{previews.map((url, index) => <LoadLinkImage key={url} src={url} alt={`Selected contract photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" />)}</div> : null}</div></> : null}
             {step === 6 ? <><h2 className="text-2xl font-black">Review contract</h2><p className={`mt-2 text-xs font-semibold ${muted}`}>Check the opportunity before submitting it to LoadLink.</p><div className={`mt-5 divide-y rounded-[20px] border ${darkMode ? "divide-white/10 border-white/10" : "divide-black/8 border-black/8"}`}><Review label={party?.kind==="organisation"?"Organisation":"Poster"} value={companyName} /><Review label="Contact" value={contact} /><Review label="Contract" value={title} /><Review label="Type" value={contractType} /><Review label="Start" value={`${startDate} · ${duration}`} /><Review label="Expected end" value={expectedEndDate || "Not specified — confirm completion from Messages"} /><Review label="Frequency" value={frequency} /><Review label="Location" value={city} /><Review label="Distance" value={coordinates ? "Exact coordinates enabled" : "City / province only"} /><Review label="Terms" value={rate || "Not specified"} /><Review label="Equipment" value={equipmentNeeded || "Not specified"} /><Review label="Formal offers" value={acceptOffers?"Accepting offers":"Not accepting offers"}/><Review label="Business photo" value={businessCover?"Included":"Not added"}/></div></> : null}
             {message ? <div role="status" className={`mt-5 rounded-[17px] border px-4 py-3 text-xs font-bold ${darkMode ? "border-white/14 bg-white/[.05]" : "border-black/10 bg-black/[.035]"}`}>{message}</div> : null}
             <div className="mt-6 flex flex-wrap gap-2">{intentChosen ? <LoadLinkContractCancel20260826 darkMode={darkMode} /> : null}{step > 1 ? <button type="button" onClick={() => { setMessage(""); setStep((value) => value - 1); }} className={`h-12 rounded-[16px] border px-5 text-xs font-black ${darkMode ? "border-white/14" : "border-black/10"}`}>Back</button> : null}{step < 6 ? <button type="button" onClick={next} className={darkMode ? "h-12 flex-1 rounded-[16px] bg-white text-sm font-black text-black" : "h-12 flex-1 rounded-[16px] bg-black text-sm font-black text-white"}>Continue</button> : <button type="submit" disabled={saving || submitted} className={darkMode ? "h-12 flex-1 rounded-[16px] bg-white text-sm font-black text-black disabled:opacity-45" : "h-12 flex-1 rounded-[16px] bg-black text-sm font-black text-white disabled:opacity-45"}>{submitted ? "Submitted" : saving ? "Submitting…" : "Submit contract"}</button>}</div>
