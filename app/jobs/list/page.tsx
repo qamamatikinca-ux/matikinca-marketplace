@@ -120,7 +120,7 @@ export default function ListJobPage() {
         setContact(phone);
         const submissionKey = `${submissionKeyPrefix}:${auth.user.id}`;
         submission.current = localStorage.getItem(submissionKey) || createSafeRandomId();
-        photoOwner.current=auth.user.id;void restoreVehiclePhotos(auth.user.id,"job:"+submission.current).then(restored=>{if(restored.length&&!photoBusy.current){setFiles(restored);setPreviews(restored.map(file=>URL.createObjectURL(file)))}});
+        photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"job:"+submission.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}setPreviews(restored.map(file=>URL.createObjectURL(file)))}});
         localStorage.setItem(submissionKey, submission.current);
         const draft = localStorage.getItem(`${draftVersion}:${auth.user.id}`);
         if (draft) {
@@ -175,6 +175,7 @@ export default function ListJobPage() {
     return () => { active = false; };
   }, [ready, draftVersion, postingIntent, group, vehicleNeeded, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
 
+  function removePhoto(index:number){if(photoBusy.current)return;const next=files.filter((_,i)=>i!==index);const removed=previews[index];if(removed?.startsWith("blob:"))URL.revokeObjectURL(removed);setFiles(next);setPreviews(previews.filter((_,i)=>i!==index));if(photoOwner.current)void saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);}
   async function photos(event: ChangeEvent<HTMLInputElement>) {
     const selected=Array.from(event.target.files||[]);event.target.value="";if(!selected.length||photoBusy.current)return;
     if(files.length>=5){setMessage("Five photo slots are filled.");return;}
@@ -199,6 +200,7 @@ export default function ListJobPage() {
   }
 
   function next() {
+    if(photoBusy.current){setMessage("Photos are still being prepared.");return;}
     setMessage("");
     if (step === 1 && postingIntent === "driver") {
       router.push(`/jobs/driver/post?term=${isContract ? "contract" : "job"}`);
@@ -379,7 +381,7 @@ export default function ListJobPage() {
                   <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>
                   <input type="file" accept="image/*" multiple disabled={preparingPhotos} onChange={photos} className="mt-3 block w-full text-xs" />
                 </label>
-                {previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span></div>)}</div> : null}
+                {previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
               </>
             ) : null}
 

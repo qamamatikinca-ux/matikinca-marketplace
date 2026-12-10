@@ -140,7 +140,7 @@ export default function ContractsPage() {
 
   const categories = useMemo(() => [...CONTRACT_TYPES, ...Array.from(new Set(rows.filter((row) => !contractTypeFromDescription(row.description)).map((row) => String(row.vehicle_group || "").trim()).filter(Boolean))).sort()], [rows]);
 
-  const filtered = useMemo(() => {
+  function filterContracts(query:string,city:string,group:string,sortMode:SortMode,vehicleFilter:string) {
     const q = normaliseSearch(query);
     const next = rows.filter((row) => {
       const requested = vehicleNeeded(row);
@@ -155,7 +155,8 @@ export default function ContractsPage() {
       const right = new Date(b.created_at || 0).getTime();
       return sortMode === "oldest" ? left - right : right - left;
     });
-  }, [rows, query, city, group, sortMode,vehicleFilter]);
+  }
+  const filtered=useMemo(()=>filterContracts(query,city,group,sortMode,vehicleFilter),[rows,query,city,group,sortMode,vehicleFilter]);
 
   useEffect(() => setPage(1), [query, city, group, sortMode,vehicleFilter]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -239,7 +240,7 @@ export default function ContractsPage() {
             <h2 className="text-4xl font-black tracking-[-.05em]">Available contracts</h2>
             <p className={`mt-2 text-xs font-semibold ${muted}`}>{group==="Professional Driver" ? "Professional driver contract opportunities" : loading ? "Loading current contracts…" : `${filtered.length} current ${filtered.length === 1 ? "contract" : "contracts"}`}</p>
           </div>
-          <div className="flex items-center gap-2"><LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as SortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "starting", label: "Starting soonest" }, { value: "oldest", label: "Oldest first" }]} />{group!=="Professional Driver"?<WorkListingFilters darkMode={darkMode} value={{category:group===ALL?"":group,vehicle:vehicleFilter,city,keyword:query,sort:sortMode}} categories={categories} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"starting",label:"Starting soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>rows.filter(r=>(!v.category||normaliseSearch(contractTypeFromDescription(r.description)||r.vehicle_group||"")===normaliseSearch(v.category))&&(!v.city||matchesSouthAfricanLocation(r.city||"",v.city))&&(!v.vehicle||flexibleMatch(vehicleNeeded(r)+" "+r.title+" "+r.description,v.vehicle))&&(!v.keyword||flexibleMatch(r.title+" "+r.city+" "+r.description,v.keyword))).length} onApply={v=>{setGroup(v.category||ALL);setVehicleFilter(v.vehicle);setCity(v.city);setQuery(v.keyword);setSortMode(v.sort as SortMode);setPage(1)}}/>:null}</div>
+          <div className="flex items-center gap-2"><LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as SortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "starting", label: "Starting soonest" }, { value: "oldest", label: "Oldest first" }]} />{group!=="Professional Driver"?<WorkListingFilters darkMode={darkMode} value={{category:group===ALL?"":group,vehicle:vehicleFilter,city,keyword:query,sort:sortMode}} categories={categories} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"starting",label:"Starting soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterContracts(v.keyword,v.city,v.category||ALL,v.sort as SortMode,v.vehicle).length} onApply={v=>{setGroup(v.category||ALL);setVehicleFilter(v.vehicle);setCity(v.city);setQuery(v.keyword);setSortMode(v.sort as SortMode);setPage(1)}}/>:null}</div>
         </div>
 
         {error ? <div className="mb-5 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm font-bold text-red-600">{error}</div> : null}

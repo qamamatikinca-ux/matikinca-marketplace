@@ -363,13 +363,13 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const [vehicleFilter,setVehicleFilter]=useState("");
   const [sortMode, setSortMode] = useState<JobSortMode>("newest");
 
-  async function fetchJobs() {
+  async function fetchJobs(force=false) {
     const sequence=++requestSequence.current;
     setLoadError("");
     setLoadingJobs(true);
 
     try {
-      const rows = await loadPublicActivityCatalog() as JobRow[];
+      const rows = await loadPublicActivityCatalog(force) as JobRow[];
       const userIds = Array.from(new Set(rows.map((row) => row.user_id).filter((value): value is string => Boolean(value))));
       const verifiedUsers = new Set<string>();
 
@@ -406,7 +406,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
             await supabase.rpc("claim_guest_listings", { p_owner_key: ownerKey });
           }
           await syncAccountState().catch(() => undefined);
-          await fetchJobs();
+          await fetchJobs(true);
         })
         .catch(() => undefined);
     }
@@ -445,7 +445,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 
     const channel = supabase
       .channel("public-job-listings-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_listings" }, () => fetchJobs())
+      .on("postgres_changes", { event: "*", schema: "public", table: "job_listings" }, () => {if(document.visibilityState==="visible")fetchJobs();})
       .subscribe();
 
     return () => {
@@ -483,7 +483,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 
   const allJobs = useMemo(() => sharedJobs, [sharedJobs]);
 
-  const matchingJobs = useMemo(() => {
+  function filterJobs(keyword:string,city:string,group:string,quickCategory:QuickCategory,sortMode:JobSortMode,vehicleFilter:string) {
     const region = detectRegion(keyword);
     const regionWords = new Set(region ? searchTokens(region[0]) : []);
     const intent = detectIntent(keyword);
@@ -518,7 +518,8 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
       if (sortMode === "oldest") return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
       return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
     });
-  }, [allJobs, keyword, city, group, quickCategory, portalFilter, sortMode,vehicleFilter]);
+  }
+  const matchingJobs=useMemo(()=>filterJobs(keyword,city,group,quickCategory,sortMode,vehicleFilter),[allJobs,keyword,city,group,quickCategory,portalFilter,sortMode,vehicleFilter]);
 
   const totalPages = Math.max(1, Math.ceil(matchingJobs.length / LISTINGS_PER_PAGE));
   const paginatedJobs = useMemo(() => {
@@ -703,7 +704,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
             <p className={`mt-2 text-xs font-semibold ${darkMode ? "text-white/45" : "text-black/45"}`}>Sort by the date the job was posted or the date the vehicle is needed.</p>
           </div>
           <div className="flex items-center gap-2">
-            <LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as JobSortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "needed_soon", label: "Needed soonest" }, { value: "oldest", label: "Oldest first" }]} />{!driverCategory?<WorkListingFilters darkMode={darkMode} value={{category:group,vehicle:vehicleFilter,city,keyword,sort:sortMode}} categories={vehicleGroups} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"needed_soon",label:"Needed soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>allJobs.filter(j=>(!portalFilter||j.listingType===portalFilter)&&(!v.category||j.group===v.category)&&(!v.city||matchesSouthAfricanLocation(j.city,v.city))&&(!v.vehicle||flexibleMatch(j.vehicleNeeded+" "+j.title+" "+j.description,v.vehicle))&&(!v.keyword||flexibleMatch(j.title+" "+j.description+" "+j.city+" "+j.group+" "+j.vehicleNeeded,v.keyword))).length} onApply={v=>{setGroup(v.category as VehicleGroup|"");setVehicleFilter(v.vehicle);setCity(v.city);setKeyword(v.keyword);setSortMode(v.sort as JobSortMode);setQuickCategory("");setHasSearched(true);setCurrentPage(1)}}/>:null}
+            <LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as JobSortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "needed_soon", label: "Needed soonest" }, { value: "oldest", label: "Oldest first" }]} />{!driverCategory?<WorkListingFilters darkMode={darkMode} value={{category:group,vehicle:vehicleFilter,city,keyword,sort:sortMode}} categories={vehicleGroups} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"needed_soon",label:"Needed soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterJobs(v.keyword,v.city,v.category,"",v.sort as JobSortMode,v.vehicle).length} onApply={v=>{setGroup(v.category as VehicleGroup|"");setVehicleFilter(v.vehicle);setCity(v.city);setKeyword(v.keyword);setSortMode(v.sort as JobSortMode);setQuickCategory("");setHasSearched(true);setCurrentPage(1)}}/>:null}
             <RequireAuthLink href={portalCopy.listHref} className={`hidden h-11 items-center border px-4 text-xs font-black uppercase tracking-wide md:inline-flex ${darkMode ? "border-[#f6b800] text-[#f6b800]" : "border-black text-black"}`}>{portalCopy.listLabel}</RequireAuthLink>
           </div>
         </div>
@@ -745,7 +746,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 
       {galleryJob ? <PhotoGalleryModal job={galleryJob} onClose={() => setGalleryJob(null)} /> : null}
       {analyticsJob ? <ListingAnalyticsModal job={analyticsJob} ownerKey={ownedJobs[analyticsJob.id] || ""} onClose={() => setAnalyticsJob(null)} /> : null}
-      {editJob ? <EditJobModal job={editJob} ownerKey={ownedJobs[editJob.id] || ""} onClose={() => setEditJob(null)} onUpdated={() => { setEditJob(null); fetchJobs(); }} /> : null}
+      {editJob ? <EditJobModal job={editJob} ownerKey={ownedJobs[editJob.id] || ""} onClose={() => setEditJob(null)} onUpdated={() => { setEditJob(null); fetchJobs(true); }} /> : null}
     </main>
   );
 }

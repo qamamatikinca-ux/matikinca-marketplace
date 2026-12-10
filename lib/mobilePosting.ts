@@ -85,13 +85,39 @@ function canvasToBlob(canvas: HTMLCanvasElement, contentType: string, quality: n
   });
 }
 
-async function decodeImage(file: File) {
+// Read only the bounded header, not a complete camera image. This lets supported
+// browsers downscale while decoding, before allocating a large canvas.
+async function readImageDimensions(file:File):Promise<{width:number;height:number}|null>{
+ try{
+  const d=new DataView(await file.slice(0,256*1024).arrayBuffer());
+  if(d.byteLength>=24&&d.getUint32(0)===0x89504e47)return {width:d.getUint32(16),height:d.getUint32(20)};
+  if(d.byteLength<4||d.getUint16(0)!==0xffd8)return null;
+  let p=2;
+  while(p+8<d.byteLength){
+   if(d.getUint8(p++)!==255)break;
+   while(p<d.byteLength&&d.getUint8(p)===255)p++;
+   const m=d.getUint8(p++);
+   if(m===0xd9||m===0xda)break;
+   if(m===0x01||(m>=0xd0&&m<=0xd7))continue;
+   if(p+2>d.byteLength)break;const n=d.getUint16(p);
+   if(n<2||p+n>d.byteLength)break;
+   if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(m)&&n>=7)return{height:d.getUint16(p+3),width:d.getUint16(p+5)};
+   p+=n;
+  }
+ }catch{}
+ return null;
+}
+async function decodeImage(file: File,maxWidth:number,maxHeight:number) {
   let bitmap: ImageBitmap | null = null;
   let image: HTMLImageElement | null = null;
 
   if (typeof createImageBitmap === "function") {
     try {
-      bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const dimensions=await readImageDimensions(file);
+      const scale=dimensions&&dimensions.width>0&&dimensions.height>0?Math.min(1,maxWidth/dimensions.width,maxHeight/dimensions.height):1;
+      // Set one resize dimension so EXIF rotations never stretch the photograph.
+      const resize=dimensions&&scale<1?{resizeWidth:Math.max(1,Math.round(dimensions.width*scale)),resizeQuality:"medium" as const}:{};
+      bitmap = await createImageBitmap(file, { imageOrientation: "from-image",...resize });
     } catch {
       bitmap = null;
     }
@@ -122,7 +148,7 @@ export async function prepareImageForUpload(
   let decoded: Awaited<ReturnType<typeof decodeImage>> | null = null;
 
   try {
-    decoded = await decodeImage(file);
+    decoded = await decodeImage(file,maxWidth,maxHeight);
     const scale = Math.min(1, maxWidth / decoded.width, maxHeight / decoded.height);
     const outputWidth = Math.max(1, Math.round(decoded.width * scale));
     const outputHeight = Math.max(1, Math.round(decoded.height * scale));

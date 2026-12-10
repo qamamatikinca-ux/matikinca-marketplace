@@ -42,7 +42,7 @@ export default function LoadLinkImage({ src, srcSet, sizes, loading, decoding, o
   const [loadedSource, setLoadedSource] = useState("");
   const stage = recovery?.source === value ? recovery.stage : null;
   useImperativeHandle(ref, () => imageRef.current!, []);
-  const critical = /logo|avatar|profile|hero/i.test(`${rest.alt || ""} ${rest.className || ""}`);
+  const critical = /logo|hero/i.test(`${rest.alt || ""} ${rest.className || ""}`);
   // Avoid re-deriving responsive srcset values for every marketplace filter render.
   const stableDelivery = getOptimizedDelivery(value, srcSet, sizes, rest.alt || "", rest.className || "");
   let delivery = stableDelivery;
