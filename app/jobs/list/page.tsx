@@ -7,6 +7,7 @@ import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
+import {saveVehiclePhotos,restoreVehiclePhotos,clearVehiclePhotos} from "@/lib/vehiclePhotoDraft";
 import LoadLinkImage from "@/components/LoadLinkImage";
 import PostingIntentCards, { type PostingIntent } from "@/components/PostingIntentCards";
 
@@ -20,7 +21,6 @@ import LoadLinkIcon from "@/components/LoadLinkIcon";
 import LoadLinkLoading from "@/components/LoadLinkLoading";
 import { loginHref } from "@/lib/auth";
 import { getLoadLinkIntelligence } from "@/lib/loadlinkIntelligence";
-import { inspectLoadLinkImage, showLoadLinkImageQuality } from "@/lib/loadlinkImageQuality";
 import {
   createSafeRandomId,
   imageExtension,
@@ -80,6 +80,7 @@ export default function ListJobPage() {
   const [postedBy, setPostedBy] = useState("");
   const [contact, setContact] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const photoOwner=useRef("");const photoBusy=useRef(false);const [preparingPhotos,setPreparingPhotos]=useState(false);
   const [previews, setPreviews] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
@@ -119,6 +120,7 @@ export default function ListJobPage() {
         setContact(phone);
         const submissionKey = `${submissionKeyPrefix}:${auth.user.id}`;
         submission.current = localStorage.getItem(submissionKey) || createSafeRandomId();
+        photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"job:"+submission.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}
         localStorage.setItem(submissionKey, submission.current);
         const draft = localStorage.getItem(`${draftVersion}:${auth.user.id}`);
         if (draft) {
@@ -173,31 +175,12 @@ export default function ListJobPage() {
     return () => { active = false; };
   }, [ready, draftVersion, postingIntent, group, vehicleNeeded, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
 
+  function removePhoto(index:number){if(photoBusy.current)return;const next=files.filter((_,i)=>i!==index);const removed=previews[index];if(removed?.startsWith("blob:"))URL.revokeObjectURL(removed);setFiles(next);setPreviews(previews.filter((_,i)=>i!==index));if(photoOwner.current)void saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);}
   async function photos(event: ChangeEvent<HTMLInputElement>) {
-    const selectedFiles = Array.from(event.target.files || []).slice(0, 5);
-    event.target.value = "";
-    setMessage("");
-    const nextFiles: File[] = [];
-    const urls: string[] = [];
-    try {
-      for (let index = 0; index < selectedFiles.length; index += 1) {
-        const source = selectedFiles[index];
-        const validation = validateImageFile(source, source.name || `${postNameTitle} photo ${index + 1}`);
-        if (validation) throw new Error(validation);
-        const quality = await inspectLoadLinkImage(source);
-        if (quality.messages.length) {
-          const label = `Photo ${index + 1}${source.name ? ` (${source.name})` : ""}`;
-          showLoadLinkImageQuality(quality.messages.map((item) => `${label}: ${item}`));
-        }
-        const prepared = await prepareImageFileForForm(source, { maxWidth: 1440, maxHeight: 1440, quality: .76, namePrefix: `loadlink-${postName}` });
-        nextFiles.push(prepared.file);
-        urls.push(prepared.previewUrl);
-      }
-      setFiles(nextFiles);
-      setPreviews(urls);
-    } catch (error) {
-      setMessage(readableUploadError(error, "One selected photo could not be prepared."));
-    }
+    const selected=Array.from(event.target.files||[]);event.target.value="";if(!selected.length||photoBusy.current)return;
+    if(files.length>=5){setMessage("Five photo slots are filled.");return;}
+    photoBusy.current=true;setPreparingPhotos(true);setMessage("");let next=[...files],urls=[...previews];
+    try{for(const source of selected.slice(0,5-files.length)){const issue=validateImageFile(source);if(issue){setMessage(issue);continue;}try{const prepared=await prepareImageFileForForm(source,{maxWidth:1200,maxHeight:1200,quality:.72,namePrefix:"loadlink-job"});next=[...next,prepared.file];urls=[...urls,prepared.previewUrl];setFiles(next);setPreviews(urls);if(photoOwner.current)await saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);await new Promise(resolve=>setTimeout(resolve,20));}catch(error){setMessage(readableUploadError(error,"Photo could not be prepared. Try a smaller JPG."));}}}finally{photoBusy.current=false;setPreparingPhotos(false);}
   }
 
   function updateLocationText(value: string) {
@@ -217,6 +200,7 @@ export default function ListJobPage() {
   }
 
   function next() {
+    if(photoBusy.current){setMessage("Photos are still being prepared.");return;}
     setMessage("");
     if (step === 1 && postingIntent === "driver") {
       router.push(`/jobs/driver/post?term=${isContract ? "contract" : "job"}`);
@@ -251,6 +235,7 @@ export default function ListJobPage() {
   }
 
   async function submit(event: FormEvent) {
+    if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
     if (saving || submitted || !party || identityNeeded) return;
     setSaving(true);
@@ -293,6 +278,7 @@ export default function ListJobPage() {
         listing_id:listingId,owner_user_id:auth.user.id,accepts_offers:acceptOffers
       },{onConflict:"listing_id"});
       if(offerError)throw new Error("The listing was saved but its offer setting did not save. Please retry.");
+      void clearVehiclePhotos(auth.user.id,"job:"+submission.current);
       localStorage.removeItem(`${draftVersion}:${auth.user.id}`);
       localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`);
       setSubmitted(true);
@@ -393,9 +379,9 @@ export default function ListJobPage() {
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
                   <span className="text-xs font-black">Photos — optional</span>
                   <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>
-                  <input type="file" accept="image/*" multiple onChange={photos} className="mt-3 block w-full text-xs" />
+                  <input type="file" accept="image/*" multiple disabled={preparingPhotos} onChange={photos} className="mt-3 block w-full text-xs" />
                 </label>
-                {previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span></div>)}</div> : null}
+                {previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
               </>
             ) : null}
 

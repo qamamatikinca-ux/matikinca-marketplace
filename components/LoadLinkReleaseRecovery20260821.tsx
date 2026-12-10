@@ -184,15 +184,15 @@ export default function LoadLinkReleaseRecovery20260821() {
     };
     scan();
     const observer = new MutationObserver(scan);
-    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-loadlink-theme"] });
-    const timer = window.setInterval(scan, 1000);
+    observer.observe(document.body, { childList: true, subtree: true });
+    // Mutation and navigation events drive updates; avoid repeated full-document scans.
     window.addEventListener("loadlink-theme-changed", scan as EventListener);
     window.addEventListener("loadlink-theme-change", scan as EventListener);
     window.addEventListener("popstate", scan);
     window.addEventListener("hashchange", scan);
     return () => {
       window.cancelAnimationFrame(frame);
-      window.clearInterval(timer);
+
       observer.disconnect();
       window.removeEventListener("loadlink-theme-changed", scan as EventListener);
       window.removeEventListener("loadlink-theme-change", scan as EventListener);

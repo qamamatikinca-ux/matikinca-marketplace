@@ -10,7 +10,7 @@ import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 type Message = { from: "bot" | "user"; text: string; actions?: Array<{label:string;href:string}> };
 const initial = ["Find logistics jobs", "Find available trucks", "Find mobile kitchens", "Talk to an agent", "Report a problem"];
 
-export default function LinkBot() {
+export default function LinkBot({hideLauncher=false}:{hideLauncher?:boolean}={}) {
   const { darkMode } = useLoadLinkTheme();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -27,7 +27,7 @@ export default function LinkBot() {
   const panelRef=useRef<HTMLElement>(null);
   useEffect(()=>{if(!open)return;const previous=document.activeElement as HTMLElement|null;const frame=requestAnimationFrame(()=>inputRef.current?.focus());const overflow=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{cancelAnimationFrame(frame);document.body.style.overflow=overflow;previous?.focus();};},[open]);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "auto",block:"nearest" }); }, [messages, busy]);
   useEffect(() => {
     const openAgent = () => startAgentHandover();
     const openHelp = () => setOpen(true);
@@ -161,10 +161,10 @@ export default function LinkBot() {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className={`fixed bottom-5 right-5 z-[120] flex flex-col items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold shadow-md ${darkMode ? "border-white/12 bg-white/[.09] text-white" : "border-black/10 bg-white/75 text-black"}`} aria-label="Ask for help"><HelpMascot size={42}/><span>Ask for help</span></button>
+      {!hideLauncher?<button onClick={() => setOpen(true)} className={`fixed bottom-5 right-5 z-[120] flex flex-col items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold shadow-md ${darkMode ? "border-white/12 bg-white/[.09] text-white" : "border-black/10 bg-white/75 text-black"}`} aria-label="Ask for help"><HelpMascot size={42}/><span>Ask for help</span></button>:null}
       {open ? (
-        <div data-theme={darkMode ? "dark" : "light"} className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/45 p-3 md:items-center" data-loadlink-linkbot="true">
-          <section ref={panelRef} onKeyDown={event=>{if(event.key==="Escape"){setOpen(false);return;}if(event.key!=="Tab")return;const items=Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],textarea,input')||[]);const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}} className={`flex max-h-[88dvh] ll-linkbot-panel w-full max-w-md flex-col overflow-hidden rounded-xl border shadow-xl ${panel}`} role="dialog" aria-modal="true" aria-label="LoadLink help">
+        <div data-theme={darkMode ? "dark" : "light"} className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/70 p-3 md:items-center" data-loadlink-linkbot="true">
+          <section ref={panelRef} onKeyDown={event=>{if(event.key==="Escape"){setOpen(false);return;}if(event.key!=="Tab")return;const items=Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],textarea,input')||[]);const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}} className={`flex h-[min(76dvh,640px)] max-h-[88dvh] ll-linkbot-panel w-full max-w-md flex-col overflow-hidden rounded-xl border shadow-xl ${panel}`} role="dialog" aria-modal="true" aria-label="LoadLink help">
             <header className={`flex items-center justify-between border-b p-4 ${softBorder}`}>
               <div className="flex items-center gap-3"><HelpMascot size={42}/><div><h2 className="text-base font-semibold">LinkBot</h2><p className="text-xs opacity-65">LoadLink virtual assistant</p></div></div>
               <button onClick={() => setOpen(false)} className={`flex h-10 w-10 items-center justify-center rounded-full border text-xl ${softBorder}`} aria-label="Close LinkBot"><LoadLinkIcon name="close" size={18} className="inline-block shrink-0 align-middle" /></button>
@@ -172,11 +172,12 @@ export default function LinkBot() {
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <div className="space-y-3" role="log" aria-label="Support conversation" aria-live="polite">
                 {messages.map((message, index) => <div key={index} className={`flex items-end gap-2 ${message.from==="user"?"justify-end":""}`}>{message.from==="bot"?<HelpMascot size={26}/>:null}<div className={`max-w-[85%] rounded-xl border p-3 text-sm leading-6 ${message.from === "bot" ? botBubble : darkMode ? "ml-auto border-white/10 bg-white text-black" : "ml-auto border-black bg-black font-semibold text-white"}`}><p className="whitespace-pre-wrap">{message.text}</p>{message.actions?.map(action=><a key={action.href} href={action.href} className="ll-bot-action">{action.label}<LoadLinkIcon name="chevronRight" size={16}/></a>)}</div></div>)}
-                {busy ? <div className="flex items-end gap-2" role="status" aria-label="LinkBot is typing"><HelpMascot size={26}/><div className={`ll-help-typing flex items-center gap-1.5 rounded-xl border px-4 py-3 ${botBubble}`}>{[0,1,2].map(i=><span key={i} className="h-2 w-2 rounded-full bg-current"/>)}</div></div> : null}
+                
                 <div ref={endRef} />
               </div>
-              <div className="mt-4 flex flex-wrap gap-2">{choices.map((choice) => <button key={choice} disabled={busy} onClick={() => void ask(choice)} className={`rounded-full border px-3 py-2 text-xs font-bold ${softBorder}`}>{choice}</button>)}</div>
+              <div className="mt-3 flex flex-wrap gap-2">{(!busy?choices.slice(0,3):[]).map((choice) => <button key={choice} disabled={busy} onClick={() => void ask(choice)} className={`rounded-full border px-3 py-2 text-xs font-bold ${softBorder}`}>{choice}</button>)}</div>
             </div>
+            {busy?<div className="ll-linkbot-status flex shrink-0 items-center gap-2 px-4 py-2" role="status" aria-live="polite"><HelpMascot size={24}/><span>LinkBot is typing</span><span className="ll-help-typing inline-flex gap-1">{[0,1,2].map(i=><span key={i} className="ll-typing-dot"/>)}</span></div>:null}
             {handover ? <label className={`mx-4 mb-2 flex items-center gap-2 text-[11px] ${darkMode ? "text-white/65" : "text-black/65"}`}><input type="checkbox" checked={includeRecentQuestions} onChange={e=>setIncludeRecentQuestions(e.target.checked)} /> Include recent LinkBot questions in this support case</label> : null}
             <form onSubmit={submit} className={`flex gap-2 border-t p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] ${softBorder}`}>
               <textarea ref={inputRef} aria-label={handover ? "Describe your support request" : "Message LinkBot"} maxLength={1600} value={input} onChange={(event) => setInput(event.target.value)} placeholder={handover ? "Describe the issue for LoadLink Support" : "What are you trying to do?"} rows={1} className={`max-h-24 min-w-0 flex-1 resize-none rounded-2xl border px-3 py-3 text-sm outline-none ${darkMode ? "border-white/12 bg-white/[.045] text-white placeholder:text-white/35" : "border-black/10 bg-white/70 text-black placeholder:text-black/35"}`} />

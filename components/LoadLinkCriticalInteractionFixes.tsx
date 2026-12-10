@@ -175,7 +175,7 @@ export default function LoadLinkCriticalInteractionFixes() {
   useEffect(() => {
     scan();
     const frame = window.requestAnimationFrame(scan);
-    const observer = new MutationObserver(() => window.requestAnimationFrame(scan));
+    let pendingFrame=0;const observer = new MutationObserver(() => {if(!pendingFrame)pendingFrame=window.requestAnimationFrame(()=>{pendingFrame=0;scan()})});
     observer.observe(document.body, { childList: true, subtree: true });
 
     const click = (event: MouseEvent) => {
@@ -191,7 +191,7 @@ export default function LoadLinkCriticalInteractionFixes() {
 
     document.addEventListener("click", click, true);
     return () => {
-      window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(frame);window.cancelAnimationFrame(pendingFrame);
       observer.disconnect();
       document.removeEventListener("click", click, true);
     };

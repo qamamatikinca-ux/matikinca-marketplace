@@ -97,14 +97,14 @@ export default function PublicDealershipInstagramShowroom({ slug }: { slug: stri
       if(profile.error){setProfileError(true);setDealer(null);setLoading(false);return;}
       if (!profile.data) { setDealer(null); setLoading(false); return; }
       const current = profile.data as Dealer; setDealer(current);
-      const [inventory, reviewResult, updateResult, auth] = await Promise.all([
-        supabase.rpc("loadlink_public_dealer_inventory", { p_dealership_id: current.id, p_page: 1, p_page_size: 60, p_query: "", p_stock: "all" }),
+      setLoading(false);
+      const [reviewResult, updateResult, auth] = await Promise.all([
         supabase.rpc("loadlink_public_dealer_reviews", { p_dealership_id: current.id, p_limit: 12 }),
         supabase.from("public_dealership_updates").select("id,title,body,image_url").eq("dealership_id", current.id).order("published_at", { ascending: false }).limit(8),
         supabase.auth.getUser(),
       ]);
       if (!alive) return;
-      if(inventory.error)setStockError(true);else setListings(((inventory.data || { items: [] }) as { items?: Listing[] }).items || []);
+
       setReviews((reviewResult.data || []) as Review[]); setUpdates((updateResult.data || []) as Update[]);
       const user = auth.data.user;
       if (user) {

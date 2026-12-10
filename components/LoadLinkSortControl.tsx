@@ -93,10 +93,10 @@ export default function LoadLinkSortControl({
 
       {sheetOpen ? (
         <div data-loadlink-vehicle-sort-sheet="true"
-          className="fixed inset-0 z-[2147483590] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-[2147483590] flex items-center justify-center bg-black/60 p-3 sm:p-6"
           role="dialog" aria-modal="true" aria-labelledby="vehicle-sort-filter-heading"
           onMouseDown={(event) => { if (event.target === event.currentTarget) setSheetOpen(false); }}>
-          <section className={["w-full max-w-[560px] rounded-[26px] border px-4 py-4 shadow-2xl sm:px-6 sm:py-5",
+          <section className={["w-full max-w-[500px] max-h-[85dvh] overflow-y-auto rounded-2xl border p-4 shadow-xl sm:p-5",
             darkMode ? "border-white/20 bg-[#171717] text-white" : "border-black/10 bg-white text-[#171717]"].join(" ")}>
             <div className="flex items-center justify-between gap-3">
               <h2 id="vehicle-sort-filter-heading" className="text-[19px] font-bold tracking-tight">Sort & filter</h2>
@@ -105,14 +105,14 @@ export default function LoadLinkSortControl({
                 aria-label="Close sorting options"><LoadLinkIcon name="close" size={16} /></button>
             </div>
             <fieldset className="mt-4">
-              <legend className="mb-2 text-[11px] font-bold uppercase tracking-wider opacity-60">Sort order</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
+              <legend className="mb-2 text-xs font-semibold opacity-70">Sort order</legend>
+              <div className="grid gap-1">
                 {options.map(option => (
                   <button key={option.value} type="button" onClick={() => onChange(option.value)}
                     aria-pressed={value === option.value}
-                    className={["flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[12px] font-semibold",
+                    className={["flex min-h-12 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm font-medium",
                       value === option.value ? "border-[#f6b800] bg-[#f6b800] text-black" :
-                      darkMode ? "border-white/20 bg-white/[.04]" : "border-black/10 bg-[#f7f7f7]"].join(" ")}>
+                      darkMode ? "border-white/20 bg-white/[.04]" : "border-black/10 bg-white"].join(" ")}>
                     <span>{option.label}</span>
                     {value === option.value && <LoadLinkIcon name="check" size={16} />}
                   </button>

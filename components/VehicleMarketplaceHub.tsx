@@ -1,6 +1,7 @@
 "use client";
 import ListingHeart from "@/components/ListingHeart";
 
+import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
 import {vehiclePriceSignal} from "@/lib/vehicleMarketGuide";
 
@@ -248,14 +249,10 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
 
   useEffect(() => {
     let active = true;
-    fetch("/api/job-listings", { cache: "default" })
-      .then((response) => {
-        if (!response.ok) throw new Error("Vehicle listings are temporarily unavailable.");
-        return response.json();
-      })
+    loadPublicActivityCatalog()
       .then((payload) => {
         if (active) {
-          setRows(((payload.rows || []) as VehicleRow[]).filter(isVehicleListing));
+          setRows((payload as VehicleRow[]).filter(isVehicleListing));
           setLoadError("");
         }
       })

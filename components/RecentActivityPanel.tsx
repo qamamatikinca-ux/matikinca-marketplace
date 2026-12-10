@@ -246,7 +246,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
             aria-label={`${tab === "posted" ? "Recently posted" : tab === "viewed" ? "Recently viewed" : "Liked"} listings`}
           >
             {items.map((item,index) => (
-              <article key={`${item.href}-${item.id}`} className={`${styles.card} relative`}>{tab !== "viewed" ? <ListingHeart id={item.id} ownerId={item.ownerId}/> : null}<Link href={item.href} className="block">
+              <article data-loadlink-compact-activity="true" key={`${item.href}-${item.id}`} className={`${styles.card} relative`}>{tab !== "viewed" ? <ListingHeart id={item.id} ownerId={item.ownerId}/> : null}<Link href={item.href} className="block">
                 <div className={styles.media}>
                   {item.image ? (
                     <LoadLinkImage src={item.image} alt={item.title} loading={index<2?"eager":"lazy"} sizes="(max-width: 767px) 77vw, 285px" className="h-full w-full object-cover" />

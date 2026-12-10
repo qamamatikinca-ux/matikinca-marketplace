@@ -1,5 +1,8 @@
 "use client";
 
+import WorkListingFilters from "@/components/WorkListingFilters";
+import {VEHICLE_OPTIONS} from "@/components/PostingSelect";
+import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
 import DriverVacancyResults from "@/components/DriverVacancyResults";
 import ContractListingCard from "@/components/ContractListingCard";
@@ -104,6 +107,7 @@ export default function ContractsPage() {
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [group, setGroup] = useState(ALL);
+  const [vehicleFilter,setVehicleFilter]=useState("");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [page, setPage] = useState(1);
 
@@ -119,14 +123,10 @@ export default function ContractsPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch(`/api/job-listings?t=${Date.now()}`, { cache: "no-store" })
-      .then((response) => {
-        if (!response.ok) throw new Error("Contracts could not load.");
-        return response.json();
-      })
+    loadPublicActivityCatalog()
       .then((payload) => {
         if (!active) return;
-        setRows(((payload.rows || []) as ContractRow[]).filter((row) => isCurrent(row) && isContract(row)));
+        setRows((payload as ContractRow[]).filter((row) => isCurrent(row) && isContract(row)));
         setError("");
       })
       .catch((reason) => {
@@ -140,14 +140,14 @@ export default function ContractsPage() {
 
   const categories = useMemo(() => [...CONTRACT_TYPES, ...Array.from(new Set(rows.filter((row) => !contractTypeFromDescription(row.description)).map((row) => String(row.vehicle_group || "").trim()).filter(Boolean))).sort()], [rows]);
 
-  const filtered = useMemo(() => {
+  function filterContracts(query:string,city:string,group:string,sortMode:SortMode,vehicleFilter:string) {
     const q = normaliseSearch(query);
     const next = rows.filter((row) => {
       const requested = vehicleNeeded(row);
       const searchable = `${row.title || ""} ${row.city || ""} ${row.vehicle_group || ""} ${requested} ${row.rate || ""} ${row.posted_by || ""} ${cleanDescription(row.description)}`;
       const type = contractTypeFromDescription(row.description);
       const groupMatches = group === ALL || normaliseSearch(type || row.vehicle_group || "") === normaliseSearch(group);
-      return (!q || flexibleMatch(searchable, q)) && groupMatches && (!city.trim() || matchesSouthAfricanLocation(row.city || searchable, city));
+      return (!vehicleFilter||flexibleMatch(requested+" "+row.title+" "+row.description,vehicleFilter)) && (!q || flexibleMatch(searchable, q)) && groupMatches && (!city.trim() || matchesSouthAfricanLocation(row.city || searchable, city));
     });
     return next.sort((a, b) => {
       if (sortMode === "starting") return startTime(a) - startTime(b);
@@ -155,9 +155,10 @@ export default function ContractsPage() {
       const right = new Date(b.created_at || 0).getTime();
       return sortMode === "oldest" ? left - right : right - left;
     });
-  }, [rows, query, city, group, sortMode]);
+  }
+  const filtered=useMemo(()=>filterContracts(query,city,group,sortMode,vehicleFilter),[rows,query,city,group,sortMode,vehicleFilter]);
 
-  useEffect(() => setPage(1), [query, city, group, sortMode]);
+  useEffect(() => setPage(1), [query, city, group, sortMode,vehicleFilter]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -173,14 +174,14 @@ export default function ContractsPage() {
   }
 
   function clearFilters() {
-    setQuery(""); setCity(""); setGroup(ALL); setSortMode("newest");
+    setQuery(""); setCity(""); setGroup(ALL);setVehicleFilter(""); setSortMode("newest");
     window.history.replaceState({}, "", window.location.pathname);
   }
 
   const surface = darkMode ? "border-white/10 bg-[#101010]" : "border-black/10 bg-white";
   const muted = darkMode ? "text-white/52" : "text-black/52";
   const field = "h-12 w-full min-w-0 rounded-xl border border-[#dedede] bg-white px-4 text-base font-semibold text-[#171717] outline-none placeholder:text-[#929292] focus:border-[#f6b800]";
-  const hasFilters = Boolean(query.trim() || city.trim() || group !== ALL || sortMode !== "newest");
+  const hasFilters = Boolean(query.trim() || city.trim() || group !== ALL || vehicleFilter || sortMode !== "newest");
 
   return (
     <main className={`min-h-screen scroll-smooth ${darkMode ? "bg-black text-white" : "bg-[#f8f8f7] text-black"}`} data-loadlink-contracts-marketplace="contract-search-20260823-restored">
@@ -239,7 +240,7 @@ export default function ContractsPage() {
             <h2 className="text-4xl font-black tracking-[-.05em]">Available contracts</h2>
             <p className={`mt-2 text-xs font-semibold ${muted}`}>{group==="Professional Driver" ? "Professional driver contract opportunities" : loading ? "Loading current contracts…" : `${filtered.length} current ${filtered.length === 1 ? "contract" : "contracts"}`}</p>
           </div>
-          <LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as SortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "starting", label: "Starting soonest" }, { value: "oldest", label: "Oldest first" }]} />
+          <div className="flex items-center gap-2"><LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as SortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "starting", label: "Starting soonest" }, { value: "oldest", label: "Oldest first" }]} />{group!=="Professional Driver"?<WorkListingFilters darkMode={darkMode} value={{category:group===ALL?"":group,vehicle:vehicleFilter,city,keyword:query,sort:sortMode}} categories={categories} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"starting",label:"Starting soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterContracts(v.keyword,v.city,v.category||ALL,v.sort as SortMode,v.vehicle).length} onApply={v=>{setGroup(v.category||ALL);setVehicleFilter(v.vehicle);setCity(v.city);setQuery(v.keyword);setSortMode(v.sort as SortMode);setPage(1)}}/>:null}</div>
         </div>
 
         {error ? <div className="mb-5 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm font-bold text-red-600">{error}</div> : null}

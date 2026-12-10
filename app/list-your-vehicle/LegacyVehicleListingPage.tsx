@@ -536,13 +536,14 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
         try {
           setVehiclePhotoProgress(`Preparing photo ${vehiclePhotos.length + index + 1} of ${max}…`);
           // Photo quality checks are advisory and must never discard a valid upload.
-          try { const quality = await inspectLoadLinkImage(source); showLoadLinkImageQuality(quality.messages); } catch {}
+          // Avoid a second full-resolution decode on mobile photo-picker return.
           const prepared = await prepareImageFileForForm(source, {
-            maxWidth: 1440, maxHeight: 1440, quality: 0.76,
+            maxWidth: 1200, maxHeight: 1200, quality: 0.72,
             namePrefix: `loadlink-vehicle-${vehiclePhotos.length + index + 1}`,
           });
           preparedFiles.push(prepared.file);
           preparedPreviews.push(prepared.previewUrl);
+          await saveVehiclePhotoDraft(draftOwnerRef.current,currentSubmissionId(),[...vehiclePhotos,...preparedFiles]);
         } catch (error) {
           failures.push(readableUploadError(error, `Photo ${index + 1} could not be prepared.`));
         }
