@@ -69,7 +69,7 @@ export default function CompleteProfilePage() {
       setNext(resolvedNext);
       const { data: userData } = await supabase.auth.getUser();
       if (!active) return;
-      if (!isAuthenticatedUser(userData.user)) { router.replace(`/login?next=${encodeURIComponent("/complete-profile")}`); return; }
+      if (!isAuthenticatedUser(userData.user)) { router.replace(`/login?next=${encodeURIComponent("/complete-profile?next="+encodeURIComponent(resolvedNext))}`); return; }
       const id = userData.user.id;
       setUserId(id);
       setEmail(userData.user.email || "");

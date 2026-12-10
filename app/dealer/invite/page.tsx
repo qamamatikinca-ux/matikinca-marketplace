@@ -1,19 +1,19 @@
 "use client";
-
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
-import { Suspense, useEffect, useState } from "react";
+import {Suspense,useState,useEffect,useRef} from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import HomeLogoLink from "@/components/HomeLogoLink";
-import LoadLinkThemeToggle from "@/components/LoadLinkThemeToggle";
-import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
-import { dealerFetch } from "@/lib/dealer/client";
-
-function InviteContent() {
-  const { darkMode, toggleTheme } = useLoadLinkTheme(); const params = useSearchParams(); const token = params.get("token") || "";
-  const [state, setState] = useState<"idle"|"busy"|"done"|"error">("idle"); const [message,setMessage]=useState("");
-  async function accept() { setState("busy"); setMessage(""); try { await dealerFetch("/api/dealer/team/accept",{method:"POST",body:JSON.stringify({token})}); setState("done"); } catch(e){ setState("error"); setMessage(e instanceof Error?e.message:"Invitation could not be accepted."); } }
-  useEffect(()=>{ if(!token){setState("error");setMessage("This Dealer invitation link is incomplete.");}},[token]);
-  return <main className={`min-h-screen ${darkMode?"bg-[#0b0b0b] text-white":"bg-[#f5f3ed] text-black"}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} sticky={false} /><div className="mx-auto max-w-xl px-4 py-16"><section className={`${darkMode?"bg-[#111]":"bg-white"} border border-current/10 p-6 sm:p-8`}><div className="text-xs font-black uppercase tracking-[.12em] opacity-45">Dealer team</div><h1 className="mt-3 text-3xl font-black tracking-[-.04em]">Accept invitation</h1>{state==="done"?<><p className="mt-4 text-sm leading-6 opacity-65">Your dealership access is active. Your Control Centre will show only the tools allowed by your role.</p><Link href="/dealer" className="mt-6 inline-flex bg-black px-5 py-3 text-sm font-black text-white dark:bg-white dark:text-black">Open Dealer</Link></>:<><p className="mt-4 text-sm leading-6 opacity-65">Sign in with the exact email address that received this invitation. The link is single-use and expires after seven days.</p>{message?<p className="mt-4 text-sm font-bold text-red-500">{message}</p>:null}<button type="button" disabled={!token||state==="busy"} onClick={accept} className="mt-6 bg-black px-5 py-3 text-sm font-black text-white disabled:opacity-40 dark:bg-white dark:text-black">{state==="busy"?"Accepting…":"Accept invitation"}</button></>}</section></div></main>;
+import {useSearchParams} from "next/navigation";
+import {useLoadLinkTheme} from "@/lib/useLoadLinkTheme";
+import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
+import {dealerFetch} from "@/lib/dealer/client";
+import {supabase} from "@/lib/supabaseClient";
+function InviteContent(){
+ const {darkMode,toggleTheme}=useLoadLinkTheme(),params=useSearchParams(),account=useLoadLinkAccount();
+ const token=params.get("token")||"",valid=/^[a-f0-9]{64}$/.test(token),destination="/dealer/invite?token="+encodeURIComponent(token);
+ const [state,setState]=useState<"idle"|"busy"|"done"|"error">("idle"),[message,setMessage]=useState("");const lock=useRef(false);
+ useEffect(()=>{setState("idle");setMessage("");},[account.user?.id,token]);
+ async function accept(){if(lock.current||!valid||!account.user)return;lock.current=true;setState("busy");setMessage("");try{const result=await dealerFetch<{ok:boolean}>("/api/dealer/team/accept",{method:"POST",body:JSON.stringify({token})});if(!result.ok)throw Error("Invitation could not be confirmed.");setState("done");}catch(e){setState("error");setMessage(e instanceof Error?e.message:"Invitation could not be accepted.");}finally{lock.current=false;}}
+ async function switchAccount(){if(lock.current)return;lock.current=true;try{const result=await supabase.auth.signOut({scope:"local"});if(result.error)throw result.error;window.location.assign("/login?next="+encodeURIComponent(destination));}catch{setMessage("Could not sign out. Try again.");}finally{lock.current=false;}}
+ return <main className={`min-h-screen ${darkMode?"bg-black text-white":"bg-[#f5f5f5] text-black"}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} sticky={false}/><section className={`mx-auto mt-8 max-w-md rounded-2xl border border-current/10 p-5 ${darkMode?"bg-[#151515]":"bg-white"}`}><p className="text-xs opacity-60">Dealership team</p><h1 className="mt-2 text-2xl font-semibold">{state==="done"?"You're on the team":"Join a dealership"}</h1>{!valid?<p className="mt-4 text-sm">This invitation is incomplete. Ask your dealership manager for a new link.</p>:!account.ready?<p role="status" className="mt-4">Checking your account…</p>:state==="done"?<><p className="mt-3 text-sm">Your role is active. Open your dealership workspace to get started.</p><Link className="mt-5 block rounded-xl bg-[#f6b800] p-3 text-center font-semibold text-black" href="/dealer" replace>Open dealership</Link></>:!account.user||account.user.is_anonymous?<><p className="mt-3 text-sm">Use the email address your manager invited. You do not need to buy a dealer package.</p><Link className="mt-5 block rounded-xl bg-[#f6b800] p-3 text-center font-semibold text-black" href={"/login?next="+encodeURIComponent(destination)}>Sign in</Link><Link className="mt-3 block rounded-xl border border-current/20 p-3 text-center text-sm font-semibold" href={"/signup?next="+encodeURIComponent(destination)}>Create an account</Link><p className="mt-3 text-xs opacity-60">After confirming your email, you will return to this invitation.</p></>:<><p className="mt-3 text-sm">Signed in as <strong>{account.user.email}</strong>. Accept only if this is the invited email address.</p><button type="button" disabled={state==="busy"} onClick={()=>void accept()} className="mt-5 w-full rounded-xl bg-[#f6b800] p-3 font-semibold text-black disabled:opacity-50">{state==="busy"?"Joining…":"Accept invitation"}</button><button type="button" disabled={state==="busy"} onClick={()=>void switchAccount()} className="mt-3 w-full rounded-xl border border-current/20 p-3 text-sm">Use a different account</button></>}{message?<p role="alert" className="mt-3 text-sm text-red-500">{message}</p>:null}</section></main>;
 }
 export default function DealerInvitePage(){return <Suspense fallback={null}><InviteContent/></Suspense>}

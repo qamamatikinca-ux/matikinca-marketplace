@@ -1,5 +1,5 @@
 export const SEARCH_STOP_WORDS = new Set([
-  "a", "an", "and", "any", "are", "available", "around", "at", "for", "find", "from", "i", "im", "in", "inside", "is", "looking", "me", "near", "need", "of", "on", "within", "please", "show", "the", "to", "want", "with",
+  "all", "every", "anything", "a", "an", "and", "any", "are", "available", "around", "at", "for", "find", "from", "i", "im", "in", "inside", "is", "looking", "me", "near", "need", "of", "on", "within", "please", "show", "the", "to", "want", "with",
 ]);
 
 const synonymGroups: string[][] = [

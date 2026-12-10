@@ -131,7 +131,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
 
   const suggestions = useMemo(() => {
     if (!query.trim()) return [];
-    return filterAndRankResults(allSearchItems, scope, query, location).slice(0, 4);
+    const results=filterAndRankResults(allSearchItems, scope, query, location);return results.slice(0,6);
   }, [allSearchItems, location, query, scope]);
 
   function launchSearch(destination?: string) {
@@ -275,7 +275,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                       </>
                     ) : (
                       <div className={`px-4 py-4 text-sm ${darkMode ? "text-white/50" : "text-black/50"}`}>
-                        No matching public result found. Try a simpler search.
+                        No exact matches yet. Keep typing or search all listings.
                       </div>
                     )}
                   </div>

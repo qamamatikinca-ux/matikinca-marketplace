@@ -8,6 +8,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import AuthLandingShell from "@/components/AuthLandingShell";
 import PasswordStrengthMeter, { passwordStrength } from "@/components/PasswordStrengthMeter";
 import TurnstileChallenge, { loadLinkTurnstileConfigured } from "@/components/TurnstileChallenge";
+import {safeNextPath} from "@/lib/auth";
 import { friendlyAuthError, strongPasswordIssue } from "@/lib/authSecurity";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import { beginLoadLinkGoogleSignIn } from "@/lib/googleSignIn";
@@ -23,6 +24,7 @@ function duplicateEmailSignal(error: unknown) {
 
 export default function SignUpPage() {
   const router = useRouter();
+  function profileDestination(){const next=safeNextPath(new URLSearchParams(window.location.search).get("next"),"/");return "/complete-profile?next="+encodeURIComponent(next); }
   const { darkMode } = useLoadLinkTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -55,7 +57,7 @@ export default function SignUpPage() {
 
     setBusy(true);
     try {
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/complete-profile")}`;
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(profileDestination())}`;
       const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
@@ -69,7 +71,7 @@ export default function SignUpPage() {
         setMessage("This email is already in use. Sign in or use Forgot password.");
         return;
       }
-      if (data.session) { router.replace("/complete-profile"); return; }
+      if (data.session) { router.replace(profileDestination()); return; }
       setSent(true);
       setResendCooldown(60);
       setMessage("Your verification email has been requested. Check your inbox and spam folder, then confirm your address to finish setting up LoadLink.");
@@ -87,7 +89,7 @@ export default function SignUpPage() {
     setBusy(true);
     setMessage("");
     try {
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/complete-profile")}`;
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(profileDestination())}`;
       const { error } = await supabase.auth.resend({
         type: "signup",
         email: email.trim().toLowerCase(),
@@ -110,7 +112,7 @@ export default function SignUpPage() {
     setBusy(true);
     setMessage("");
     try {
-      await beginLoadLinkGoogleSignIn("/complete-profile");
+      await beginLoadLinkGoogleSignIn(profileDestination());
     } catch {
       setBusy(false);
       setMessage("Google sign-up could not start. You can create an account with email, or retry Google.");
