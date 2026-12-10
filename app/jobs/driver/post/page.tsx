@@ -26,7 +26,8 @@ type VacancyInput = {
 const EMPTY:VacancyInput={title:"",company_name:"",city:"",province:"",
   employment_type:"contract",licence_code:"EC",requires_prdp:true,min_years_experience:"0",
   vehicle_type:"",pay_terms:"",starts_on:"",duration:"",description:""};
-const LICENSES=["C1","C","EC1","EC","B","EB"];
+const LICENSES=["B","EB","C1","C","EC1","EC"];
+const LICENSE_LABELS:Record<string,string>={"B":"Code B (08) — Light vehicles","EB":"Code EB — Light vehicle with trailer","C1":"Code C1 (10) — Medium goods vehicles","C":"Code C — Heavy rigid vehicles","EC1":"Code EC1 — Medium vehicle combinations","EC":"Code EC (14) — Heavy vehicle combinations"};
 function DriverVacancyForm(){
   const router=useRouter();const query=useSearchParams();const {darkMode,toggleTheme}=useLoadLinkTheme();
   const term=query.get("term")==="contract"?"contract":"job";
@@ -92,8 +93,8 @@ function DriverVacancyForm(){
         </div>:step===2?<div className="grid gap-4">
           <h2 className="text-xl font-black">Driver qualifications</h2>
           <label className="block text-xs font-bold">Required driving licence<select className={input} value={form.licence_code} onChange={e=>update("licence_code",e.target.value)}>
-            {LICENSES.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
-          <label className="flex items-center gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" checked={form.requires_prdp} onChange={e=>update("requires_prdp",e.target.checked)}/>PrDP required for this role</label>
+            {LICENSES.map(x=><option key={x} value={x}>{LICENSE_LABELS[x]}</option>)}</select></label>
+          <label className="flex items-center gap-3 rounded-xl border border-current/15 p-3 text-sm font-semibold"><input type="checkbox" checked={form.requires_prdp} onChange={e=>update("requires_prdp",e.target.checked)}/>Professional Driving Permit (PrDP) required</label>
           {field("Minimum years of experience","min_years_experience","3","number")}
           <label className="block text-xs font-bold">Vehicle type or configuration<PostingSelect value={form.vehicle_type} onChange={value=>update("vehicle_type",value)} options={VEHICLE_OPTIONS} className={input}/></label>
           <p className="text-xs opacity-65">Driver credentials are reviewed through existing LoadLink Driver Profiles. Uploading a document does not automatically verify it.</p>

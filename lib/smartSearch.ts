@@ -9,6 +9,11 @@ const synonymGroups: string[][] = [
   ["driver", "drivers", "ownerdriver", "owner-driver"],
   ["dealer", "dealership", "dealerships", "showroom"],
   ["hire", "rental", "rent"],
+  ["tautliner","curtainsider","curtain-side"],
+  ["reefer","refrigerated","fridge"],
+  ["bakkie","pickup"],
+  ["automatic","auto"],
+  ["lorry","truck"],
   // Place names must not be synonyms of other cities in the same province.
   // Province-level matching is handled by the location parser, not token expansion.
 ];
@@ -26,6 +31,7 @@ const SEARCH_TERM_CORRECTIONS: Record<string, string> = {
   superlik: "superlink",
   tautlner: "tautliner",
   refridgerated: "refrigerated",
+  mercades:"mercedes",scannia:"scania",volovo:"volvo",tautliner:"tautliner",freightliner:"freightliner",tippers:"tipper",flatbeds:"flatbed",licence:"license",pdp:"prdp",
   joburg: "johannesburg",
   jozi: "johannesburg",
 };

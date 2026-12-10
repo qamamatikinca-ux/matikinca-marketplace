@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const PUBLIC_FIELDS = [
-  "id","title","city","vehicle_group","rate","posted_by","contact_number","whatsapp_number","poster_photo","description","photos","sponsored","package_type","created_at","view_count","last_viewed_at","user_id","listing_kind","status","lifecycle_status","work_starts_at","moderation_status","expires_at","stock_status","dealership_id","boost_expires_at","display_tier","availability_confirmed_at","completion_score","dealer_stock_number",
+  "id","title","city","vehicle_group","rate","posted_by","contact_number","whatsapp_number","poster_photo","description","photos","sponsored","package_type","created_at","view_count","last_viewed_at","user_id","listing_kind","status","lifecycle_status","work_starts_at","moderation_status","expires_at","stock_status","dealership_id","boost_expires_at","display_tier","availability_confirmed_at","completion_score","dealer_stock_number","province","price_amount","price_type","vehicle_type","vehicle_year","brand","model","body_type","transmission","fuel_type","axle_configuration","odometer_km","gvm_kg","payload_kg","condition","load_type","required_equipment","rate_amount","rate_unit","route_start","route_end","work_ends_at","recurrence_type",
 ].join(",");
 
 type DealerMeta = {

@@ -1,5 +1,6 @@
 "use client";
 
+import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import RequireAuthLink from "@/components/RequireAuthLink";
 import SmartSearchIcon from "@/components/SmartSearchIcon";
 import { rememberSearchInterest } from "@/lib/searchInterests";
@@ -57,15 +58,8 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
     // the slowest of three independent data sources.
     const controller = new AbortController();
     const requests = [
-      fetch("/api/job-listings", { cache: "no-store", signal: controller.signal })
-        .then((response) => {
-          if (!response.ok) throw new Error("Listings unavailable");
-          return response.json();
-        })
-        .then((data) => {
-          if (active) setLiveListings(((data.rows || []) as ListingSearchRow[]).filter(isCurrentListing));
-        }),
-      fetch("/api/phase2/public-drivers?limit=50&offset=0", { cache: "no-store", signal: controller.signal })
+      loadPublicActivityCatalog().then(data=>{if(active)setLiveListings((data as ListingSearchRow[]).filter(isCurrentListing));}),
+      fetch("/api/phase2/public-drivers?limit=50&offset=0", { cache: "default", signal: controller.signal })
         .then((response) => {
           if (!response.ok) throw new Error("Drivers unavailable");
           return response.json();
@@ -75,11 +69,9 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
         }),
       (isSupabaseConfigured
         ? supabase
-            .from("dealership_profiles")
-            .select("id,slug,name,short_bio,business_description,physical_location,province,verification_status,is_public")
-            .eq("verification_status", "approved")
-            .eq("is_public", true)
-            .order("updated_at", { ascending: false })
+            .from("public_dealership_profiles")
+            .select("id,slug,name,short_bio,business_description,physical_location")
+            .order("created_at", { ascending: false })
             .limit(40)
         : Promise.resolve({ data: [], error: null }))
         .then((result) => {
