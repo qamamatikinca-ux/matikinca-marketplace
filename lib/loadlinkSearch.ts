@@ -170,7 +170,8 @@ export function scoreSearchResult(item: SearchResult, query: string, location = 
   const priceCap=query.match(/(?:under|below|less than|max(?:imum)?|up to)\s*(?:R\s*)?([\d ,.]+)\s*(k|m|million|thousand)?\b/i);
   if(item.scope==="asset"&&priceCap){const n=Number(priceCap[1].replace(/[ ,]/g,""));const mult=/^(m|million)$/i.test(priceCap[2]||"")?1e6:/^(k|thousand)$/i.test(priceCap[2]||"")?1000:1;if(Number.isFinite(n)&&(item.price===undefined||item.price>n*mult))return -1;}
   if (location.trim() && item.scope !== "page" && !matchesSouthAfricanLocation(item.location || item.meta, location)) return -1;
-  const combined = normaliseSearch(query).replace(/\b(please|can you|could you|show me|find me|looking for|i need|i want|search for|near me|browse|available)\b/g, " ").replace(/\s+/g, " ").trim();
+  const queryWithoutPrice=priceCap?query.replace(priceCap[0]," "):query;
+  const combined = normaliseSearch(queryWithoutPrice).replace(/\b(please|can you|could you|show me|find me|looking for|i need|i want|search for|near me|browse|available)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!combined) return item.priority + (location.trim() ? 18 : 0);
   const tokens = searchTokens(combined);
   const searchable = normaliseSearch(`${item.label} ${item.meta} ${item.searchable}`);
