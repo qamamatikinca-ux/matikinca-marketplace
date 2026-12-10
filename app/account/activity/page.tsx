@@ -1,5 +1,6 @@
 "use client";
 
+import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 
 import { useEffect, useMemo, useState } from "react";
@@ -24,7 +25,8 @@ function money(cents: number, currency = "ZAR") {
   return new Intl.NumberFormat("en-ZA", { style: "currency", currency }).format((Number(cents) || 0) / 100);
 }
 
-export default function AccountActivityPage() {
+export default function AccountActivityPage(){const account=useLoadLinkAccount();if(!account.ready)return <div className="p-6" role="status">Checking your account…</div>;return <AccountActivityContent key={account.user?.id||"signed-out"}/>;}
+function AccountActivityContent() {
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,6 +35,7 @@ export default function AccountActivityPage() {
   const [billing, setBilling] = useState<BillingRow[]>([]);
   const [deviceId, setDeviceId] = useState("");
   const [signingOutOthers, setSigningOutOthers] = useState(false);
+  const [showAllDevices,setShowAllDevices]=useState(false);
   const [notice, setNotice] = useState("");
 
   const page = darkMode ? "bg-black text-white" : "bg-[#f4efe3] text-black";
@@ -120,32 +123,32 @@ export default function AccountActivityPage() {
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
 
       <section className="mx-auto max-w-6xl px-4 pb-20 pt-7 md:px-7 md:pt-11">
-        <div><p className="text-xs font-black opacity-55">Account</p><h1 className="mt-2 text-4xl font-black tracking-[-.055em] md:text-6xl">Activity & access</h1><p className={`mt-3 max-w-2xl text-sm font-semibold leading-6 md:text-base ${muted}`}>A clear record of account access, recent devices and LoadLink payments. Private to your signed-in account.</p></div>
+        <div><p className="text-xs font-black opacity-55">Account</p><h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-4xl">Activity & access</h1><p className={`mt-3 max-w-2xl text-sm font-semibold leading-6 md:text-base ${muted}`}>Manage your devices and account history.</p></div>
 
         {error ? <div className="mt-5 rounded-2xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs font-bold text-red-500">{error}</div> : null}
         {notice ? <div className="mt-5 rounded-2xl border border-[#f6b800]/30 bg-[#f6b800]/10 px-4 py-3 text-xs font-bold text-[#b88900]">{notice}</div> : null}
 
         <div className="mt-7 grid gap-4 md:grid-cols-[1.05fr_.95fr]">
-          <section className={`overflow-hidden rounded-[28px] border ${card}`}>
-            <div className={`flex items-start justify-between gap-4 border-b p-5 ${darkMode ? "border-white/10" : "border-black/10"}`}>
-              <div><p className="text-xs font-black opacity-50">Devices</p><h2 className="mt-1 text-2xl font-black tracking-[-.035em]">Recent signed-in devices</h2><p className={`mt-1 text-xs font-semibold leading-5 ${muted}`}>Devices that recently accessed this LoadLink account.</p></div>
+          <section className={`overflow-hidden rounded-xl border ${card}`}>
+            <div className={`flex flex-wrap items-center justify-between gap-2 border-b p-4 ${darkMode ? "border-white/10" : "border-black/10"}`}>
+              <div><h2 className="text-base font-semibold">Your devices</h2></div>
               <button type="button" onClick={() => void signOutOtherDevices()} disabled={signingOutOthers || loading || !hasOtherDevices} className={`min-h-10 shrink-0 rounded-xl border px-3 text-[10px] font-black disabled:opacity-40 ${darkMode ? "border-white/12" : "border-black/10"}`}>{signingOutOthers ? "Signing out…" : "Sign out others"}</button>
             </div>
-            {loading ? <LoadingRows darkMode={darkMode} /> : devices.length ? <div className="divide-y divide-current/10">{devices.map((device) => { const current = device.device_id === deviceId; return <div key={device.id} className="flex items-center gap-4 p-4 md:p-5"><span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${current ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><DeviceIcon /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-black">{device.label || "LoadLink device"}</p>{current ? <span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[8px] font-black uppercase text-emerald-500">This device</span> : null}</div><p className={`mt-1 text-[10px] font-semibold ${muted}`}>Last seen {dateTime(device.last_seen)}</p></div></div>; })}</div> : <Empty copy="No device history yet. This screen will populate as you use LoadLink." muted={muted} />}
+            {loading ? <LoadingRows darkMode={darkMode} /> : devices.length ? <div className="divide-y divide-current/10">{(showAllDevices?devices:devices.slice(0,3)).map((device) => { const current = device.device_id === deviceId; return <div key={device.id} className="flex items-center gap-4 p-4 md:p-5"><span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${current ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><DeviceIcon /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-black">{device.label || "LoadLink device"}</p>{current ? <span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[8px] font-black uppercase text-emerald-500">This device</span> : null}</div><p className={`mt-1 text-[10px] font-semibold ${muted}`}>Last seen {dateTime(device.last_seen)}</p></div></div>; })}{devices.length>3?<button type="button" onClick={()=>setShowAllDevices(v=>!v)} className="w-full p-3 text-sm font-medium">{showAllDevices?"Show fewer devices":`View all ${devices.length} devices`}</button>:null}</div> : <Empty copy="No device history yet." muted={muted} />}
           </section>
 
-          <section className={`overflow-hidden rounded-[28px] border ${card}`}>
+          <section className={`overflow-hidden rounded-xl border ${card}`}>
             <div className={`border-b p-5 ${darkMode ? "border-white/10" : "border-black/10"}`}><p className="text-xs font-black opacity-50">Login history</p><h2 className="mt-1 text-2xl font-black tracking-[-.035em]">Recent access</h2></div>
             {loading ? <LoadingRows darkMode={darkMode} /> : loginEvents.length ? <div className="divide-y divide-current/10">{loginEvents.slice(0, 10).map((event) => <div key={event.id} className="flex items-center gap-3 p-4"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black text-[#f6b800]"><LoginIcon /></span><div className="min-w-0"><p className="truncate text-xs font-black">{String(event.metadata?.label || "LoadLink sign-in")}</p><p className={`mt-1 text-[10px] font-semibold ${muted}`}>{dateTime(event.created_at)}</p></div></div>)}</div> : <Empty copy="No recent login records yet." muted={muted} />}
           </section>
         </div>
 
-        <section className={`mt-4 overflow-hidden rounded-[28px] border ${card}`}>
+        <section className={`mt-4 overflow-hidden rounded-xl border ${card}`}>
           <div className={`border-b p-5 ${darkMode ? "border-white/10" : "border-black/10"}`}><p className="text-xs font-black opacity-50">Payments</p><h2 className="mt-1 text-2xl font-black tracking-[-.035em]">Billing activity</h2><p className={`mt-1 text-xs font-semibold ${muted}`}>Package and listing-payment records associated with your account.</p></div>
           {loading ? <LoadingRows darkMode={darkMode} /> : billing.length ? <div className="divide-y divide-current/10">{billing.map((row) => <div key={row.id} className="grid gap-2 p-4 md:grid-cols-[1fr_auto_auto] md:items-center md:p-5"><div><p className="text-sm font-black capitalize">{row.item_type.replaceAll("_", " ")}{row.item_code ? ` · ${row.item_code}` : ""}</p><p className={`mt-1 text-[10px] font-semibold ${muted}`}>{row.reference || "No reference"} · {dateTime(row.created_at)}</p></div><strong className="text-sm">{money(row.amount_cents, row.currency || "ZAR")}</strong><span className={`w-fit rounded-full px-2.5 py-1 text-[8px] font-black uppercase ${row.status === "paid" ? "bg-emerald-500/12 text-emerald-500" : row.status === "failed" ? "bg-red-500/12 text-red-500" : "bg-[#f6b800]/15 text-[#b88900]"}`}>{row.status}</span></div>)}</div> : <Empty copy="No billing activity yet." muted={muted} />}
         </section>
 
-        {otherEvents.length ? <section className={`mt-4 overflow-hidden rounded-[28px] border ${card}`}><div className={`border-b p-5 ${darkMode ? "border-white/10" : "border-black/10"}`}><p className="text-xs font-black opacity-50">Account trail</p><h2 className="mt-1 text-2xl font-black tracking-[-.035em]">Other recent activity</h2></div><div className="grid gap-2 p-4 sm:grid-cols-2 md:p-5">{otherEvents.map((event) => <div key={event.id} className={`rounded-2xl border p-4 ${darkMode ? "border-white/8 bg-white/[.025]" : "border-black/8 bg-[#faf9f5]"}`}><p className="text-xs font-black capitalize">{event.activity_type.replaceAll("_", " ")}</p><p className={`mt-1 text-[10px] font-semibold ${muted}`}>{dateTime(event.created_at)}</p></div>)}</div></section> : null}
+        {otherEvents.length ? <section className={`mt-4 overflow-hidden rounded-xl border ${card}`}><div className={`border-b p-5 ${darkMode ? "border-white/10" : "border-black/10"}`}><p className="text-xs font-black opacity-50">Account trail</p><h2 className="mt-1 text-2xl font-black tracking-[-.035em]">Other recent activity</h2></div><div className="grid gap-2 p-4 sm:grid-cols-2 md:p-5">{otherEvents.map((event) => <div key={event.id} className={`rounded-2xl border p-4 ${darkMode ? "border-white/8 bg-white/[.025]" : "border-black/8 bg-[#faf9f5]"}`}><p className="text-xs font-black capitalize">{event.activity_type.replaceAll("_", " ")}</p><p className={`mt-1 text-[10px] font-semibold ${muted}`}>{dateTime(event.created_at)}</p></div>)}</div></section> : null}
       </section>
     </main>
   );

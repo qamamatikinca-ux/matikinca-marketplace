@@ -15,13 +15,14 @@ export type ListingSearchRow = {
   status?: string | null;
   moderation_status?: string | null;
   expires_at?: string | null;
+  lifecycle_status?:string|null;stock_status?:string|null;province?:string|null;price_amount?:number|null;price_type?:string|null;vehicle_type?:string|null;vehicle_year?:number|null;brand?:string|null;model?:string|null;body_type?:string|null;transmission?:string|null;fuel_type?:string|null;axle_configuration?:string|null;odometer_km?:number|null;gvm_kg?:number|null;payload_kg?:number|null;condition?:string|null;load_type?:string|null;required_equipment?:string[]|string|null;rate_amount?:number|null;rate_unit?:string|null;route_start?:string|null;route_end?:string|null;work_starts_at?:string|null;work_ends_at?:string|null;recurrence_type?:string|null;
 };
 
 export type DriverVacancySearchRow={id:string;listing_term:string;title:string;company_name:string;city:string;province:string;employment_type:string;licence_code:string;requires_prdp:boolean;vehicle_type:string;pay_terms:string;description:string};
 export function driverVacancyToSearchResult(v:DriverVacancySearchRow):SearchResult{const scope=v.listing_term==="contract"?"contract":"job";const aliases=v.licence_code==="EC"?"Code 14":v.licence_code==="C"||v.licence_code==="C1"?"Code 10":"";return {id:`driver-vacancy-${v.id}`,label:v.title,meta:[v.company_name,v.city,v.province,v.pay_terms].filter(Boolean).join(" · "),href:`/jobs/driver/${v.id}`,searchable:`driver vacancy ${v.title} ${v.company_name} ${v.city} ${v.province} ${v.employment_type} ${v.licence_code} ${aliases} ${v.requires_prdp?"PrDP":""} ${v.vehicle_type} ${v.description}`,scope,priority:125,location:v.city||v.province};}
 export type DriverSearchRow = { id: string; full_name?: string | null; headline?: string | null; city?: string | null; province?: string | null; licence_code?: string | null; vehicle_types?: string[] | null; years_experience?: number | null; availability?: string | null };
 export type DealerSearchRow = { id: string; slug?: string | null; name?: string | null; short_bio?: string | null; business_description?: string | null; physical_location?: string | null; province?: string | null; verification_status?: string | null; is_public?: boolean | null };
-export type SearchResult = { id: string; label: string; meta: string; href: string; searchable: string; scope: SearchScope; priority: number; location?: string };
+export type SearchResult = { id: string; label: string; meta: string; href: string; searchable: string; scope: SearchScope; priority: number; location?: string; price?:number; year?:number; mileage?:number };
 
 export const searchScopes: { label: string; value: SearchScope }[] = [
   { label: "All", value: "all" }, { label: "Jobs", value: "job" }, { label: "Contracts", value: "contract" }, { label: "Vehicles", value: "asset" }, { label: "Drivers", value: "driver" }, { label: "Dealerships", value: "dealer" },
@@ -125,6 +126,8 @@ export function listingScope(item: ListingSearchRow): "job" | "contract" | "asse
 
 export function isCurrentListing(item: ListingSearchRow) {
   if (item.status && item.status !== "active") return false;
+  if(item.lifecycle_status&&item.lifecycle_status!=="live")return false;
+  if(["sold","removed","unavailable"].includes(item.stock_status||""))return false;
   if (item.moderation_status && item.moderation_status !== "approved") return false;
   if (item.expires_at) { const expiry = new Date(item.expires_at).getTime(); if (Number.isFinite(expiry) && expiry <= Date.now()) return false; }
   return true;
@@ -142,9 +145,10 @@ export function listingToSearchResult(item: ListingSearchRow): SearchResult {
   return {
     id: `listing-${item.id}`,
     label: title,
-    meta: `${scopeLabel(scope)} · ${city}`,
+    meta: [scopeLabel(scope),city,item.brand,item.model,item.vehicle_year,item.rate].filter(Boolean).join(" · "),
+    price:item.price_amount??undefined,year:item.vehicle_year??undefined,mileage:item.odometer_km??undefined,
     href,
-    searchable: `${title} ${locationSearchTerms(city)} ${item.vehicle_group || ""} ${item.rate || ""} ${item.posted_by || ""} ${item.description || ""}`,
+    searchable: `${title} ${locationSearchTerms(city)} ${item.vehicle_group || ""} ${item.rate || ""} ${item.posted_by || ""} ${item.description || ""} ${[item.province,item.vehicle_type,item.brand,item.model,item.vehicle_year,item.body_type,item.transmission,item.fuel_type,item.axle_configuration,item.odometer_km,item.gvm_kg,item.payload_kg,item.condition,item.load_type,item.required_equipment,item.rate_amount,item.rate_unit,item.route_start,item.route_end,item.recurrence_type,item.price_type].filter(v=>v!==null&&v!==undefined).join(" ")}`,
     location: city,
     scope,
     priority: 150,
@@ -163,6 +167,8 @@ export function dealerToSearchResult(dealer: DealerSearchRow): SearchResult {
 }
 
 export function scoreSearchResult(item: SearchResult, query: string, location = "") {
+  const priceCap=query.match(/(?:under|below|less than|max(?:imum)?|up to)\s*(?:R\s*)?([\d ,.]+)\s*(k|m|million|thousand)?\b/i);
+  if(item.scope==="asset"&&priceCap){const n=Number(priceCap[1].replace(/[ ,]/g,""));const mult=/^(m|million)$/i.test(priceCap[2]||"")?1e6:/^(k|thousand)$/i.test(priceCap[2]||"")?1000:1;if(Number.isFinite(n)&&(item.price===undefined||item.price>n*mult))return -1;}
   if (location.trim() && item.scope !== "page" && !matchesSouthAfricanLocation(item.location || item.meta, location)) return -1;
   const combined = normaliseSearch(query).replace(/\b(please|can you|could you|show me|find me|looking for|i need|i want|search for|near me|browse|available)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!combined) return item.priority + (location.trim() ? 18 : 0);
@@ -175,7 +181,7 @@ export function scoreSearchResult(item: SearchResult, query: string, location = 
   const equipmentMatch = aliases.length > 0 && aliases.some(term => searchable.includes(term));
   if (aliases.length && ["asset", "job", "contract"].includes(item.scope) && !equipmentMatch) return -1;
   if (/\btrucks?\b/.test(combined) && item.scope === "asset" && /\btrailers?\b/.test(normaliseSearch(item.label)) && !/\btrucks?\b/.test(normaliseSearch(item.label))) return -1;
-  if (meaningful.length && !flexibleMatch(searchable, meaningful.join(" ")) && matches === 0 && !equipmentMatch) return -1;
+  if (meaningful.length && !flexibleMatch(searchable, meaningful.join(" ")) && !equipmentMatch) return -1;
 
   let score = item.priority + matches * 22 + (equipmentMatch ? 95 : 0);
   const cleanLabel = normaliseSearch(item.label);

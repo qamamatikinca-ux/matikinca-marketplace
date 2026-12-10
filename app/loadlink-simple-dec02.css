@@ -70,3 +70,10 @@ html[data-loadlink-theme=dark] .ll-choice-panel{background:#161616!important;col
 [data-loadlink-linkbot=true] .ll-linkbot-panel{background:#fff!important;opacity:1!important;backdrop-filter:none!important;filter:none!important}
 html[data-loadlink-theme=dark] [data-loadlink-linkbot=true] .ll-linkbot-panel{background:#151515!important}
 .ll-linkbot-status{font-size:12px!important;color:inherit!important;opacity:1!important}.ll-typing-dot{display:block!important;width:6px!important;height:6px!important;background:#f29a23!important;border-radius:50%!important}
+
+html body>[data-loadlink-linkbot=true]{isolation:isolate!important;background:#000d!important;opacity:1!important;backdrop-filter:none!important;z-index:2147483645!important}
+html body>[data-loadlink-linkbot=true]>section.ll-linkbot-panel[role=dialog]{background:#fff!important;background-color:#fff!important;opacity:1!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;isolation:isolate!important}
+html[data-loadlink-theme=dark] body>[data-loadlink-linkbot=true]>section.ll-linkbot-panel[role=dialog]{background:#141414!important;color:white!important}
+html body>[data-loadlink-linkbot=true] .ll-bot-action{display:block!important;opacity:1!important;visibility:visible!important}
+.ll-workbench-home .ll-workbench-task{margin-top:14px!important;padding-top:8px!important;padding-bottom:8px!important}
+.ll-workbench-home .ll-workbench-section-head{margin-bottom:8px!important}
