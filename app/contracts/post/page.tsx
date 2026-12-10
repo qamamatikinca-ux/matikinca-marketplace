@@ -91,7 +91,7 @@ export default function PostContractPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (auth.user) {
         requestId.current = localStorage.getItem(`${DRAFT}:request:${auth.user.id}`) || createSafeRandomId();
-        photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"contract:"+requestId.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}setPreviews(restored.map(file=>URL.createObjectURL(file)))}});
+        photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"contract:"+requestId.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}
         localStorage.setItem(`${DRAFT}:request:${auth.user.id}`, requestId.current);
         const profile = await supabase.from("profiles").select("full_name,company_name,phone").eq("id", auth.user.id).maybeSingle();
         const defaultCompany = String(profile.data?.company_name || "");

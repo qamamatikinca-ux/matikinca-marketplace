@@ -120,7 +120,7 @@ export default function ListJobPage() {
         setContact(phone);
         const submissionKey = `${submissionKeyPrefix}:${auth.user.id}`;
         submission.current = localStorage.getItem(submissionKey) || createSafeRandomId();
-        photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"job:"+submission.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}setPreviews(restored.map(file=>URL.createObjectURL(file)))}});
+        photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"job:"+submission.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}
         localStorage.setItem(submissionKey, submission.current);
         const draft = localStorage.getItem(`${draftVersion}:${auth.user.id}`);
         if (draft) {
