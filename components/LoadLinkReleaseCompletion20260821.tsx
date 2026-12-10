@@ -135,7 +135,7 @@ export default function LoadLinkReleaseCompletion20260821() {
   },[modalOpen,closeReview]);
 
   useEffect(() => {
-    if (!path || !isRelevantPath(path)) return;
+    if (!path || !isRelevantPath(path) || /^\/(jobs\/list|contracts\/post)(?:\/|$)/.test(path)) return;
     let active = true;
 
     async function loadMarketplaceData() {
@@ -262,7 +262,7 @@ export default function LoadLinkReleaseCompletion20260821() {
     }
 
     const ensureHost = (container: HTMLElement, kind: "listing" | "driver", id: string, compact: boolean) => {
-      if (!id) return;
+      if (!id || container.closest("[data-loadlink-compact-activity],[data-loadlink-promoted-card]")) return;
       let host = Array.from(container.children).find((child) => (child as HTMLElement).dataset?.llAccountReviewHost === "true") as HTMLElement | undefined;
       if (!host) {
         host = document.createElement("div");
@@ -280,7 +280,7 @@ export default function LoadLinkReleaseCompletion20260821() {
     });
 
     document.querySelectorAll<HTMLElement>("article").forEach((article) => {
-      if (article.id.startsWith("job-")) return;
+      if (article.id.startsWith("job-") || article.hasAttribute("data-loadlink-compact-activity")) return;
       const link = article.querySelector<HTMLAnchorElement>('a[href*="/listing/"]');
       const id = listingIdFromHref(link?.getAttribute("href") || "");
       if (id && listingMap[id]) ensureHost(article, "listing", id, false);
@@ -303,7 +303,7 @@ export default function LoadLinkReleaseCompletion20260821() {
       });
     }
 
-    const next = Array.from(document.querySelectorAll<HTMLElement>('[data-ll-account-review-host="true"]')).map((host) => ({
+    const next = Array.from(document.querySelectorAll<HTMLElement>('[data-ll-account-review-host="true"]')).filter(host=>!host.closest("[data-loadlink-compact-activity],[data-loadlink-promoted-card]")).map((host) => ({
       host,
       kind: (host.dataset.llAccountKind === "driver" ? "driver" : "listing") as "listing" | "driver",
       id: host.dataset.llAccountId || "",
