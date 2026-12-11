@@ -1384,7 +1384,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentTh
     try {
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Please sign in to send your application.");
-      if(draft.account_id!==user.id){clearPendingApplication(draft.listing_id);setPendingApplication(null);throw new Error("This application belongs to a different account.");}
+      if(draft.account_id!==user.id){setPendingApplication(null);throw new Error("This application belongs to a different account.");}
       const identity=await getMyIdentityAccess();if(!identityLevelReady(identity,"full")){setApplicationIdentityNeeded(identity);return;}setApplicationIdentityNeeded(null);
       const result = await supabase.rpc("send_listing_guest_application", {
         p_thread_id: selectedConversation.id,
@@ -1394,7 +1394,8 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentTh
       if (result.error) throw result.error;
       // The confirmed database id is enough to display the structured preview
       // immediately, even if a slower inbox poll is already in flight.
-      const sentId = String(result.data || "");
+      const sentId = typeof result.data === "string" ? result.data : "";
+      if (!sentId) throw new Error("The application was not confirmed by the server. Your draft is saved; please retry.");
       if (sentId) {
         setMessages(previous => previous.some(message => message.id === sentId)
           ? previous : [...previous, {
@@ -1404,7 +1405,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentTh
             message_kind: "application", structured_payload: draft,
           }]);
       }
-      clearPendingApplication(draft.listing_id);
+      clearPendingApplication(draft.listing_id,user.id);
       setPendingApplication(null);
       const current = new URL(window.location.href);
       current.searchParams.delete("application");
@@ -1421,7 +1422,7 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentTh
   }
 
   function discardApplicationPreview() {
-    if (pendingApplication) clearPendingApplication(pendingApplication.listing_id);
+    if (pendingApplication) clearPendingApplication(pendingApplication.listing_id,pendingApplication.account_id);
     setPendingApplication(null);
     const current = new URL(window.location.href);
     current.searchParams.delete("application");
