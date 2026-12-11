@@ -27,8 +27,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify mobile photo recovery and face scan regressions
-        run: node --test tests/reliable-mobile-vehicle-face-uploads-review-20261127.test.cjs
+      - name: Run complete marketplace regression suite
+        run: npm test
+
+      - name: TypeScript verification
+        run: npx tsc --noEmit
 
       - name: Build
         env:
