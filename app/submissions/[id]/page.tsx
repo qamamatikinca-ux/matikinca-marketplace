@@ -25,7 +25,7 @@ export default function SubmissionReceipt(){
  useEffect(()=>{let active=true;setLoading(true);setRow(null);setDocs(null);setError("");
  void(async()=>{try{
   const {data:{user},error:authError}=await supabase.auth.getUser();if(authError||!isAuthenticatedUser(user)){window.location.replace(loginHref("/submissions/"+encodeURIComponent(id)));return;}
-  const {data,error}=await supabase.from("job_listings").select("id,title,listing_kind,city,province,vehicle_group,rate,description,posted_by,contact_number,whatsapp_number,vehicle_year,brand,model,body_type,transmission,fuel_type,odometer_km,condition,service_history,previous_owners,route_start,route_end,route_distance_km,load_type,required_equipment,payment_terms,work_starts_at,work_ends_at,photos,created_at,status,moderation_status,moderation_notes,expires_at,stock_status").eq("id",id).eq("user_id",user.id).maybeSingle();
+  const {data,error}=await supabase.from("job_listings").select("id,title,listing_kind,city,province,vehicle_group,rate,description,posted_by,contact_number,whatsapp_number,vehicle_year,brand,model,body_type,transmission,fuel_type,odometer_km,condition,service_history,previous_owners,route_start,route_end,route_distance_km,load_type,required_equipment,payment_terms,work_starts_at,work_ends_at,photos,created_at,status,lifecycle_status,moderation_status,moderation_notes,expires_at,stock_status").eq("id",id).eq("user_id",user.id).maybeSingle();
   if(error||!data)throw Error("This submission is not available to your account.");
   if(!active)return;setRow(data as Row);
   if(["vehicle","asset","truck_sale","vehicle_listing"].includes(String(data.listing_kind))){
@@ -34,7 +34,7 @@ export default function SubmissionReceipt(){
     if(active&&!t.error&&t.data)setRow({...data,...t.data});
   }
  }catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load your submission.");}finally{if(active)setLoading(false);}})();return()=>{active=false};},[id]);
- const isPublic=row?.moderation_status==="approved"&&row?.status==="active"&&row?.stock_status!=="removed"&&(!row?.expires_at||new Date(String(row.expires_at)).getTime()>Date.now())&&(!docs||docs.status==="verified");
+ const isPublic=row?.moderation_status==="approved"&&row?.status==="active"&&row?.lifecycle_status==="live"&&(!row?.stock_status||["available","reserved"].includes(String(row.stock_status)))&&(!row?.expires_at||new Date(String(row.expires_at)).getTime()>Date.now())&&(!docs||docs.status==="verified");
  async function share(){setNotice("");if(!isPublic){setNotice("This post is private until the required checks are complete. We will notify you when sharing is available.");return;}const {data,error}=await supabase.rpc("loadlink_listing_public_state",{p_listing_id:id});const current=Array.isArray(data)?data[0]:data;if(error||current?.state!=="active"){setNotice("This post is not currently available to share.");return;}const url=window.location.origin+"/listing/"+encodeURIComponent(id);try{if(navigator.share)await navigator.share({title:String(row?.title||"LoadLink listing"),url});else{await navigator.clipboard.writeText(url);setNotice("Link copied.");}}catch{setNotice("Could not share this post. Try again.");}}
  const reviewLabel=isPublic?"Published":row?.moderation_status==="rejected"?"Changes required":row?.moderation_status==="approved"?"Not publicly available":"Awaiting review";
  const surface=darkMode?"border-white/12 bg-[#101010]":"border-black/10 bg-white";
