@@ -15,8 +15,8 @@ test("followed dealership updates remain an unboxed row without an unwanted head
 
 test("public showroom keeps existing lower reviews and hours while rejecting duplicates", () => {
   const room = read("components/dealer/PublicDealershipInstagramShowroom.tsx");
-  assert.match(room, />Trading times<\/h2>/);
-  assert.match(room, /id="reviews"/);
+  assert.match(room, />Opening hours<\/h2>/);
+  assert.match(room, /id="reviews"/);assert.match(room,/loadlink_public_dealer_reviews/);assert.match(room,/Hours unavailable/);
   assert.match(room, /title !== "showroom hours" && title !== "customer reviews"/);
   assert.match(room, />About this dealership<\/h2>/);
 });
