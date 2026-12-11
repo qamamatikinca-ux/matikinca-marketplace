@@ -31,7 +31,10 @@ test("Social links use local official-colour assets on theme-aware surfaces", ()
 });
 test("LinkBot accepts its model credential only from the server environment", () => {
   const route = source("app/api/linkbot/route.ts");
-  assert.match(route, /const gatewayToken = process\.env\.VERCEL_OIDC_TOKEN/);
+  assert.match(route, /const key = process\.env\.OPENAI_API_KEY/);
+  assert.match(route, /const gatewayToken = process\.env\.AI_GATEWAY_API_KEY \|\| process\.env\.VERCEL_OIDC_TOKEN \|\| ""/);
+  assert.match(route, /Authorization:`Bearer \$\{key \|\| gatewayToken\}`/);
+  assert.doesNotMatch(route, /(?:body|request)\.(?:apiKey|gatewayToken|token|credential)/);
   assert.doesNotMatch(route, /request\.headers\.get\("x-vercel-oidc-token"\)/);
 });
 test("Above-the-fold search banners prioritize responsive image delivery", () => {
