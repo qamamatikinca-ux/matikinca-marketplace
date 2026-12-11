@@ -47,7 +47,6 @@ type MyListing = {
   created_at: string | null;
   view_count: number | null;
   last_viewed_at: string | null;
-  owner_key: string;
   user_id: string | null;
   status?: ListingStatus | "paused" | null;
   moderation_status?: ModerationStatus | null;
@@ -146,7 +145,7 @@ export default function MyPostsPage() {
       const results: MyListing[] = [];
       const byUser = await supabase
         .from("job_listings")
-        .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,owner_key,user_id,status,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at,lifecycle_status")
+        .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,user_id,status,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at,lifecycle_status")
         .eq("user_id", currentUserId)
         .order("created_at", { ascending: false });
 
@@ -154,7 +153,7 @@ export default function MyPostsPage() {
       else if (/status|column|schema cache/i.test(byUser.error.message)) {
         const fallback = await supabase
           .from("job_listings")
-          .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,owner_key,user_id,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at,lifecycle_status")
+          .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,user_id,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at,lifecycle_status")
           .eq("user_id", currentUserId)
           .order("created_at", { ascending: false });
         if (fallback.error) throw fallback.error;
