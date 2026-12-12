@@ -91,9 +91,10 @@ export default function PostContractPage() {
       }
       const { data: auth } = await supabase.auth.getUser();
       if (auth.user) {
-        requestId.current = localStorage.getItem(`${DRAFT}:request:${auth.user.id}`) || createSafeRandomId();
+        requestId.current = createSafeRandomId();
+        try { requestId.current = localStorage.getItem(`${DRAFT}:request:${auth.user.id}`) || requestId.current; } catch {}
         photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"contract:"+requestId.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}
-        localStorage.setItem(`${DRAFT}:request:${auth.user.id}`, requestId.current);
+        try { localStorage.setItem(`${DRAFT}:request:${auth.user.id}`, requestId.current); } catch {}
         const profile = await supabase.from("profiles").select("full_name,company_name,phone").eq("id", auth.user.id).maybeSingle();
         const defaultCompany = String(profile.data?.company_name || "");
         const defaultName = String(profile.data?.full_name || auth.user.user_metadata?.full_name || "");
@@ -101,7 +102,7 @@ export default function PostContractPage() {
         setCompanyName(defaultCompany);
         setContactName(defaultName);
         setContact(defaultPhone);
-        const stored = localStorage.getItem(`${DRAFT}:${auth.user.id}`);
+        let stored: string | null = null; try { stored = localStorage.getItem(`${DRAFT}:${auth.user.id}`); } catch {}
         if (stored) {
           try {
             const draft = JSON.parse(stored);
@@ -122,12 +123,21 @@ export default function PostContractPage() {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || submitted) return;
+    let active = true;
     void supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) return;
-      localStorage.setItem(`${DRAFT}:${data.user.id}`, JSON.stringify({ postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step }));
+      if (!active || !data.user || data.user.id !== photoOwner.current) return;
+      try { localStorage.setItem(`${DRAFT}:${photoOwner.current}`, JSON.stringify({ postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step })); } catch {}
     });
-  }, [ready, postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step]);
+    return () => { active = false; };
+  }, [ready, submitted, postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step]);
+
+  useEffect(() => {
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      if(photoOwner.current && session?.user.id !== photoOwner.current) { window.location.reload(); }
+    });
+    return ()=>subscription.unsubscribe();
+  }, []);
 
   useEffect(()=>()=>{if(businessCoverPreview)URL.revokeObjectURL(businessCoverPreview)},[businessCoverPreview]);
   async function chooseBusinessCover(event:ChangeEvent<HTMLInputElement>){
@@ -207,7 +217,7 @@ export default function PostContractPage() {
       const intelligence = await getLoadLinkIntelligence();
       if (!intelligence.authenticated) throw new Error("Sign in to post this contract.");
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
+      if (!auth.user || !photoOwner.current || auth.user.id !== photoOwner.current) throw new Error("Your account changed. Reopen this posting form before submitting.");
       if (postingIntent === "driver") throw new Error("Choose the transport option to use this contract form.");
       if (!contractType) throw new Error("Choose a contract type before submitting.");
        if(postingIntent==="equipment"&&!equipmentNeeded)throw new Error("Select the equipment needed.");
