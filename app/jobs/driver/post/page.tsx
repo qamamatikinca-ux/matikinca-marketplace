@@ -7,7 +7,7 @@ import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
@@ -28,9 +28,15 @@ const EMPTY:VacancyInput={title:"",company_name:"",city:"",province:"",
   vehicle_type:"",pay_terms:"",starts_on:"",duration:"",description:""};
 const LICENSES=["B","EB","C1","C","EC1","EC"];
 const LICENSE_LABELS:Record<string,string>={"B":"Code B (08) — Light vehicles","EB":"Code EB — Light vehicle with trailer","C1":"Code C1 (10) — Medium goods vehicles","C":"Code C — Heavy rigid vehicles","EC1":"Code EC1 — Medium vehicle combinations","EC":"Code EC (14) — Heavy vehicle combinations"};
+function vacancyRequestId(){
+  if(typeof crypto.randomUUID==="function")return crypto.randomUUID();
+  const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
 function DriverVacancyForm(){
   const router=useRouter();const query=useSearchParams();const {darkMode,toggleTheme}=useLoadLinkTheme();
   const term=query.get("term")==="contract"?"contract":"job";
+  const submitLock=useRef(false);const requestId=useRef("");
   const [step,setStep]=useState(1);const [form,setForm]=useState<VacancyInput>(EMPTY);
   const [published,setPublished]=useState(false);const [ready,setReady]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
   const [accountId,setAccountId]=useState("");const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
@@ -41,12 +47,13 @@ function DriverVacancyForm(){
   useEffect(()=>{let active=true;(async()=>{const {data:{user}}=await supabase.auth.getUser();
     if(!active)return;if(!user){router.replace(loginHref(`/jobs/driver/post?term=${term}`));return;}
     setAccountId(user.id);const key=`loadlink-driver-vacancy-draft:${user.id}:${term}`;
-    try{const draft=JSON.parse(localStorage.getItem(key)||"null");if(draft){setForm({...EMPTY,...(draft.form||draft)});setStep(Math.min(4,Math.max(1,Number(draft.step)||1)));}}catch{}
+    try{const draft=JSON.parse(localStorage.getItem(key)||"null");if(draft){setForm({...EMPTY,...(draft.form||draft)});setStep(Math.min(4,Math.max(1,Number(draft.step)||1)));if(typeof draft.requestId==="string"&&/^[0-9a-f-]{36}$/i.test(draft.requestId))requestId.current=draft.requestId;}}catch{}
+    requestId.current ||= vacancyRequestId();
     const {data:profile}=await supabase.from("profiles").select("company_name,full_name").eq("id",user.id).maybeSingle();
-    setForm(s=>({...s,company_name:s.company_name||String(profile?.company_name||profile?.full_name||"")}));
+    if(!active)return;setForm(s=>({...s,company_name:s.company_name||String(profile?.company_name||profile?.full_name||"")}));
     setReady(true);
   })();return()=>{active=false}},[router,term]);
-  useEffect(()=>{if(accountId&&ready&&!published)localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step}))},[accountId,term,form,step,ready,published]);
+  useEffect(()=>{if(accountId&&ready&&!published)try{localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step,requestId:requestId.current}));}catch{}},[accountId,term,form,step,ready,published]);
   function validate(current:number){
     if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()||!resolveSouthAfricanLocation(form.city)))return "Choose a driver position and a recognised South African city or town.";
     if(current===2&&(!form.licence_code||!Number.isInteger(Number(form.min_years_experience))||Number(form.min_years_experience)<0||Number(form.min_years_experience)>60))return "Confirm the licence and valid experience requirement.";
@@ -54,23 +61,30 @@ function DriverVacancyForm(){
     return "";
   }
   function next(){const problem=validate(step);if(problem){setError(problem);return;}setError("");setStep(s=>Math.min(4,s+1))}
-  async function submit(event:FormEvent){event.preventDefault();if(busy||published||!accountId||!party||identityNeeded)return;
+  async function submit(event:FormEvent){event.preventDefault();if(submitLock.current||busy||published||!accountId||!party||identityNeeded)return;
     for(const stage of [1,2,3]){const problem=validate(stage);if(problem){setStep(stage);setError(problem);return;}}
-    setBusy(true);setError("");
+    submitLock.current=true;setBusy(true);setError("");
     try{
       const {data:{user}}=await supabase.auth.getUser();if(!user||user.id!==accountId)throw Error("Sign in again to publish.");
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
-      const payload={user_id:user.id,poster_kind:party.kind,listing_term:term,title:form.title.trim(),company_name:form.company_name.trim(),
+      requestId.current ||= vacancyRequestId();
+      const payload={id:requestId.current,user_id:user.id,poster_kind:party.kind,listing_term:term,title:form.title.trim(),company_name:form.company_name.trim(),
         city:resolveSouthAfricanLocation(form.city)?.name||form.city.trim(),province:resolveSouthAfricanLocation(form.city)?.province||form.province.trim(),employment_type:form.employment_type,
         licence_code:form.licence_code,requires_prdp:form.requires_prdp,min_years_experience:Number(form.min_years_experience),
         vehicle_type:form.vehicle_type.trim(),pay_terms:form.pay_terms.trim(),starts_on:form.starts_on||null,
         duration:form.duration.trim(),description:form.description.trim()};
-      const {data,error:dbError}=await supabase.from("driver_vacancies").insert(payload).select("id").single();
-      if(dbError)throw dbError;
-      setPublished(true);localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);
-      window.setTimeout(()=>router.replace(`/jobs/driver/${data.id}`),450);
+      let confirmedId="";
+      const result=await supabase.from("driver_vacancies").insert(payload).select("id").single();
+      if(!result.error&&result.data?.id)confirmedId=String(result.data.id);
+      else {
+        const existing=await supabase.from("driver_vacancies").select("id").eq("id",requestId.current).eq("user_id",user.id).maybeSingle();
+        if(!existing.error&&existing.data?.id)confirmedId=String(existing.data.id);
+        else throw new Error("Your submission could not be confirmed. Your draft is saved; retry without creating a new opportunity.");
+      }
+      setPublished(true);try{localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);}catch{}
+      window.setTimeout(()=>router.replace(`/jobs/driver/${confirmedId}`),450);
     }catch(e){setError(e instanceof Error?e.message:"Could not submit this driver opportunity. Your draft is saved.");}
-    finally{setBusy(false)}
+    finally{submitLock.current=false;setBusy(false)}
   }
   const field=(label:string,key:keyof VacancyInput,placeholder="",type="text")=><label className="block text-xs font-bold">{label}<input className={input} type={type} value={String(form[key])} placeholder={placeholder} onChange={e=>update(key as keyof VacancyInput,e.target.value as never)} /></label>;
   return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/>
