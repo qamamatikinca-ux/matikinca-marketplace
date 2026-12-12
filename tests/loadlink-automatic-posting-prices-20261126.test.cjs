@@ -80,12 +80,12 @@ test("cost of ownership is prominent and recalculates automatically, without gue
 test("job and contract posting display automatic cost-based pricing without requiring a calculate button",()=>{
   const job=source("app/jobs/list/page.tsx"), contract=source("app/contracts/post/page.tsx");
   const calc=source("components/PosterTransportPriceGuide.tsx");
-  assert.match(job,/<PosterTransportPriceGuide darkMode=\{darkMode\} contract=\{isContract\} initialExpanded/);
-  assert.match(contract,/<PosterTransportPriceGuide darkMode=\{darkMode\} contract initialExpanded/);
-  assert.match(calc,/Automatic price determination/);
-  assert.match(calc,/estimateTrip\(/);
+  assert.match(job,/<PosterTransportPriceGuide darkMode=\{darkMode\} contract=\{isContract\} onUseRate=\{setRate\}/);
+  assert.match(contract,/<PosterTransportPriceGuide darkMode=\{darkMode\} contract onUseRate=\{setRate\}/);
+  assert.match(calc,/Estimate transport rate/);
+  assert.match(calc,/const estimate=useMemo\(/);assert.match(calc,/estimateTrip\(/);assert.match(calc,/aria-expanded=\{expanded\}/);
   assert.match(calc,/estimateContractSpend\(/);
-  assert.match(calc,/Calculates|recalculates automatically/i);
+  assert.match(calc,/rate will appear automatically/i);
   assert.match(calc,/role="status" aria-live="polite"/);
   assert.doesNotMatch(calc,/onClick=\{determinePrice\}/);
   assert.equal(job.split("<PosterTransportPriceGuide").length-1,1);

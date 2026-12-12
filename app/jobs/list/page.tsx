@@ -87,6 +87,7 @@ export default function ListJobPage() {
   const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const [vehicleNeeded,setVehicleNeeded]=useState("");
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const [submitted, setSubmitted] = useState(false);
   const submission = useRef("");
 
@@ -119,10 +120,11 @@ export default function ListJobPage() {
         setPostedBy(name);
         setContact(phone);
         const submissionKey = `${submissionKeyPrefix}:${auth.user.id}`;
-        submission.current = localStorage.getItem(submissionKey) || createSafeRandomId();
+        submission.current = createSafeRandomId();
+        try { submission.current = localStorage.getItem(submissionKey) || submission.current; } catch {}
         photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"job:"+submission.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}
-        localStorage.setItem(submissionKey, submission.current);
-        const draft = localStorage.getItem(`${draftVersion}:${auth.user.id}`);
+        try { localStorage.setItem(submissionKey, submission.current); } catch {}
+        let draft: string | null = null; try { draft = localStorage.getItem(`${draftVersion}:${auth.user.id}`); } catch {}
         if (draft) {
           try {
             const data = JSON.parse(draft);
@@ -149,11 +151,11 @@ export default function ListJobPage() {
   }, [draftVersion, returnPath, submissionKeyPrefix]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || submitted) return;
     let active = true;
     void supabase.auth.getUser().then(({ data }) => {
-      if (!active || !data.user) return;
-      localStorage.setItem(`${draftVersion}:${data.user.id}`, JSON.stringify({
+      if (!active || !data.user || data.user.id !== photoOwner.current) return;
+      try { localStorage.setItem(`${draftVersion}:${photoOwner.current}`, JSON.stringify({
         postingIntent,
         group,
         vehicleNeeded,
@@ -170,10 +172,17 @@ export default function ListJobPage() {
         postedBy,
         contact,
         step,
-      }));
+      })); } catch {}
     });
     return () => { active = false; };
-  }, [ready, draftVersion, postingIntent, group, vehicleNeeded, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
+  }, [ready, submitted, draftVersion, postingIntent, group, vehicleNeeded, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
+
+  useEffect(() => {
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      if(photoOwner.current && session?.user.id !== photoOwner.current) { window.location.reload(); }
+    });
+    return ()=>subscription.unsubscribe();
+  }, []);
 
   function removePhoto(index:number){if(photoBusy.current)return;const next=files.filter((_,i)=>i!==index);const removed=previews[index];if(removed?.startsWith("blob:"))URL.revokeObjectURL(removed);setFiles(next);setPreviews(previews.filter((_,i)=>i!==index));if(photoOwner.current)void saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);}
   async function photos(event: ChangeEvent<HTMLInputElement>) {
@@ -237,7 +246,8 @@ export default function ListJobPage() {
   async function submit(event: FormEvent) {
     if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
-    if (saving || submitted || !party || identityNeeded) return;
+    if (submitLock.current || saving || submitted || !party || identityNeeded) return;
+    submitLock.current = true;
     setSaving(true);
     setMessage("");
 
@@ -250,7 +260,7 @@ export default function ListJobPage() {
       if (!neededOn || neededOn < today()) throw new Error("Choose today or a future date.");
       if (!locationLabel.trim()) throw new Error(`Choose the ${postName} location.`);
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
+      if (!auth.user || !photoOwner.current || auth.user.id !== photoOwner.current) throw new Error("Your account changed. Reopen this posting form before submitting.");
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "Submitting your post.", progress: 42 } }));
       const photoUrls = await upload(auth.user.id);
@@ -279,8 +289,7 @@ export default function ListJobPage() {
       },{onConflict:"listing_id"});
       if(offerError)throw new Error("The listing was saved but its offer setting did not save. Please retry.");
       void clearVehiclePhotos(auth.user.id,"job:"+submission.current);
-      localStorage.removeItem(`${draftVersion}:${auth.user.id}`);
-      localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`);
+      try { localStorage.removeItem(`${draftVersion}:${auth.user.id}`); localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`); } catch { /* A confirmed submission must not fail because the browser blocks local storage. */ }
       setSubmitted(true);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "success", title: `${postNameTitle} submitted`, message: `LoadLink received your ${postName}. Opening your private submission.`, duration: 5600 } }));
       window.dispatchEvent(new Event("loadlink-account-state-changed"));
@@ -290,6 +299,7 @@ export default function ListJobPage() {
       setMessage(/postgres|supabase|row level security|pgrst/i.test(raw) ? `LoadLink could not publish this ${postName} right now. Your information is still saved.` : raw);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "error", title: `${postNameTitle} not submitted`, message: "Your information is still saved. Review the message on this page and try again.", duration: 6500 } }));
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   }

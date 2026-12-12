@@ -47,10 +47,10 @@ type MyListing = {
   created_at: string | null;
   view_count: number | null;
   last_viewed_at: string | null;
-  owner_key: string;
   user_id: string | null;
-  status?: ListingStatus | null;
+  status?: ListingStatus | "paused" | null;
   moderation_status?: ModerationStatus | null;
+  lifecycle_status?: string | null;
   moderation_notes?: string | null;
   moderated_at?: string | null;
   listing_kind?: string | null;
@@ -145,7 +145,7 @@ export default function MyPostsPage() {
       const results: MyListing[] = [];
       const byUser = await supabase
         .from("job_listings")
-        .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,owner_key,user_id,status,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at")
+        .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,user_id,status,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at,lifecycle_status")
         .eq("user_id", currentUserId)
         .order("created_at", { ascending: false });
 
@@ -153,7 +153,7 @@ export default function MyPostsPage() {
       else if (/status|column|schema cache/i.test(byUser.error.message)) {
         const fallback = await supabase
           .from("job_listings")
-          .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,owner_key,user_id,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at")
+          .select("id,title,city,vehicle_group,rate,posted_by,contact_number,description,photos,sponsored,package_type,created_at,view_count,last_viewed_at,user_id,moderation_status,moderation_notes,moderated_at,listing_kind,expires_at,stock_status,availability_confirmed_at,lifecycle_status")
           .eq("user_id", currentUserId)
           .order("created_at", { ascending: false });
         if (fallback.error) throw fallback.error;
@@ -247,11 +247,10 @@ export default function MyPostsPage() {
 
   const filteredListings = useMemo(() => {
     const filtered = listings.filter((listing) => {
-      const status = listing.status || "active";
       const moderation = listing.moderation_status || "pending";
-      if (filter === "active") return status === "active" && moderation === "approved";
+      if (filter === "active") return ["Live", "Reserved"].includes(postStateLabel(listing));
       if (filter === "review") return moderation === "pending" || moderation === "rejected";
-      if (filter === "closed") return status === "closed" || status === "filled";
+      if (filter === "closed") return ["Closed", "Filled", "Expired", "Sold", "Leased", "Archived", "Unavailable", "Hidden", "Paused"].includes(postStateLabel(listing));
       return true;
     });
 
@@ -272,7 +271,7 @@ export default function MyPostsPage() {
   useEffect(() => { setCurrentPage(1); }, [filter, sortMode]);
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages); }, [currentPage, totalPages]);
 
-  const activeCount = listings.filter((item) => (item.status || "active") === "active" && (item.moderation_status || "pending") === "approved").length;
+  const activeCount = listings.filter((item) => ["Live", "Reserved"].includes(postStateLabel(item))).length;
   const reviewCount = listings.filter((item) => ["pending", "rejected"].includes(item.moderation_status || "pending")).length;
   const totalViews = listings.reduce((sum, item) => sum + Number(item.view_count || 0), 0);
 
@@ -486,14 +485,25 @@ function shortDate(value: string | null) {
   return Number.isNaN(date.getTime()) ? "Recent" : date.toLocaleDateString("en-ZA", { day: "numeric", month: "short" });
 }
 
-function postStateLabel(listing: MyListing) {
-  const moderation = listing.moderation_status || "pending";
-  const status = listing.status || "active";
+function postStateLabel(listing: MyListing, now = Date.now()) {
+  const moderation = listing.moderation_status;
+  const status = listing.status;
   if (moderation === "rejected") return "Needs changes";
-  if (moderation === "pending") return "Submitted";
+  if (moderation !== "approved") return "Submitted";
   if (status === "filled") return "Filled";
   if (status === "closed") return "Closed";
-  if (status === "draft") return "Draft";
+  if (listing.expires_at && (!Number.isFinite(Date.parse(listing.expires_at)) || Date.parse(listing.expires_at) <= now)) return "Expired";
+  if (listing.stock_status === "sold") return "Sold";
+  if (listing.stock_status === "leased") return "Leased";
+  if (listing.stock_status === "archived") return "Archived";
+  if (listing.stock_status === "expired") return "Expired";
+  if (listing.stock_status === "removed") return "Hidden";
+  if (listing.stock_status === "unavailable") return "Unavailable";
+  if (listing.stock_status === "paused" || status === "paused" || listing.lifecycle_status === "paused") return "Paused";
+  if (status === "draft" || listing.lifecycle_status === "draft") return "Draft";
+  if (status !== "active" || listing.lifecycle_status !== "live") return "Not published";
+  if (listing.stock_status === "reserved") return "Reserved";
+  if (listing.stock_status && listing.stock_status !== "available") return "Unavailable";
   return "Live";
 }
 
@@ -528,8 +538,12 @@ function inactiveReason(listing: MyListing) {
   if (status === "closed") {
     return { title: "No longer active", copy: "This post was closed by you and has been removed from active results.", tone: "quiet" as const };
   }
-  if (status === "draft") {
-    return { title: "Draft", copy: "This post has not been published yet.", tone: "quiet" as const };
+  const state = postStateLabel(listing);
+  if (state === "Draft" || state === "Not published") {
+    return { title: state, copy: "This post is not publicly available.", tone: "quiet" as const };
+  }
+  if (["Expired", "Sold", "Leased", "Archived", "Unavailable", "Hidden", "Paused"].includes(state)) {
+    return { title: state, copy: "This post is not currently available for new enquiries.", tone: "quiet" as const };
   }
   return null;
 }

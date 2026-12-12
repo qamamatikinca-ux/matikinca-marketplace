@@ -22,7 +22,8 @@ export type LoadLinkApplication = {
   created_at: number;
 };
 
-const KEY_PREFIX = "loadlink-pending-application-v1:";
+const KEY_PREFIX = "loadlink-pending-application-v2:";
+const LEGACY_KEY_PREFIX = "loadlink-pending-application-v1:";
 const MAX_AGE_MS = 60 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -53,32 +54,48 @@ export function parseLoadLinkApplication(value: unknown, listingId: string, now 
   };
 }
 
-function keyFor(listingId: string) { return KEY_PREFIX + listingId; }
+function keyFor(listingId: string, accountId: string) { return KEY_PREFIX + accountId + ":" + listingId; }
 
 export function savePendingApplication(application: LoadLinkApplication): boolean {
   if (typeof window === "undefined") return false;
   const validated = parseLoadLinkApplication(application, application.listing_id);
-  if (!validated||!validated.account_id) return false;
+  if (!validated?.account_id) return false;
   try {
-    window.sessionStorage.setItem(keyFor(application.listing_id), JSON.stringify(validated));
+    window.sessionStorage.setItem(keyFor(application.listing_id, validated.account_id), JSON.stringify(validated));
     return true;
   } catch { return false; }
 }
 
-export function readPendingApplication(listingId: string,accountId?:string): LoadLinkApplication | null {
-  if (typeof window === "undefined" || !UUID.test(listingId)) return null;
+export function readPendingApplication(listingId: string, accountId?: string): LoadLinkApplication | null {
+  if (typeof window === "undefined" || !UUID.test(listingId) || !accountId || !UUID.test(accountId)) return null;
+  const storage = window.sessionStorage;
+  const key = keyFor(listingId, accountId);
   try {
-    const saved = window.sessionStorage.getItem(keyFor(listingId));
-    const parsed = saved ? parseLoadLinkApplication(JSON.parse(saved), listingId) : null;
-    if (saved && (!parsed||!accountId||parsed.account_id!==accountId)){clearPendingApplication(listingId);return null;}
+    const saved = storage.getItem(key);
+    if (saved) {
+      const parsed = parseLoadLinkApplication(JSON.parse(saved), listingId);
+      if (parsed?.account_id === accountId) return parsed;
+      storage.removeItem(key);
+      return null;
+    }
+    // Preserve an existing valid preview, but never read or delete another account's legacy draft.
+    const oldKey = LEGACY_KEY_PREFIX + listingId;
+    const old = storage.getItem(oldKey);
+    if (!old) return null;
+    const parsed = parseLoadLinkApplication(JSON.parse(old), listingId);
+    if (parsed?.account_id !== accountId) return null;
+    storage.setItem(key, JSON.stringify(parsed));
+    storage.removeItem(oldKey);
     return parsed;
-  } catch {
-    clearPendingApplication(listingId);
-    return null;
-  }
+  } catch { return null; }
 }
 
-export function clearPendingApplication(listingId: string) {
-  if (typeof window === "undefined" || !UUID.test(listingId)) return;
-  try { window.sessionStorage.removeItem(keyFor(listingId)); } catch {}
+export function clearPendingApplication(listingId: string, accountId?: string) {
+  if (typeof window === "undefined" || !UUID.test(listingId) || !accountId || !UUID.test(accountId)) return;
+  try {
+    window.sessionStorage.removeItem(keyFor(listingId, accountId));
+    const oldKey = LEGACY_KEY_PREFIX + listingId;
+    const old = window.sessionStorage.getItem(oldKey);
+    if (old && JSON.parse(old)?.account_id === accountId) window.sessionStorage.removeItem(oldKey);
+  } catch {}
 }

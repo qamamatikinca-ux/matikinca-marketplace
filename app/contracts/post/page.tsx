@@ -68,6 +68,7 @@ export default function PostContractPage() {
   const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
   const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const [submitted, setSubmitted] = useState(false);
   const requestId = useRef("");
 
@@ -90,9 +91,10 @@ export default function PostContractPage() {
       }
       const { data: auth } = await supabase.auth.getUser();
       if (auth.user) {
-        requestId.current = localStorage.getItem(`${DRAFT}:request:${auth.user.id}`) || createSafeRandomId();
+        requestId.current = createSafeRandomId();
+        try { requestId.current = localStorage.getItem(`${DRAFT}:request:${auth.user.id}`) || requestId.current; } catch {}
         photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"contract:"+requestId.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}
-        localStorage.setItem(`${DRAFT}:request:${auth.user.id}`, requestId.current);
+        try { localStorage.setItem(`${DRAFT}:request:${auth.user.id}`, requestId.current); } catch {}
         const profile = await supabase.from("profiles").select("full_name,company_name,phone").eq("id", auth.user.id).maybeSingle();
         const defaultCompany = String(profile.data?.company_name || "");
         const defaultName = String(profile.data?.full_name || auth.user.user_metadata?.full_name || "");
@@ -100,7 +102,7 @@ export default function PostContractPage() {
         setCompanyName(defaultCompany);
         setContactName(defaultName);
         setContact(defaultPhone);
-        const stored = localStorage.getItem(`${DRAFT}:${auth.user.id}`);
+        let stored: string | null = null; try { stored = localStorage.getItem(`${DRAFT}:${auth.user.id}`); } catch {}
         if (stored) {
           try {
             const draft = JSON.parse(stored);
@@ -121,12 +123,21 @@ export default function PostContractPage() {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || submitted) return;
+    let active = true;
     void supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) return;
-      localStorage.setItem(`${DRAFT}:${data.user.id}`, JSON.stringify({ postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step }));
+      if (!active || !data.user || data.user.id !== photoOwner.current) return;
+      try { localStorage.setItem(`${DRAFT}:${photoOwner.current}`, JSON.stringify({ postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step })); } catch {}
     });
-  }, [ready, postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step]);
+    return () => { active = false; };
+  }, [ready, submitted, postingIntent, intentChosen, companyName, contactName, contact, title, group, contractType, city, startDate, duration, endDate, endDateOverridden, frequency, rate, equipmentNeeded, acceptOffers, applicationDeadline, description, step]);
+
+  useEffect(() => {
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      if(photoOwner.current && session?.user.id !== photoOwner.current) { window.location.reload(); }
+    });
+    return ()=>subscription.unsubscribe();
+  }, []);
 
   useEffect(()=>()=>{if(businessCoverPreview)URL.revokeObjectURL(businessCoverPreview)},[businessCoverPreview]);
   async function chooseBusinessCover(event:ChangeEvent<HTMLInputElement>){
@@ -199,13 +210,14 @@ export default function PostContractPage() {
   async function submit(event: FormEvent) {
     if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
-    if (saving || submitted || !party || identityNeeded) return;
+    if (submitLock.current || saving || submitted || !party || identityNeeded) return;
+    submitLock.current = true;
     setSaving(true); setMessage("");
     try {
       const intelligence = await getLoadLinkIntelligence();
       if (!intelligence.authenticated) throw new Error("Sign in to post this contract.");
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
+      if (!auth.user || !photoOwner.current || auth.user.id !== photoOwner.current) throw new Error("Your account changed. Reopen this posting form before submitting.");
       if (postingIntent === "driver") throw new Error("Choose the transport option to use this contract form.");
       if (!contractType) throw new Error("Choose a contract type before submitting.");
        if(postingIntent==="equipment"&&!equipmentNeeded)throw new Error("Select the equipment needed.");
@@ -239,6 +251,7 @@ export default function PostContractPage() {
       });
       if (result.error) throw result.error;
       const listingId = result.data && typeof result.data === "object" && "id" in result.data ? String(result.data.id || "") : "";
+      if (!listingId) throw new Error("The server did not return a contract reference. Your draft is saved; retry or check My Posts.");
       if(listingId && expectedEndDate){
         // The start date alone is not a completion date. Persist the actual
         // expected end date so the History reminder can be scheduled safely.
@@ -269,8 +282,7 @@ export default function PostContractPage() {
         if (locationUpdate.error) console.warn("LoadLink location coordinates could not be attached", locationUpdate.error.message);
       }
       void clearVehiclePhotos(auth.user.id,"contract:"+requestId.current);
-      localStorage.removeItem(`${DRAFT}:${auth.user.id}`);
-      localStorage.removeItem(`${DRAFT}:request:${auth.user.id}`);
+      try { localStorage.removeItem(`${DRAFT}:${auth.user.id}`); localStorage.removeItem(`${DRAFT}:request:${auth.user.id}`); } catch { /* Confirmed server success remains valid when local storage is unavailable. */ }
       setSubmitted(true);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { kind: "success", title: "Contract submitted", message: "LoadLink received the contract. Opening your submission.", duration: 5200 } }));
       window.setTimeout(() => router.replace(listingId?"/submissions/"+encodeURIComponent(listingId):"/my-posts"), 850);
@@ -278,6 +290,7 @@ export default function PostContractPage() {
       const raw = error instanceof Error ? error.message : String((error as { message?: unknown })?.message || "");
       setMessage(/postgres|supabase|row level security|pgrst/i.test(raw) ? "LoadLink could not publish this contract right now. Your information is still saved." : raw || "The contract could not be submitted.");
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   }

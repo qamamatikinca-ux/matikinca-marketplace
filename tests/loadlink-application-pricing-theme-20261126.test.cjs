@@ -28,10 +28,10 @@ test("a real job application is handed to chat as a private structured preview, 
   assert.match(draft,/&application=1/);
   assert.doesNotMatch(draft,/&draft=/);
   assert.match(chat,/data-loadlink-application-composer/);
-  assert.match(chat,/readPendingApplication\(selectedConversation\.listing_id\)/);
+  assert.match(chat,/readPendingApplication\(selectedConversation\.listing_id,user\.id\)/);
   assert.doesNotMatch(chat,/initialApplicationRequestedRef/);
   assert.match(chat,/window\.history\.replaceState/);
-  assert.match(chat,/send_listing_guest_application/);
+  assert.match(chat,/send_listing_guest_application/);assert.match(chat,/draft\.account_id!==user\.id/);assert.match(chat,/if \(!sentId\) throw new Error/);assert.match(chat,/clearPendingApplication\(draft\.listing_id,user\.id\)/);
   assert.match(chat,/message_kind: "application", structured_payload: draft/);
   assert.match(chat,/message\.message_kind === "application"/);
   assert.match(chat,/message\.message_kind !== "application" && message\.body/);
@@ -118,4 +118,29 @@ test("theme stays light on first visit, avoids global 360ms delay, and uses mobi
   assert.doesNotMatch(globals,/transition-duration: 360ms;/);
   assert.match(refresh,/transition-duration: 180ms !important/);
   assert.match(refresh,/prefers-reduced-motion: reduce/);
+});
+
+test("two signed-in accounts keep independent drafts for the same listing",()=>{
+ const {savePendingApplication,readPendingApplication,clearPendingApplication}=load("lib/loadlinkApplication.ts");
+ const m=new Map(); const previous=global.window;
+ global.window={sessionStorage:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+ try{
+  const id="11111111-1111-4111-8111-111111111111", a="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", b="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const draft={listing_id:id,account_id:a,kind:"job",listing_title:"Test job",applicant_name:"Account A",client_token:"22222222-2222-4222-8222-222222222222",created_at:Date.now()};
+  assert.equal(savePendingApplication(draft),true);
+  assert.equal(readPendingApplication(id,b),null);
+  assert.equal(savePendingApplication({...draft,account_id:b,applicant_name:"Account B"}),true);
+  assert.equal(readPendingApplication(id,a).applicant_name,"Account A");
+  assert.equal(readPendingApplication(id,b).applicant_name,"Account B");
+  clearPendingApplication(id,b);
+  assert.equal(readPendingApplication(id,b),null);
+  assert.equal(readPendingApplication(id,a).applicant_name,"Account A");
+  assert.equal(readPendingApplication(id),null);
+  const oldKey="loadlink-pending-application-v1:"+id;
+  m.set(oldKey,JSON.stringify({...draft,account_id:b,applicant_name:"Legacy B"}));
+  assert.equal(readPendingApplication(id,a).applicant_name,"Account A");
+  assert.ok(m.has(oldKey));
+  assert.equal(readPendingApplication(id,b).applicant_name,"Legacy B");
+  assert.equal(m.has(oldKey),false);
+ } finally {if(previous===undefined)delete global.window;else global.window=previous;}
 });

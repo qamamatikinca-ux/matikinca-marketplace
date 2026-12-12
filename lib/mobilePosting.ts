@@ -1,5 +1,6 @@
 const MAX_ANDROID_IMAGE_BYTES = 25 * 1024 * 1024;
 const SAFE_UPLOAD_BYTES = 4.5 * 1024 * 1024;
+const IMAGE_OPERATION_TIMEOUT_MS = 15_000;
 
 export type PreparedUploadImage = {
   blob: Blob;
@@ -62,26 +63,35 @@ function loadImageWithObjectUrl(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const image = new Image();
+    let finished = false;
+    const finish = (error?: Error) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      image.onload = null; image.onerror = null;
+      URL.revokeObjectURL(objectUrl);
+      if (error) { image.src = ""; reject(error); }
+      else resolve(image);
+    };
+    const timer = setTimeout(() => finish(new Error("Image preparation timed out. Choose the photo again.")), IMAGE_OPERATION_TIMEOUT_MS);
     image.decoding = "async";
-    image.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      resolve(image);
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error("This phone could not read the selected image. Try a JPG screenshot of it."));
-    };
+    image.onload = () => finish();
+    image.onerror = () => finish(new Error("This phone could not read the selected image. Try a JPG screenshot of it."));
     image.src = objectUrl;
   });
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement, contentType: string, quality: number) {
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("This browser could not prepare the image."))),
-      contentType,
-      quality,
-    );
+    let finished = false;
+    const timer = setTimeout(() => { finished = true; reject(new Error("Image compression timed out. Choose a smaller photo and retry.")); }, IMAGE_OPERATION_TIMEOUT_MS);
+    try {
+      canvas.toBlob((blob) => {
+        if (finished) return;
+        finished = true; clearTimeout(timer);
+        if (blob) resolve(blob); else reject(new Error("This browser could not prepare the image."));
+      }, contentType, quality);
+    } catch (error) { clearTimeout(timer); finished = true; reject(error); }
   });
 }
 
@@ -117,7 +127,11 @@ async function decodeImage(file: File,maxWidth:number,maxHeight:number) {
       const scale=dimensions&&dimensions.width>0&&dimensions.height>0?Math.min(1,maxWidth/dimensions.width,maxHeight/dimensions.height):1;
       // Set one resize dimension so EXIF rotations never stretch the photograph.
       const resize=dimensions&&scale<1?{resizeWidth:Math.max(1,Math.round(dimensions.width*scale)),resizeQuality:"medium" as const}:{};
-      bitmap = await createImageBitmap(file, { imageOrientation: "from-image",...resize });
+      let timedOut=false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const decoding=createImageBitmap(file, { imageOrientation: "from-image",...resize }).then(value=>{if(timedOut){value.close();throw new Error("Image decoding timed out.");}return value;});
+      try{bitmap=await Promise.race([decoding,new Promise<never>((_,reject)=>{timer=setTimeout(()=>{timedOut=true;reject(new Error("Image decoding timed out."));},IMAGE_OPERATION_TIMEOUT_MS);})]);}
+      finally{if(timer!==undefined)clearTimeout(timer);}
     } catch {
       bitmap = null;
     }
@@ -146,13 +160,14 @@ export async function prepareImageForUpload(
   const maxHeight = options.maxHeight ?? 1500;
   const quality = options.quality ?? 0.78;
   let decoded: Awaited<ReturnType<typeof decodeImage>> | null = null;
+  let canvas: HTMLCanvasElement | null = null;
 
   try {
     decoded = await decodeImage(file,maxWidth,maxHeight);
     const scale = Math.min(1, maxWidth / decoded.width, maxHeight / decoded.height);
     const outputWidth = Math.max(1, Math.round(decoded.width * scale));
     const outputHeight = Math.max(1, Math.round(decoded.height * scale));
-    const canvas = document.createElement("canvas");
+    canvas = document.createElement("canvas");
     canvas.width = outputWidth;
     canvas.height = outputHeight;
 
@@ -191,6 +206,8 @@ export async function prepareImageForUpload(
     throw error;
   } finally {
     decoded?.bitmap?.close();
+    if(decoded?.image)decoded.image.src="";
+    if(canvas){canvas.width=1;canvas.height=1;}
   }
 }
 
