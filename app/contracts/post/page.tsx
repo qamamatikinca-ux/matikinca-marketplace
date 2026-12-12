@@ -68,6 +68,7 @@ export default function PostContractPage() {
   const [identityNeeded,setIdentityNeeded]=useState<IdentityAccess|null>(null);
   const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const [submitted, setSubmitted] = useState(false);
   const requestId = useRef("");
 
@@ -199,7 +200,8 @@ export default function PostContractPage() {
   async function submit(event: FormEvent) {
     if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
-    if (saving || submitted || !party || identityNeeded) return;
+    if (submitLock.current || saving || submitted || !party || identityNeeded) return;
+    submitLock.current = true;
     setSaving(true); setMessage("");
     try {
       const intelligence = await getLoadLinkIntelligence();
@@ -239,6 +241,7 @@ export default function PostContractPage() {
       });
       if (result.error) throw result.error;
       const listingId = result.data && typeof result.data === "object" && "id" in result.data ? String(result.data.id || "") : "";
+      if (!listingId) throw new Error("The server did not return a contract reference. Your draft is saved; retry or check My Posts.");
       if(listingId && expectedEndDate){
         // The start date alone is not a completion date. Persist the actual
         // expected end date so the History reminder can be scheduled safely.
@@ -269,8 +272,7 @@ export default function PostContractPage() {
         if (locationUpdate.error) console.warn("LoadLink location coordinates could not be attached", locationUpdate.error.message);
       }
       void clearVehiclePhotos(auth.user.id,"contract:"+requestId.current);
-      localStorage.removeItem(`${DRAFT}:${auth.user.id}`);
-      localStorage.removeItem(`${DRAFT}:request:${auth.user.id}`);
+      try { localStorage.removeItem(`${DRAFT}:${auth.user.id}`); localStorage.removeItem(`${DRAFT}:request:${auth.user.id}`); } catch { /* Confirmed server success remains valid when local storage is unavailable. */ }
       setSubmitted(true);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { kind: "success", title: "Contract submitted", message: "LoadLink received the contract. Opening your submission.", duration: 5200 } }));
       window.setTimeout(() => router.replace(listingId?"/submissions/"+encodeURIComponent(listingId):"/my-posts"), 850);
@@ -278,6 +280,7 @@ export default function PostContractPage() {
       const raw = error instanceof Error ? error.message : String((error as { message?: unknown })?.message || "");
       setMessage(/postgres|supabase|row level security|pgrst/i.test(raw) ? "LoadLink could not publish this contract right now. Your information is still saved." : raw || "The contract could not be submitted.");
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   }
