@@ -44,7 +44,7 @@ function DriverVacancyForm(){
   const page=darkMode?"bg-black text-white":"bg-[#f6f7f8] text-black";
   const surface=darkMode?"border-white/15 bg-[#101010]":"border-black/10 bg-white";
   const input=`mt-2 h-12 w-full rounded-[15px] border px-4 text-base font-normal outline-none focus:border-[#f6b800] ${darkMode?"border-white/20 bg-[#181818] text-white":"border-black/15 bg-[#fafafa] text-black"}`;
-  useEffect(()=>{let active=true;(async()=>{const {data:{user}}=await supabase.auth.getUser();
+  useEffect(()=>{let active=true;requestId.current="";setReady(false);setPublished(false);setForm(EMPTY);setParty(null);setIdentityNeeded(null);setStep(1);(async()=>{const {data:{user}}=await supabase.auth.getUser();
     if(!active)return;if(!user){router.replace(loginHref(`/jobs/driver/post?term=${term}`));return;}
     setAccountId(user.id);const key=`loadlink-driver-vacancy-draft:${user.id}:${term}`;
     try{const draft=JSON.parse(localStorage.getItem(key)||"null");if(draft){setForm({...EMPTY,...(draft.form||draft)});setStep(Math.min(4,Math.max(1,Number(draft.step)||1)));if(typeof draft.requestId==="string"&&/^[0-9a-f-]{36}$/i.test(draft.requestId))requestId.current=draft.requestId;}}catch{}
@@ -54,6 +54,7 @@ function DriverVacancyForm(){
     setReady(true);
   })();return()=>{active=false}},[router,term]);
   useEffect(()=>{if(accountId&&ready&&!published)try{localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step,requestId:requestId.current}));}catch{}},[accountId,term,form,step,ready,published]);
+  useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(accountId&&session?.user.id!==accountId)window.location.reload();});return()=>subscription.unsubscribe();},[accountId]);
   function validate(current:number){
     if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()||!resolveSouthAfricanLocation(form.city)))return "Choose a driver position and a recognised South African city or town.";
     if(current===2&&(!form.licence_code||!Number.isInteger(Number(form.min_years_experience))||Number(form.min_years_experience)<0||Number(form.min_years_experience)>60))return "Confirm the licence and valid experience requirement.";
