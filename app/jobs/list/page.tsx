@@ -87,6 +87,7 @@ export default function ListJobPage() {
   const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const [vehicleNeeded,setVehicleNeeded]=useState("");
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const [submitted, setSubmitted] = useState(false);
   const submission = useRef("");
 
@@ -237,7 +238,8 @@ export default function ListJobPage() {
   async function submit(event: FormEvent) {
     if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
-    if (saving || submitted || !party || identityNeeded) return;
+    if (submitLock.current || saving || submitted || !party || identityNeeded) return;
+    submitLock.current = true;
     setSaving(true);
     setMessage("");
 
@@ -279,8 +281,7 @@ export default function ListJobPage() {
       },{onConflict:"listing_id"});
       if(offerError)throw new Error("The listing was saved but its offer setting did not save. Please retry.");
       void clearVehiclePhotos(auth.user.id,"job:"+submission.current);
-      localStorage.removeItem(`${draftVersion}:${auth.user.id}`);
-      localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`);
+      try { localStorage.removeItem(`${draftVersion}:${auth.user.id}`); localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`); } catch { /* A confirmed submission must not fail because the browser blocks local storage. */ }
       setSubmitted(true);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "success", title: `${postNameTitle} submitted`, message: `LoadLink received your ${postName}. Opening your private submission.`, duration: 5600 } }));
       window.dispatchEvent(new Event("loadlink-account-state-changed"));
@@ -290,6 +291,7 @@ export default function ListJobPage() {
       setMessage(/postgres|supabase|row level security|pgrst/i.test(raw) ? `LoadLink could not publish this ${postName} right now. Your information is still saved.` : raw);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "error", title: `${postNameTitle} not submitted`, message: "Your information is still saved. Review the message on this page and try again.", duration: 6500 } }));
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   }
