@@ -4,6 +4,7 @@ import LoadLinkImage from "@/components/LoadLinkImage";
 
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
+import { reportBrowserError } from "@/lib/monitoring/client";
 import { createErrorReference } from "@/lib/core";
 
 export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -11,6 +12,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
 
   useEffect(() => {
     console.error(`[LoadLink ${reference}]`, error);
+    reportBrowserError("route-boundary", error);
   }, [error, reference]);
 
   return (
