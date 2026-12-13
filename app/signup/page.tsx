@@ -9,6 +9,7 @@ import AuthLandingShell from "@/components/AuthLandingShell";
 import PasswordStrengthMeter, { passwordStrength } from "@/components/PasswordStrengthMeter";
 import TurnstileChallenge, { loadLinkTurnstileConfigured } from "@/components/TurnstileChallenge";
 import {safeNextPath} from "@/lib/auth";
+import { mailErrorMessage } from "@/lib/authMailFeedback";
 import { friendlyAuthError, strongPasswordIssue } from "@/lib/authSecurity";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import { beginLoadLinkGoogleSignIn } from "@/lib/googleSignIn";
@@ -76,7 +77,7 @@ export default function SignUpPage() {
       setResendCooldown(60);
       setMessage("Your verification email has been requested. Check your inbox and spam folder, then confirm your address to finish setting up LoadLink.");
     } catch (error) {
-      setMessage(friendlyAuthError(error, "signup"));
+      setMessage(error&&typeof error==="object"&&("status" in error||"code" in error)?mailErrorMessage(error,"confirmation"):friendlyAuthError(error, "signup"));
     } finally {
       setBusy(false);
       setCaptchaToken("");
@@ -97,7 +98,7 @@ export default function SignUpPage() {
       });
       if (error) throw error;
       setResendCooldown(60);
-      setMessage("Another verification email has been requested. Check your inbox and spam folder.");
+      setMessage("Confirmation requested. Check your inbox and spam folder.");
     } catch (error) {
       setMessage(friendlyAuthError(error, "signup"));
     } finally {
@@ -151,7 +152,7 @@ export default function SignUpPage() {
           <div className="grid gap-1.5"><label className="grid gap-1.5"><span className="text-xs font-bold">Create password</span><input className={input} type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" maxLength={128} required /></label><PasswordStrengthMeter password={password} darkMode={darkMode} /></div>
           <label className="grid gap-1.5"><span className="text-xs font-bold">Confirm password</span><input className={input} type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" maxLength={128} required />{confirmPassword ? <span className={`text-[11px] font-bold ${password === confirmPassword ? "text-emerald-500" : "text-red-500"}`}>{password === confirmPassword ? "Passwords match" : "Passwords do not match"}</span> : null}</label>
           <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
-          <button type="submit" disabled={busy} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">{busy ? "Creating securely…" : "Create account"}</button>
+          <button type="submit" disabled={busy||!captchaToken} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">{busy ? "Creating securely…" : "Create account"}</button>
         <SensitiveInformationNotice purpose="account" />
           </form>
       )}
