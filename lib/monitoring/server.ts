@@ -1,6 +1,8 @@
 import * as Sentry from "@sentry/nextjs";
 import {cleanFrames,kinds,sources,browsers,type Source,type Kind,type Frame} from "@/lib/monitoring/events";
 let budgetStart=0,count=0,blockedUntil=0,initialised=false;
+const verificationMessage="LoadLink Sentry SDK verification";
+const verificationReceipts=new Map<string,{sanitized:boolean;statusCode?:number}>();
 export function initializeMonitoring(){
  if(initialised)return;
  const dsn=process.env.NEXT_PUBLIC_SENTRY_DSN||"";
@@ -9,14 +11,17 @@ export function initializeMonitoring(){
  Sentry.init({dsn,...privacyOptions,environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],
  beforeSend(event,hint){
   const source=event.tags?.source,kind=event.exception?.values?.[0]?.type;
-  if(event.logger!=="loadlink.monitor"||typeof source!=="string"||!(sources as readonly string[]).includes(source)||typeof kind!=="string"||!(kinds as readonly string[]).includes(kind))return null;
+  const verification=process.env.VERCEL_ENV==="preview"&&source==="connection-test"&&kind==="Error"&&event.exception?.values?.[0]?.value===verificationMessage;
+  if(verification&&event.event_id)verificationReceipts.set(event.event_id,{sanitized:true});
+  if((!verification&&event.logger!=="loadlink.monitor")||typeof source!=="string"||!(sources as readonly string[]).includes(source)||typeof kind!=="string"||!(kinds as readonly string[]).includes(kind))return null;
   hint.attachments=[];
   const frames=cleanFrames(event.exception?.values?.[0]?.stacktrace?.frames);
   const browser=event.tags?.browser;
   const message=source==="connection-test"?"LoadLink Sentry SDK verification":"LoadLink "+source+" ("+kind+")";
-  return {type:event.type,event_id:event.event_id,timestamp:event.timestamp,platform:"javascript",level:"error",environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],sdk:event.sdk,logger:"loadlink.monitor",tags:{source,browser:typeof browser==="string"&&(browsers as readonly string[]).includes(browser)?browser:"unknown"},fingerprint:["loadlink",source,kind,...(frames.length?[frames.at(-1)!.filename,String(frames.at(-1)!.lineno)]:[])],exception:{values:[{type:kind,value:message,...(frames.length?{stacktrace:{frames}}:{})}]}};
+  return {type:event.type,event_id:event.event_id,message:verification?verificationMessage:undefined,timestamp:event.timestamp,platform:"javascript",level:"error",environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],sdk:event.sdk,logger:"loadlink.monitor",tags:{source,browser:typeof browser==="string"&&(browsers as readonly string[]).includes(browser)?browser:"unknown"},fingerprint:["loadlink",source,kind,...(frames.length?[frames.at(-1)!.filename,String(frames.at(-1)!.lineno)]:[])],exception:{values:[{type:kind,value:message,...(frames.length?{stacktrace:{frames}}:{})}]}};
  }});
  initialised=true;
+ if(process.env.VERCEL_ENV==="preview")Sentry.getClient?.()?.on("afterSendEvent",(event,response)=>{if(event.event_id&&verificationReceipts.has(event.event_id)){const previous=verificationReceipts.get(event.event_id)!;verificationReceipts.set(event.event_id,{...previous,statusCode:response?.statusCode});}});
 }
 export async function sendDiagnostic(source:Source,kind:Kind,frames:Frame[]=[],browser="unknown"){
  if(!sources.includes(source)||!kinds.includes(kind)||Date.now()<blockedUntil)return {accepted:false};
@@ -29,4 +34,17 @@ export async function sendDiagnostic(source:Source,kind:Kind,frames:Frame[]=[],b
   if(!flushed)blockedUntil=now+60000;
   return {accepted:flushed,eventId,flushed,transport:"official-sentry-sdk"};
  }catch{blockedUntil=Date.now()+60000;return {accepted:false}}
+}
+
+export async function verifySentrySdk(){
+ if(process.env.VERCEL_ENV!=="preview")return {accepted:false};
+ try{
+ initializeMonitoring();if(!initialised)return {accepted:false,reason:"missing-configuration"};
+ verificationReceipts.clear();
+ const eventId=Sentry.captureException(new Error(verificationMessage),{tags:{source:"connection-test",browser:"unknown"}});
+ const flushed=await Sentry.flush(5000);
+ const receipt=verificationReceipts.get(eventId);verificationReceipts.delete(eventId);
+ const status=receipt?.statusCode;
+ return {accepted:flushed&&receipt?.sanitized===true&&typeof status==="number"&&status>=200&&status<300,eventId,flushed,sanitizerPassed:receipt?.sanitized===true,ingestionStatus:status??null,transport:"official-sentry-sdk"};
+ }catch{return {accepted:false,reason:"sdk-verification-failed"}}
 }
