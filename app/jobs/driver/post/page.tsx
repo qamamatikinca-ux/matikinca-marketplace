@@ -1,4 +1,5 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, VEHICLE_OPTIONS, DRIVER_ROLES} from "@/components/PostingSelect";
@@ -67,6 +68,7 @@ function DriverVacancyForm(){
     submitLock.current=true;setBusy(true);setError("");
     try{
       const {data:{user}}=await supabase.auth.getUser();if(!user||user.id!==accountId)throw Error("Sign in again to publish.");
+      await requireVerifiedContacts([party.contact],true);
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       requestId.current ||= vacancyRequestId();
       const payload={id:requestId.current,user_id:user.id,poster_kind:party.kind,listing_term:term,title:form.title.trim(),company_name:form.company_name.trim(),

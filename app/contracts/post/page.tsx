@@ -1,4 +1,5 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, EQUIPMENT_OPTIONS, TRANSPORT_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
@@ -222,6 +223,7 @@ export default function PostContractPage() {
       if (!contractType) throw new Error("Choose a contract type before submitting.");
        if(postingIntent==="equipment"&&!equipmentNeeded)throw new Error("Select the equipment needed.");
       if (expectedEndDate && expectedEndDate < startDate) throw new Error("The contract completion date must follow the start date.");
+      await requireVerifiedContacts([contact],true);
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,"full")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       const photos = await upload(auth.user.id);
       const structuredDescription = [

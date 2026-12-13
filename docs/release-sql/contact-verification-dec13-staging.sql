@@ -1,4 +1,6 @@
--- Rollback-only until SMS provider and all UI flows are tested.\nBEGIN;\n-- Contact ownership is independent from document approval. Apply before enabling the frontend gate.
+-- Rollback-only until SMS provider and all UI flows are tested.
+BEGIN;
+-- Contact ownership is independent from document approval. Apply before enabling the frontend gate.
 -- No existing verified document, listing or account is changed.
 CREATE TABLE IF NOT EXISTS public.account_verified_phones (
  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
