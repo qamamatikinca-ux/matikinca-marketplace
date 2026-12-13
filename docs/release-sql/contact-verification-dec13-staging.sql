@@ -1,3 +1,4 @@
+-- DEFERRED: SMS verification has been removed from the website for now. Do not apply or commit this rollback-only prototype. It is retained solely for future review.
 -- Rollback-only until SMS provider and all UI flows are tested.
 BEGIN;
 -- Contact ownership is independent from document approval. Apply before enabling the frontend gate.

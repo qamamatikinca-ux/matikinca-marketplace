@@ -1,7 +1,5 @@
 "use client";
-import ContactNumberVerification from "@/components/ContactNumberVerification";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
-import {contactEnforcementEnabled} from "@/lib/contactVerification";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -147,7 +145,7 @@ export default function CompleteProfilePage() {
         <form onSubmit={finish} className="grid gap-4">
           <div className={`rounded-2xl border px-4 py-3 ${darkMode ? "border-white/10 bg-white/[.03]" : "border-black/10 bg-black/[.02]"}`}><p className="text-[10px] font-bold uppercase tracking-[.1em] opacity-45">Verified email</p><p className="mt-1 text-sm font-black">{email}</p></div>
           <label className="grid gap-2"><span className="text-sm font-bold">Full name</span><input className={input} value={form.full_name} onChange={(event) => setForm((current) => ({ ...current, full_name: event.target.value }))} autoComplete="name" maxLength={140} required /></label>
-          <label className="grid gap-2"><span className="text-sm font-bold">Cellphone number</span><input className={input} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="0821234567" maxLength={24} required /></label><ContactNumberVerification phone={form.phone}/>
+          <label className="grid gap-2"><span className="text-sm font-bold">Cellphone number</span><input className={input} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="0821234567" maxLength={24} required /></label>
           <label className="grid gap-2"><span className="text-sm font-bold">City or town</span><SouthAfricaLocationInput value={form.city} onChange={(value, selected) => setForm((current) => ({ ...current, city: value, province: selected?.province || current.province }))} darkMode={darkMode} allowAllSouthAfrica={false} ariaLabel="Your city or town" className={input} /></label>
           <label className="grid gap-2"><span className="text-sm font-bold">Province</span><select className={input} value={form.province} onChange={(event) => setForm((current) => ({ ...current, province: event.target.value }))} required><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}</select></label>
           <div className="grid gap-4 sm:grid-cols-2">

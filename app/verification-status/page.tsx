@@ -15,12 +15,12 @@ type Status = "not_started" | "phone_verified" | "pending" | "verified" | "rejec
 
 const STATUS_COPY: Record<Status, { title: string; step: number }> = {
   not_started: { title: "Not started", step: 0 },
-  phone_verified: { title: "Phone verified", step: 1 },
-  pending: { title: "Awaiting review", step: 2 },
-  verified: { title: "Verified", step: 3 },
-  under_review: { title: "Under review", step: 2 },
-  more_information_required: { title: "More information required", step: 2 },
-  rejected: { title: "Update required", step: 2 },
+  phone_verified: { title: "Not started", step: 0 },
+  pending: { title: "Awaiting review", step: 1 },
+  verified: { title: "Verified", step: 2 },
+  under_review: { title: "Under review", step: 1 },
+  more_information_required: { title: "More information required", step: 1 },
+  rejected: { title: "Update required", step: 1 },
 };
 
 export default function VerificationStatusPage() {
@@ -106,8 +106,8 @@ export default function VerificationStatusPage() {
               {!loading ? (hasLoadedStatus ? <StatusMark status={status} /> : null) : <div className="h-10 w-10 shrink-0 animate-spin rounded-full border-2 border-current/10 border-t-[#f6b800]" />}
             </div>
 
-            {hasLoadedStatus ? <div className={`mt-6 grid grid-cols-3 gap-3 border-t pt-5 ${darkMode ? "border-white/10" : "border-black/10"}`} aria-label="Verification progress">
-              {[[1, "Phone"], [2, "Documents"], [3, "Approval"]].map(([number, label], index) => {
+            {hasLoadedStatus ? <div className={`mt-6 grid grid-cols-2 gap-3 border-t pt-5 ${darkMode ? "border-white/10" : "border-black/10"}`} aria-label="Verification progress">
+              {[[1, "Documents"], [2, "Approval"]].map(([number, label], index) => {
                 const reached = copy.step >= index + 1 || status === "verified";
                 return (
                   <div key={String(label)} className="text-center">

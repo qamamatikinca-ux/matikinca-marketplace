@@ -1,6 +1,5 @@
 "use client";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
-import ContactNumberVerification from "@/components/ContactNumberVerification";
 import {PostingSelect, PostingMultiSelect, LICENCE_OPTIONS, DRIVER_ROLES, VEHICLE_OPTIONS} from "@/components/PostingSelect";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
@@ -368,7 +367,7 @@ export default function DriverProfileWizardV273() {
             <Field label="Professional headline"><PostingSelect className={input} value={form.headline} onChange={value=>field("headline",value)} options={DRIVER_ROLES}/></Field>
             <Field label="City or town"><SouthAfricaLocationInput className={input} value={form.city} onChange={(value, selected) => { field("city", value); if (selected?.province) field("province", selected.province); }} darkMode={darkMode} allowAllSouthAfrica={false} required /></Field>
             <Field label="Province"><select className={input} value={form.province} onChange={(event) => field("province", event.target.value)}><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}</select></Field>
-            <Field label="Contact number"><input className={input} value={form.phone} onChange={(event) => field("phone", event.target.value)} inputMode="tel" autoComplete="tel" /></Field><ContactNumberVerification phone={form.phone}/>
+            <Field label="Contact number"><input className={input} value={form.phone} onChange={(event) => field("phone", event.target.value)} inputMode="tel" autoComplete="tel" /></Field>
             <Field label="Email"><input className={input} type="email" value={form.email} onChange={(event) => field("email", event.target.value)} autoComplete="email" /></Field>
           </div>
         </> : null}
