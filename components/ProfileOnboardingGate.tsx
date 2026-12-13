@@ -12,6 +12,7 @@ const EXEMPT_PREFIXES = [
   "/reset-password",
   "/auth/",
   "/complete-profile",
+  "/account/verification",
 ];
 
 const PUBLIC_BROWSE_PREFIXES = [

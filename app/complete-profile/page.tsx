@@ -1,4 +1,5 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -118,6 +119,7 @@ export default function CompleteProfilePage() {
 
     setSaving(true);
     try {
+      await requireVerifiedContacts([phone]);
       const { data, error } = await supabase.rpc("loadlink_complete_my_profile", {
         p_payload: { ...form, full_name: form.full_name.trim(), phone, city: form.city.trim(), province: form.province.trim() },
       });
@@ -129,14 +131,14 @@ export default function CompleteProfilePage() {
       window.dispatchEvent(new Event("loadlink-profile-updated"));
       router.replace(next);
     } catch (error) {
-      setMessage(onboardingMessage(error));
+      setMessage(error instanceof Error&&/verify|verification/i.test(error.message)?error.message:onboardingMessage(error));
     } finally { setSaving(false); }
   }
 
   const input = `h-13 w-full rounded-2xl border px-4 text-[15px] font-semibold outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/12 bg-white/[.045] text-white placeholder:text-white/28" : "border-black/12 bg-[#fffdf8] text-black placeholder:text-black/30"}`;
 
   return (
-    <AuthShell title="Finish your LoadLink profile" description="Your email is verified. Add the contact details LoadLink needs before you start posting and messaging.">
+    <AuthShell title="Finish your LoadLink profile" description="Add your contact details before you start posting and messaging.">
       {loading ? (
         <div className="py-10 text-center"><div className="mx-auto h-11 w-11 animate-spin rounded-full border-2 border-current/10 border-t-[#f6b800]" /><p className="mt-4 text-sm font-semibold opacity-50">Restoring your profile setup…</p></div>
       ) : (

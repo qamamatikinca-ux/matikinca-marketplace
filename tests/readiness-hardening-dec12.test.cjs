@@ -1,0 +1,6 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs");
+const read=p=>fs.readFileSync(p,"utf8");
+test("browser My Posts never selects legacy owner keys",()=>{const s=read("app/my-posts/page.tsx");assert.doesNotMatch(s,/\.select\("[^"]*\bowner_key\b/);assert.doesNotMatch(s,/owner_key:\s*string/);});
+test("private receipt rejects unavailable, expired and non-live stock",()=>{const s=read("app/submissions/[id]/page.tsx");const line=s.split("\n").find(l=>l.includes("const isPublic="));assert.ok(line);assert.match(line,/lifecycle_status==="live"/);assert.match(line,/\["available","reserved"\]/);assert.match(line,/expires_at/);assert.match(s,/\{isPublic\?<button/);assert.match(s,/loadlink_listing_public_state/);});
+test("column-boundary SQL fails closed and preserves server-side access",()=>{const s=read("docs/release-sql/owner-key-column-boundary-dec12-staging.sql");assert.match(s,/REVOKE SELECT ON TABLE public.job_listings FROM authenticated/);assert.match(s,/attname<>'owner_key'/);assert.match(s,/insufficient_privilege/);assert.match(s,/has_column_privilege\('service_role'/);assert.match(s,/ROLLBACK;/);});
+test("PR workflow includes the full regression suite",()=>assert.match(read(".github/workflows/loadlink-pr-build-check-20260823.yml"),/run: npm test/));

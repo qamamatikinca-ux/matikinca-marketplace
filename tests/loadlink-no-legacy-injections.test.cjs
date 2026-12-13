@@ -18,8 +18,8 @@ test("the public showroom keeps real hours and reviews without made-up duplicate
   assert.doesNotMatch(repair, /<h2>Showroom hours<\/h2>/);
   assert.doesNotMatch(repair, /function repairDealerProfile\(/);
   assert.match(repair, /function removeLegacyDealerCards\(/);
-  assert.match(publicShowroom, /Trading times/);
-  assert.match(publicShowroom, /id="reviews"/);
+  assert.match(publicShowroom, /Opening hours/);
+  assert.match(publicShowroom, /id="reviews"/);assert.match(publicShowroom,/loadlink_public_dealer_reviews/);assert.match(publicShowroom,/parseHours\(dealer\?\.trading_hours\)/);
 });
 
 test("the Jobs carousel is owned by React rather than overwritten by a DOM patch", () => {

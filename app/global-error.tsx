@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { reportBrowserError } from "@/lib/monitoring/client";
 
 const RECOVERY_WINDOW_MS = 15000;
 
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { reportBrowserError("global-boundary", error); }, [error]);
   const [failedTwice, setFailedTwice] = useState(false);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
 import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@/lib/identityAccess";
 
@@ -749,6 +750,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     try {
       const user = await getFreshAuthenticatedUser();
       if (!user) throw new Error("Your sign-in session could not be confirmed.");
+      await requireVerifiedContacts([contactNumber,whatsappNumber],true);
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,"full")){setAccountIdentity(identity);return;}
       if(!dealerPost&&whatsappNumber&&whatsappNumber!==contactNumber){setMessage("Use your saved contact number for WhatsApp enquiries.");return;}
       if(!dealerPost&&!identity.contactLocked){await supabase.rpc("loadlink_save_identity_contact",{p_phone:contactNumber.trim()}).then(({error})=>{if(error)throw error;});setAccountIdentity(await getMyIdentityAccess());}
