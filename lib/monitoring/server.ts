@@ -5,7 +5,8 @@ export function initializeMonitoring(){
  if(initialised)return;
  const dsn=process.env.NEXT_PUBLIC_SENTRY_DSN||"";
  if(!dsn||!/^https:\/\/[a-f0-9]{32}@o\d+\.ingest\.de\.sentry\.io\/\d+$/i.test(dsn))return;
- Sentry.init({dsn,defaultIntegrations:false,sendDefaultPii:false,tracesSampleRate:0,environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],
+ const privacyOptions={defaultIntegrations:false as const,sendDefaultPii:false as const,tracesSampleRate:0};
+ Sentry.init({dsn,...privacyOptions,environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],
  beforeSend(event,hint){
   const source=event.tags?.source,kind=event.exception?.values?.[0]?.type;
   if(event.logger!=="loadlink.monitor"||typeof source!=="string"||!(sources as readonly string[]).includes(source)||typeof kind!=="string"||!(kinds as readonly string[]).includes(kind))return null;
