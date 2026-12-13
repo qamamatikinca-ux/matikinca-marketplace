@@ -1,0 +1,29 @@
+name: Resolve official Sentry SDK lockfile
+on:
+  push:
+    branches: [diagnostic/sentry-sdk-dec14]
+    paths: [.github/workflows/sentry-sdk-resolution.yml]
+permissions:
+  contents: write
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resolve pinned official SDK
+        run: npm install --package-lock-only --ignore-scripts --save-exact @sentry/nextjs
+      - name: Validate dependency installation
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Commit only dependency manifests on diagnostic branch
+        run: |
+          test "$GITHUB_REF_NAME" = "diagnostic/sentry-sdk-dec14"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Pin official Sentry Next.js SDK and reproducible lockfile"
+          git push origin HEAD:refs/heads/diagnostic/sentry-sdk-dec14
