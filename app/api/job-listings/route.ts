@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverRateLimit } from "@/lib/serverRateLimit";
+import { readPublicListingCache, writePublicListingCache } from "@/lib/publicListingRedis";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -190,6 +191,15 @@ export async function GET(request: Request) {
   const { url, key } = getSupabaseConfig();
   if (!url.startsWith("https://") || !key) return NextResponse.json({ error: "Listings are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
 
+  const cached = await readPublicListingCache();
+  if (cached && typeof cached === "object") {
+    const payload = cached as { rows?: unknown[]; dealers?: Record<string, DealerMeta>; source?: string };
+    if (payload.source === "public-rpc" && Array.isArray(payload.rows) && payload.dealers && typeof payload.dealers === "object" && !Array.isArray(payload.dealers)) {
+      const rows = payload.rows.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object" && isPublicListingRow(row as Record<string, unknown>));
+      return NextResponse.json({ rows, dealers: payload.dealers, source: "public-rpc" }, { headers: { "Cache-Control": "public, max-age=5, s-maxage=10, stale-while-revalidate=30", "X-LoadLink-Cache": "hit" } });
+    }
+  }
+
   const response = await supabaseRequest(url, key, "rpc/get_public_job_listings", { method: "POST", body: "{}" }).catch(()=>null);
   if (!response?.ok) {
     const service = await tryPostService(url, key);
@@ -203,8 +213,7 @@ export async function GET(request: Request) {
     : [];
 
   const maps = await loadDealerMaps(url, key, visibleRows).catch(()=>({byDealerId:{},byUserId:{}}));
-  return NextResponse.json(
-    { rows: enrichDealerRows(visibleRows, maps), dealers: maps.byDealerId, source: "public-rpc" },
-    { headers: { "Cache-Control": "public, max-age=5, s-maxage=10, stale-while-revalidate=30" } },
-  );
+  const payload = { rows: enrichDealerRows(visibleRows, maps), dealers: maps.byDealerId, source: "public-rpc" };
+  await writePublicListingCache(payload);
+  return NextResponse.json(payload, { headers: { "Cache-Control": "public, max-age=5, s-maxage=10, stale-while-revalidate=30", "X-LoadLink-Cache": "origin" } });
 }
