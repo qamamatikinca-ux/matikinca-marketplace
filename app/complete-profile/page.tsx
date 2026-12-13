@@ -1,4 +1,7 @@
 "use client";
+import ContactNumberVerification from "@/components/ContactNumberVerification";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
+import {contactEnforcementEnabled} from "@/lib/contactVerification";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -118,6 +121,7 @@ export default function CompleteProfilePage() {
 
     setSaving(true);
     try {
+      await requireVerifiedContacts([phone]);
       const { data, error } = await supabase.rpc("loadlink_complete_my_profile", {
         p_payload: { ...form, full_name: form.full_name.trim(), phone, city: form.city.trim(), province: form.province.trim() },
       });
@@ -129,21 +133,21 @@ export default function CompleteProfilePage() {
       window.dispatchEvent(new Event("loadlink-profile-updated"));
       router.replace(next);
     } catch (error) {
-      setMessage(onboardingMessage(error));
+      setMessage(error instanceof Error&&/verify|verification/i.test(error.message)?error.message:onboardingMessage(error));
     } finally { setSaving(false); }
   }
 
   const input = `h-13 w-full rounded-2xl border px-4 text-[15px] font-semibold outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/12 bg-white/[.045] text-white placeholder:text-white/28" : "border-black/12 bg-[#fffdf8] text-black placeholder:text-black/30"}`;
 
   return (
-    <AuthShell title="Finish your LoadLink profile" description="Your email is verified. Add the contact details LoadLink needs before you start posting and messaging.">
+    <AuthShell title="Finish your LoadLink profile" description="Add your contact details before you start posting and messaging.">
       {loading ? (
         <div className="py-10 text-center"><div className="mx-auto h-11 w-11 animate-spin rounded-full border-2 border-current/10 border-t-[#f6b800]" /><p className="mt-4 text-sm font-semibold opacity-50">Restoring your profile setup…</p></div>
       ) : (
         <form onSubmit={finish} className="grid gap-4">
           <div className={`rounded-2xl border px-4 py-3 ${darkMode ? "border-white/10 bg-white/[.03]" : "border-black/10 bg-black/[.02]"}`}><p className="text-[10px] font-bold uppercase tracking-[.1em] opacity-45">Verified email</p><p className="mt-1 text-sm font-black">{email}</p></div>
           <label className="grid gap-2"><span className="text-sm font-bold">Full name</span><input className={input} value={form.full_name} onChange={(event) => setForm((current) => ({ ...current, full_name: event.target.value }))} autoComplete="name" maxLength={140} required /></label>
-          <label className="grid gap-2"><span className="text-sm font-bold">Cellphone number</span><input className={input} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="0821234567" maxLength={24} required /></label>
+          <label className="grid gap-2"><span className="text-sm font-bold">Cellphone number</span><input className={input} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="0821234567" maxLength={24} required /></label><ContactNumberVerification phone={form.phone}/>
           <label className="grid gap-2"><span className="text-sm font-bold">City or town</span><SouthAfricaLocationInput value={form.city} onChange={(value, selected) => setForm((current) => ({ ...current, city: value, province: selected?.province || current.province }))} darkMode={darkMode} allowAllSouthAfrica={false} ariaLabel="Your city or town" className={input} /></label>
           <label className="grid gap-2"><span className="text-sm font-bold">Province</span><select className={input} value={form.province} onChange={(event) => setForm((current) => ({ ...current, province: event.target.value }))} required><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}</select></label>
           <div className="grid gap-4 sm:grid-cols-2">
