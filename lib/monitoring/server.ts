@@ -3,6 +3,7 @@ import {cleanFrames,kinds,sources,browsers,type Source,type Kind,type Frame} fro
 let budgetStart=0,count=0,blockedUntil=0,initialised=false;
 const verificationMessage="LoadLink Sentry SDK verification";
 const verificationReceipts=new Map<string,{sanitized:boolean;statusCode?:number}>();
+let monitoringClient:ReturnType<typeof Sentry.getClient>;
 export function initializeMonitoring(){
  if(initialised)return;
  const dsn=process.env.NEXT_PUBLIC_SENTRY_DSN||"";
@@ -21,7 +22,8 @@ export function initializeMonitoring(){
   return {type:event.type,event_id:event.event_id,message:verification?verificationMessage:undefined,timestamp:event.timestamp,platform:"javascript",level:"error",environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],sdk:event.sdk,logger:"loadlink.monitor",tags:{source,browser:typeof browser==="string"&&(browsers as readonly string[]).includes(browser)?browser:"unknown"},fingerprint:["loadlink",source,kind,...(frames.length?[frames.at(-1)!.filename,String(frames.at(-1)!.lineno)]:[])],exception:{values:[{type:kind,value:message,...(frames.length?{stacktrace:{frames}}:{})}]}};
  }});
  initialised=true;
- if(process.env.VERCEL_ENV==="preview")Sentry.getClient?.()?.on("afterSendEvent",(event,response)=>{if(event.event_id&&verificationReceipts.has(event.event_id)){const previous=verificationReceipts.get(event.event_id)!;verificationReceipts.set(event.event_id,{...previous,statusCode:response?.statusCode});}});
+ monitoringClient=Sentry.getClient?.();
+ if(process.env.VERCEL_ENV==="preview")monitoringClient?.on("afterSendEvent",(event,response)=>{if(event.event_id&&verificationReceipts.has(event.event_id)){const previous=verificationReceipts.get(event.event_id)!;verificationReceipts.set(event.event_id,{...previous,statusCode:response?.statusCode});}});
 }
 export async function sendDiagnostic(source:Source,kind:Kind,frames:Frame[]=[],browser="unknown"){
  if(!sources.includes(source)||!kinds.includes(kind)||Date.now()<blockedUntil)return {accepted:false};
@@ -40,11 +42,16 @@ export async function verifySentrySdk(){
  if(process.env.VERCEL_ENV!=="preview")return {accepted:false};
  try{
  initializeMonitoring();if(!initialised)return {accepted:false,reason:"missing-configuration"};
- verificationReceipts.clear();
- const eventId=Sentry.captureException(new Error(verificationMessage),{tags:{source:"connection-test",browser:"unknown"}});
- const flushed=await Sentry.flush(5000);
- const receipt=verificationReceipts.get(eventId);verificationReceipts.delete(eventId);
- const status=receipt?.statusCode;
- return {accepted:flushed&&receipt?.sanitized===true&&typeof status==="number"&&status>=200&&status<300,eventId,flushed,sanitizerPassed:receipt?.sanitized===true,ingestionStatus:status??null,transport:"official-sentry-sdk"};
+ const client=monitoringClient||Sentry.getClient();
+ if(!client)return {accepted:false,reason:"no-active-sdk-client"};
+ const eventId=crypto.randomUUID().replace(/-/g,"");
+ verificationReceipts.set(eventId,{sanitized:false});
+ const unsubscribe=client.on("afterSendEvent",(event,response)=>{if(event.event_id===eventId){const previous=verificationReceipts.get(eventId);verificationReceipts.set(eventId,{sanitized:previous?.sanitized===true,statusCode:response?.statusCode});}});
+ try{
+ client.captureEvent({event_id:eventId,level:"error",logger:"loadlink.monitor",message:verificationMessage,tags:{source:"connection-test",browser:"unknown"},exception:{values:[{type:"Error",value:verificationMessage}]}},{event_id:eventId});
+ const flushed=await client.flush(5000);
+ const receipt=verificationReceipts.get(eventId),status=receipt?.statusCode;
+ return {accepted:flushed&&receipt?.sanitized===true&&typeof status==="number"&&status>=200&&status<300,eventId,flushed,sanitizerPassed:receipt?.sanitized===true,ingestionStatus:status??null,clientPresent:true,dsnProject:client.getDsn()?.projectId??null,transport:"official-sentry-sdk"};
+ }finally{if(typeof unsubscribe==="function")unsubscribe();verificationReceipts.delete(eventId)}
  }catch{return {accepted:false,reason:"sdk-verification-failed"}}
 }
