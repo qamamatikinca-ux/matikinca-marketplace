@@ -13,7 +13,7 @@ export function initializeMonitoring(){
   const frames=cleanFrames(event.exception?.values?.[0]?.stacktrace?.frames);
   const browser=event.tags?.browser;
   const message=source==="connection-test"?"LoadLink Sentry SDK verification":"LoadLink "+source+" ("+kind+")";
-  return {event_id:event.event_id,timestamp:event.timestamp,platform:"javascript",level:"error",environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],sdk:event.sdk,logger:"loadlink.monitor",tags:{source,browser:typeof browser==="string"&&(browsers as readonly string[]).includes(browser)?browser:"unknown"},fingerprint:["loadlink",source,kind,...(frames.length?[frames.at(-1)!.filename,String(frames.at(-1)!.lineno)]:[])],exception:{values:[{type:kind,value:message,...(frames.length?{stacktrace:{frames}}:{})}]}};
+  return {type:event.type,event_id:event.event_id,timestamp:event.timestamp,platform:"javascript",level:"error",environment:process.env.VERCEL_ENV==="production"?"production":"preview",release:(process.env.VERCEL_GIT_COMMIT_SHA||"").match(/^[a-f0-9]{40}$/)?.[0],sdk:event.sdk,logger:"loadlink.monitor",tags:{source,browser:typeof browser==="string"&&(browsers as readonly string[]).includes(browser)?browser:"unknown"},fingerprint:["loadlink",source,kind,...(frames.length?[frames.at(-1)!.filename,String(frames.at(-1)!.lineno)]:[])],exception:{values:[{type:kind,value:message,...(frames.length?{stacktrace:{frames}}:{})}]}};
  }});
  initialised=true;
 }
