@@ -28,14 +28,14 @@ export async function POST(request: NextRequest) {
   const secret = process.env.PAYSTACK_SECRET_KEY;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!secret || !url || !service) {
+  if (process.env.VERCEL_ENV !== "production" || !secret?.startsWith("sk_live_") || !url || !service) {
     return Response.json({ error: "Payment service is not configured." }, { status: 503 });
   }
 
   const raw = await request.text();
   const expected = crypto.createHmac("sha512", secret).update(raw).digest("hex");
   const supplied = request.headers.get("x-paystack-signature") || "";
-  if (!supplied || supplied.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+  if (!/^[a-f0-9]{128}$/.test(supplied) || supplied.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
     return Response.json({ error: "Invalid signature." }, { status: 401 });
   }
 
@@ -53,14 +53,14 @@ export async function POST(request: NextRequest) {
   try {
     if (event.event === "charge.success") {
       const reference = String(data.reference || "");
-      if (!reference) return Response.json({ ok: true });
+      if (!/^[A-Za-z0-9.=-]{1,200}$/.test(reference)) return Response.json({ ok: true });
 
       const verifyResponse = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
         headers: { Authorization: `Bearer ${secret}` },
-        cache: "no-store",
+        cache: "no-store", redirect:"error", signal:AbortSignal.timeout(15000),
       });
       const verified = await verifyResponse.json();
-      if (!verifyResponse.ok || !verified?.status || verified?.data?.status !== "success") {
+      if (!verifyResponse.ok || !verified?.status || verified?.data?.status !== "success" || verified?.data?.domain !== "live") {
         return Response.json({ error: "Payment could not be verified." }, { status: 400 });
       }
       if (String(verified?.data?.reference || "") !== reference) {
@@ -75,71 +75,9 @@ export async function POST(request: NextRequest) {
       if (payment.error) throw payment.error;
 
       if (!payment.data) {
-        // Only genuine Paystack recurring Pro/Dealer charges may be reconstructed.
-        // Manual credits must always have a server-created LoadLink order first.
-        const verifiedData = verified.data || {};
-        const metadata = obj(verifiedData.metadata);
-        let userId = String(metadata.loadlink_user_id || "");
-        let plan = String(metadata.loadlink_plan || "");
-        if (!plan) plan = planFromCode(codeFrom(verifiedData));
-        const email = String(verifiedData?.customer?.email || "");
-
-        if (!userId && email) {
-          const profile = await admin.from("profiles").select("id").ilike("email", email).limit(1).maybeSingle();
-          if (profile.error) throw profile.error;
-          userId = String(profile.data?.id || "");
-        }
-        if (!userId || !["pro", "dealer"].includes(plan) || !codeFrom(verifiedData)) {
-          return Response.json({ ok: true });
-        }
-
-        const expectedPlan = await admin
-          .from("subscription_plans")
-          .select("price_cents,currency")
-          .eq("code", plan)
-          .eq("is_active", true)
-          .maybeSingle();
-        if (expectedPlan.error) throw expectedPlan.error;
-        if (!expectedPlan.data) return Response.json({ ok: true });
-
-        if (
-          Number(verifiedData.amount) !== Number(expectedPlan.data.price_cents) ||
-          String(verifiedData.currency || "").toUpperCase() !== String(expectedPlan.data.currency || "ZAR").toUpperCase()
-        ) {
-          return Response.json({ error: "Recurring payment amount did not match the LoadLink plan." }, { status: 409 });
-        }
-
-        const inserted = await admin
-          .from("admin_payments")
-          .insert({
-            user_id: userId,
-            amount_cents: Number(verifiedData.amount),
-            currency: String(verifiedData.currency || "ZAR").toUpperCase(),
-            status: "pending",
-            provider: "paystack",
-            reference,
-            external_reference: reference,
-            provider_transaction_id: String(verifiedData.id || ""),
-            payer_email: email || null,
-            payment_type: "subscription",
-            package_type: plan,
-            description: `LoadLink ${plan} subscription renewal`,
-            metadata: { recurring: true, paystack_plan_code: codeFrom(verifiedData) || null },
-          })
-          .select("id,user_id,package_type,payment_type,status,amount_cents,currency,reference,metadata")
-          .single();
-
-        if (inserted.error) {
-          if (inserted.error.code !== "23505") throw inserted.error;
-          payment = await admin
-            .from("admin_payments")
-            .select("id,user_id,package_type,payment_type,status,amount_cents,currency,reference,metadata")
-            .eq("reference", reference)
-            .maybeSingle();
-          if (payment.error) throw payment.error;
-        } else {
-          payment = { data: inserted.data, error: null } as typeof payment;
-        }
+        // Unmatched charges must be reconciled to an existing LoadLink order by the Control Centre.
+        // A Paystack metadata field or payer email is not sufficient proof of a subscription owner.
+        return Response.json({error:"Payment requires reconciliation."},{status:409});
       }
 
       if (!payment.data) throw new Error("Verified payment could not be matched to a LoadLink payment record.");
@@ -222,7 +160,7 @@ export async function POST(request: NextRequest) {
 
     return Response.json({ ok: true });
   } catch (error) {
-    console.error("LoadLink Paystack webhook error", error);
+    console.error("LoadLink Paystack webhook processing failed");
     return Response.json({ error: "Webhook processing failed." }, { status: 500 });
   }
 }
