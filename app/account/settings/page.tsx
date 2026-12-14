@@ -1,6 +1,7 @@
 "use client";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 
+import FirebaseNotificationSettings from "@/components/FirebaseNotificationSettings";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
@@ -23,7 +24,6 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import { SOUTH_AFRICAN_PROVINCES } from "@/lib/southAfricaLocations";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { profileRowToMessagePrivacy, writeMessagePrivacy } from "@/lib/messagePrivacy";
-import { enableLoadLinkPush, getLoadLinkPushState, type PushState } from "@/lib/pushNotifications";
 import { enableBrowserAlerts, getBrowserAlertState, type BrowserAlertState } from "@/lib/browserAlerts";
 
 type SettingsView = "overview" | "profile" | "work" | "notifications" | "messages" | "security" | "billing" | "team";
@@ -84,8 +84,6 @@ export default function AccountSettingsPage() {
   const [hasDriverProfile, setHasDriverProfile] = useState(false);
   const [settingsView, setSettingsView] = useState<SettingsView>("overview");
 
-  const [pushState, setPushState] = useState<PushState>("disabled");
-  const [pushBusy, setPushBusy] = useState(false);
   const [browserAlertState, setBrowserAlertState] = useState<BrowserAlertState>("disabled");
   const [browserAlertBusy, setBrowserAlertBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -142,7 +140,6 @@ export default function AccountSettingsPage() {
     const initialSync = window.setTimeout(syncHash, 0);
     window.addEventListener("hashchange", syncHash);
     const initialLoad = window.setTimeout(() => void load(), 0);
-    getLoadLinkPushState().then(setPushState).catch(() => undefined);
     const permissionSync = window.setTimeout(() => setBrowserAlertState(getBrowserAlertState()), 0);
     return () => { window.clearTimeout(initialSync); window.clearTimeout(initialLoad); window.clearTimeout(permissionSync); window.removeEventListener("hashchange", syncHash); };
   }, []);
@@ -187,20 +184,6 @@ export default function AccountSettingsPage() {
     } finally { setPreferenceSaving(null); }
   }
 
-  async function enablePush() {
-    if (pushBusy || pushState === "enabled") return;
-    setPushBusy(true); setMessage("");
-    try {
-      const next = await enableLoadLinkPush();
-      setPushState(next);
-      if (next === "enabled") setMessage("This device is subscribed to push notifications. Actual delivery depends on the LoadLink notification service.");
-      else if (next === "blocked") setMessage("Push notifications are blocked in this browser's notification settings.");
-      else if (next === "unconfigured") setMessage("Push notifications are temporarily unavailable. Please try again later.");
-      else if (next === "unsupported") setMessage("This browser does not support web push notifications.");
-    } catch (error) {
-      setMessage(friendlyError(error, "Push notifications could not be enabled."));
-    } finally { setPushBusy(false); }
-  }
 
   async function activateBrowserAlerts() {
     if (browserAlertBusy || browserAlertState === "enabled") return;
@@ -458,23 +441,7 @@ export default function AccountSettingsPage() {
                 {browserAlertBusy ? "Enabling…" : browserAlertState === "enabled" ? "Enabled" : browserAlertState === "disabled" ? "Enable alerts" : "Unavailable"}
               </button>
             </div>
-            <div data-loadlink-push-status="true" className={`mt-5 flex flex-col gap-3 rounded-xl border px-4 py-4 sm:flex-row sm:items-center sm:justify-between ${darkMode ? "border-white/15 bg-white/[.03]" : "border-black/10 bg-[#faf9f5]"}`}>
-              <div className="min-w-0">
-                <strong className="block text-sm font-semibold">Phone push notifications</strong>
-                <p role="status" className={`mt-1 text-xs leading-5 ${muted}`}>
-                  {pushState === "enabled" ? "This device is subscribed. Delivery is not guaranteed until the notification service is verified."
-                    : pushState === "blocked" ? "Notifications are blocked. Allow them in your browser or device settings."
-                    : pushState === "unconfigured" ? "Phone alerts are unavailable while the notification service is not configured."
-                    : pushState === "unsupported" ? "This browser cannot receive LoadLink push notifications."
-                    : "Enable supported phone alerts for messages and account activity."}
-                </p>
-              </div>
-              <button type="button" onClick={() => void enablePush()}
-                disabled={pushBusy || pushState === "enabled" || pushState === "unsupported" || pushState === "unconfigured" || pushState === "blocked"}
-                className={`min-h-11 shrink-0 rounded-xl px-5 text-xs font-semibold ${pushState === "disabled" ? "bg-[#f6b800] text-black" : darkMode ? "bg-white/10 text-white" : "bg-black/5 text-black"} disabled:cursor-not-allowed disabled:opacity-60`}>
-                {pushBusy ? "Enabling…" : pushState === "enabled" ? "Subscribed" : pushState === "disabled" ? "Enable alerts" : "Unavailable"}
-              </button>
-            </div>
+            {user ? <FirebaseNotificationSettings userId={user.id} darkMode={darkMode}/> : null}
             <div className="mt-5 grid gap-2">
               <SettingsRoute href="/notifications" title="Notification inbox" description="See notifications and mark them read." darkMode={darkMode} />
               <SettingsRoute href="/account/settings#message-privacy" title="Message privacy" description="Manage typing, activity and notification preview settings." darkMode={darkMode} onClick={() => setSettingsView("messages")} />

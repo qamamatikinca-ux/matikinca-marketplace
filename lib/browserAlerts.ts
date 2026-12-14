@@ -1,5 +1,7 @@
 "use client";
 
+import {savedPush} from "@/lib/firebase/local";
+
 export type BrowserAlertState = "unsupported" | "blocked" | "enabled" | "disabled";
 
 export function getBrowserAlertState(): BrowserAlertState {
@@ -21,16 +23,17 @@ export async function showLoadLinkBrowserAlert(notification: {
   id: string; title: string; body: string; href?: string | null;
 }): Promise<void> {
   if (typeof document === "undefined" || document.visibilityState === "visible" || getBrowserAlertState() !== "enabled") return;
+  if(savedPush())return;
   const href = notification.href && notification.href.startsWith("/") && !notification.href.startsWith("//") && !/[\\\u0000-\u001f\u007f]/.test(notification.href)
     ? notification.href : "/notifications";
   try {
     const registration = await navigator.serviceWorker.getRegistration("/");
     if (!registration) return;
     await registration.showNotification(notification.title || "LoadLink", {
-      body: notification.body || "You have a new update on LoadLink.",
+      body: "You have a new update on LoadLink.",
       icon: "/images/loadlink-logo-light.png",
       badge: "/images/loadlink-logo-light.png",
-      tag: "loadlink-in-app-" + notification.id,
+      tag: "loadlink-" + notification.id,
       data: { url: href },
     });
   } catch {

@@ -26,7 +26,7 @@ export function initializeMonitoring(){
  if(monitoringClient){
   // Defense in depth: rebuild event payload and discard every other envelope item immediately before transmission.
   monitoringClient.on("beforeEnvelope",envelope=>{
-   const safeItems:typeof envelope[1]=[];
+   const safeItems:Array<(typeof envelope[1])[number]>=[];
    for(const item of envelope[1]){
     if(item[0].type!=="event")continue;
     const raw=item[1] as unknown as {event_id?:string;logger?:string;tags?:{source?:string;browser?:string};exception?:{values?:{type?:string;stacktrace?:{frames?:unknown}}[]};timestamp?:number;platform?:string};
@@ -37,7 +37,7 @@ export function initializeMonitoring(){
     if(receipts.has(raw.event_id))receipts.set(raw.event_id,{...receipts.get(raw.event_id),sanitized:true});
    }
    // Discard envelope-level trace/baggage; preserve only routing and event identity.
-   const h=envelope[0];envelope[0]={event_id:h.event_id,sent_at:h.sent_at,dsn:h.dsn};envelope[1]=safeItems;
+   const h=envelope[0];envelope[0]={event_id:h.event_id,sent_at:h.sent_at,dsn:h.dsn};envelope[1]=safeItems as typeof envelope[1];
   });
   monitoringClient.on("afterSendEvent",(event,response)=>{if(event.event_id&&receipts.has(event.event_id)){const previous=receipts.get(event.event_id)!;receipts.set(event.event_id,{...previous,statusCode:response?.statusCode});}});
  }

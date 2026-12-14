@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/materialize-truck-model-photos.mjs && node scripts/finalize-login-artwork.mjs && node scripts/materialize-face-models.mjs && node scripts/materialize-logo-model.mjs",
+    "prebuild": "node scripts/materialize-truck-model-photos.mjs && node scripts/finalize-login-artwork.mjs && node scripts/materialize-face-models.mjs && node scripts/materialize-logo-model.mjs && node scripts/materialize-firebase-worker.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -19,7 +19,8 @@
     "onnxruntime-web": "1.31.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "web-push": "3.6.7"
+    "web-push": "3.6.7",
+    "firebase": "13.5.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -29,6 +30,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "esbuild": "0.28.2"
   }
 }
