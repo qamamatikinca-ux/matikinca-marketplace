@@ -13,23 +13,18 @@ function clients(request: NextRequest) {
   };
 }
 
-function origin(request: NextRequest) {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
-  if (configured) return configured;
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const proto = request.headers.get("x-forwarded-proto") || "https";
-  return host ? `${proto}://${host}` : new URL(request.url).origin;
-}
+function origin() { return "https://matikinca-marketplace.vercel.app"; }
 
 export async function POST(request: NextRequest) {
   try {
     const secret = process.env.PAYSTACK_SECRET_KEY;
-    if (!secret) return Response.json({ error: "Payments are not available yet." }, { status: 503 });
+    if (process.env.VERCEL_ENV !== "production" || !secret?.startsWith("sk_live_") || !process.env.SUPABASE_SERVICE_ROLE_KEY) return Response.json({ error: "Payments are not available yet." }, { status: 503 });
 
     const { user, admin } = clients(request);
     const { data: auth } = await user.auth.getUser();
-    if (!auth.user) return Response.json({ error: "Sign in to continue." }, { status: 401 });
+    if (!auth.user || auth.user.is_anonymous) return Response.json({ error: "Sign in to continue." }, { status: 401 });
 
+    if (!auth.user.email || !auth.user.email_confirmed_at) return Response.json({error:"Verify your email before paying."},{status:409});
     const st = await user.rpc("loadlink_get_my_intelligence_state");
     if (st.error) throw st.error;
     const state = st.data || {};
@@ -64,11 +59,11 @@ export async function POST(request: NextRequest) {
 
     const standardAmount = Number(plan.data.price_cents || 0);
     const amount = Number(req.data.final_amount_cents || req.data.estimated_amount_cents || standardAmount || 0);
-    if (!amount || amount < 1) return Response.json({ error: "LoadLink could not determine the approved payment amount." }, { status: 409 });
+    if (!Number.isSafeInteger(amount) || amount < 1 || String(plan.data.currency).toUpperCase() !== "ZAR") return Response.json({ error: "LoadLink could not determine the approved payment amount." }, { status: 409 });
 
     const existing = await admin
       .from("admin_payments")
-      .select("reference,status,created_at,metadata")
+      .select("reference,status,created_at,metadata,amount_cents,currency")
       .eq("user_id", auth.user.id)
       .eq("payment_type", "subscription")
       .eq("package_type", planCode)
@@ -77,12 +72,13 @@ export async function POST(request: NextRequest) {
       .limit(1)
       .maybeSingle();
 
+    if (existing.error) throw existing.error;
     if (existing.data?.reference && existing.data.metadata && typeof existing.data.metadata === "object") {
       const metadata = existing.data.metadata as Record<string, unknown>;
       const same = String(metadata.plan_request_id || "") === requestId;
       const authorizationUrl = String(metadata.authorization_url || "");
       const created = new Date(existing.data.created_at || 0).getTime();
-      if (same && authorizationUrl && Number.isFinite(created) && Date.now() - created < 30 * 60 * 1000) {
+      if (same && Number(existing.data.amount_cents)===amount && String(existing.data.currency).toUpperCase()==="ZAR" && /^https:\/\/checkout\.paystack\.com\//.test(authorizationUrl) && Number.isFinite(created) && Date.now() - created < 30 * 60 * 1000) {
         return Response.json({ authorization_url: authorizationUrl, reference: existing.data.reference, reused: true });
       }
     }
@@ -93,7 +89,7 @@ export async function POST(request: NextRequest) {
       email: auth.user.email,
       amount,
       currency: String(plan.data.currency || "ZAR").toUpperCase(),
-      callback_url: `${origin(request)}/payments/status`,
+      callback_url: `${origin()}/payments/status`,
       metadata: {
         loadlink_plan_request_id: req.data.id,
         loadlink_user_id: auth.user.id,
@@ -110,9 +106,10 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
       body: JSON.stringify(init),
+      redirect: "error", signal: AbortSignal.timeout(15000),
     });
     const paystack = await response.json();
-    if (!response.ok || !paystack?.status || !paystack?.data?.authorization_url) {
+    if (!response.ok || !paystack?.status || !/^https:\/\/checkout\.paystack\.com\//.test(String(paystack?.data?.authorization_url||""))) {
       throw new Error(paystack?.message || "Paystack could not start checkout.");
     }
 
@@ -140,6 +137,6 @@ export async function POST(request: NextRequest) {
 
     return Response.json({ authorization_url: paystack.data.authorization_url, reference: paystack.data.reference });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "LoadLink could not start payment." }, { status: 400 });
+    return Response.json({ error:  "LoadLink could not start payment. Please try again." }, { status: 400 });
   }
 }
