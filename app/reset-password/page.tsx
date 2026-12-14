@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import AuthShell from "@/components/AuthShell";
 import PasswordStrengthMeter, { passwordStrength } from "@/components/PasswordStrengthMeter";
 import { friendlyAuthError, strongPasswordIssue } from "@/lib/authSecurity";
-import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
+import { isSupabaseConfigured } from "@/lib/supabaseClient";
+import { recoverySupabase } from "@/lib/recoverySupabase";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 
-type RecoveryState = "checking" | "ready" | "invalid";
+type RecoveryState = "checking" | "confirm" | "ready" | "invalid";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -19,6 +20,7 @@ export default function ResetPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("Checking your reset link…");
   const [busy, setBusy] = useState(false);
+  const [pendingHash,setPendingHash]=useState("");
 
   useEffect(() => {
     let active = true;
@@ -57,8 +59,8 @@ export default function ResetPasswordPage() {
       const accessToken = hash.get("access_token");
       const refreshToken = hash.get("refresh_token");
       const hashType = hash.get("type");
-      if (accessToken && refreshToken && (!hashType || hashType === "recovery")) {
-        const { error } = await supabase.auth.setSession({
+      if (accessToken && refreshToken && hashType === "recovery") {
+        const { error } = await recoverySupabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
         });
@@ -72,7 +74,7 @@ export default function ResetPasswordPage() {
       // opened in the same browser that requested them.
       const code = query.get("code");
       if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        const { error } = await recoverySupabase.auth.exchangeCodeForSession(code);
         if (!error) {
           acceptRecovery();
           return;
@@ -81,17 +83,10 @@ export default function ResetPasswordPage() {
 
       // Also support a token_hash recovery template if LoadLink switches to
       // that Supabase email-template form later.
-      const tokenHash = query.get("token_hash");
-      const queryType = query.get("type");
+      const tokenHash = hash.get("token_hash") || query.get("token_hash");
+      const queryType = hash.get("type") || query.get("type");
       if (tokenHash && queryType === "recovery") {
-        const { error } = await supabase.auth.verifyOtp({
-          token_hash: tokenHash,
-          type: "recovery",
-        });
-        if (!error) {
-          acceptRecovery();
-          return;
-        }
+        if(active){setPendingHash(tokenHash);window.history.replaceState({}, "", "/reset-password");setState("confirm");setMessage("");}return;
       }
 
       rejectRecovery();
@@ -101,6 +96,7 @@ export default function ResetPasswordPage() {
     return () => { active = false; };
   }, []);
 
+  async function confirmRecovery(){if(!pendingHash||busy)return;setBusy(true);try{const {data,error}=await recoverySupabase.auth.verifyOtp({token_hash:pendingHash,type:"recovery"});if(error||!data.session)throw Error();setPendingHash("");setState("ready");setMessage("");}catch{setState("invalid");setMessage("This reset link is invalid or expired. Request a new one.");}finally{setBusy(false)}}
   async function update(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (state !== "ready" || busy) return;
@@ -110,9 +106,10 @@ export default function ResetPasswordPage() {
     if (password !== confirmPassword) { setMessage("The two passwords do not match."); return; }
     setBusy(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password });
+      const { error } = await recoverySupabase.auth.updateUser({ password });
       if (error) throw error;
-      await supabase.auth.signOut({ scope: "global" }).catch(() => undefined);
+      const result=await recoverySupabase.auth.signOut({ scope: "global" });
+      if(result.error){setMessage("Password changed. Please close this page and sign in again.");setState("invalid");return;}
       router.replace("/login?reset=success");
     } catch (error) {
       setMessage(friendlyAuthError(error, "reset"));
@@ -124,8 +121,8 @@ export default function ResetPasswordPage() {
   const input = `h-13 w-full rounded-2xl border px-4 text-[15px] font-semibold outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/12 bg-white/[.045] text-white" : "border-black/12 bg-[#fffdf8] text-black"}`;
 
   return (
-    <AuthShell title="Choose a new password" description="Create a strong new password. After the reset, LoadLink returns you to sign in with the new password.">
-      {state === "ready" ? (
+    <AuthShell recoveryLocked title="Choose a new password" description="Create a strong new password. After the reset, LoadLink returns you to sign in with the new password.">
+      {state === "confirm" ? <div className="grid gap-3"><p className="text-sm">Confirm that you opened this recovery email.</p><button type="button" disabled={busy} onClick={()=>void confirmRecovery()} className="min-h-12 rounded-xl bg-[#f6b800] text-sm font-semibold text-black">{busy?"Verifying…":"Continue securely"}</button></div> : state === "ready" ? (
         <form onSubmit={update} className="grid gap-4">
           <div className="grid gap-2"><label className="grid gap-2"><span className="text-sm font-bold">New password</span><input className={input} type="password" autoComplete="new-password" maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} required /></label><PasswordStrengthMeter password={password} darkMode={darkMode} /></div>
           <label className="grid gap-2"><span className="text-sm font-bold">Confirm new password</span><input className={input} type="password" autoComplete="new-password" maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />{confirmPassword ? <span className={`text-[11px] font-bold ${password === confirmPassword ? "text-emerald-500" : "text-red-500"}`}>{password === confirmPassword ? "Passwords match" : "Passwords do not match"}</span> : null}</label>

@@ -16,7 +16,7 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
+    detectSessionInUrl: typeof window === "undefined" || !["/reset-password","/auth/code-recovery"].includes(window.location.pathname),
     flowType: "pkce",
   },
 });

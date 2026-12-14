@@ -22,6 +22,7 @@ export const recoverySupabase = createClient(
   configured ? supabaseKey : "placeholder-key",
   {
     auth: {
+      storageKey: "loadlink-isolated-recovery-v1",
       persistSession: false,
       autoRefreshToken: false,
       detectSessionInUrl: false,

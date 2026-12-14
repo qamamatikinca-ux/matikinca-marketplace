@@ -15,7 +15,6 @@ import type { ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import LoadLinkLoading from "@/components/LoadLinkLoading";
 import MfaSecurityCard from "@/components/MfaSecurityCard";
-import PasswordStrengthMeter from "@/components/PasswordStrengthMeter";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import { clearActiveAccountState, syncAccountState } from "@/lib/accountState";
 import { isAuthenticatedUser, loginHref } from "@/lib/auth";
@@ -78,8 +77,6 @@ export default function AccountSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [preferenceSaving, setPreferenceSaving] = useState<PreferenceKey | null>(null);
   const [hasDriverProfile, setHasDriverProfile] = useState(false);
   const [settingsView, setSettingsView] = useState<SettingsView>("overview");
@@ -252,15 +249,6 @@ export default function AccountSettingsPage() {
     finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
   }
 
-  async function updatePassword() {
-    if (password.length < 12 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) { setMessage("Use at least 12 characters with upper/lowercase, a number and a symbol."); return; }
-    if (password !== confirmPassword) { setMessage("The two passwords do not match."); return; }
-    setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    setSaving(false);
-    if (error) { setMessage(friendlyError(error, "The password could not be updated.")); return; }
-    setPassword(""); setConfirmPassword(""); setMessage("Password updated successfully.");
-  }
 
   async function signOut() { await supabase.auth.signOut(); clearActiveAccountState(); window.location.href = "/"; }
 
@@ -484,7 +472,7 @@ export default function AccountSettingsPage() {
 
         {settingsView === "security" ? (
           <div className="mt-6 grid max-w-3xl gap-4">
-            <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Password</h2><a href="/forgot-password" className="mt-3 block text-sm font-semibold underline">Request password reset</a><a href="/account/verification" className="mt-3 block text-sm font-semibold underline">Email verification</a><p className={`mt-2 text-sm ${muted}`}>{googleOnly ? "Set a LoadLink password while keeping Google sign-in connected." : "Change your password without disconnecting other sign-in methods."}</p><div className="mt-5 grid gap-4 md:grid-cols-2"><div className="grid gap-2"><Field label={googleOnly ? "Set a password" : "New password"}><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" className={input} /></Field>{password ? <PasswordStrengthMeter password={password} darkMode={darkMode} /> : null}</div><Field label="Confirm password"><input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" className={input} /></Field></div><button type="button" onClick={() => void updatePassword()} disabled={saving || !password} className="mt-5 h-11 rounded-xl bg-[#f6b800] px-5 text-xs font-semibold text-black disabled:opacity-40">{googleOnly ? "Set password" : "Update password"}</button></section>
+            <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Password</h2><p className={`mt-2 text-sm ${muted}`}>{googleOnly ? "Set a LoadLink password while keeping Google sign-in connected." : "Change your password securely."} We will confirm your identity using a new email recovery link before allowing the change.</p><Link href="/forgot-password" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#f6b800] px-5 text-xs font-semibold text-black">Verify email and {googleOnly?"set password":"change password"}</Link><a href="/account/verification" className="mt-3 block text-sm font-semibold underline">Email verification</a></section>
             <MfaSecurityCard darkMode={darkMode} />
             <section className={`border p-5 md:p-7 ${surface}`}><div className="flex items-center justify-between gap-4"><div><h2 className="text-xl font-bold">Cookies</h2><p className={`mt-2 text-sm ${muted}`}>Choose whether to allow optional cookies.</p></div><button type="button" onClick={() => window.dispatchEvent(new Event("loadlink:open-cookie-preferences"))} className="ll-settings-neutral-action ll-settings-manage-button">Manage</button></div></section>
             <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Account access</h2><p className={`mt-2 text-sm ${muted}`}>Sign out or request account deletion.</p><div className="ll-settings-security-actions"><button type="button" onClick={() => void signOut()} className="ll-settings-security-button ll-settings-neutral-action"><LoadLinkIcon name="logout" size={17} />Sign out</button><button type="button" onClick={requestDeletion} className="ll-settings-security-button ll-settings-danger-action"><LoadLinkIcon name="trash" size={17} />Request deletion</button></div></section>
