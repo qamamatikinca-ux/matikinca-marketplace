@@ -47,6 +47,8 @@ function normalizePhone(value: string) {
 
 function onboardingMessage(error: unknown) {
   const raw = error && typeof error === "object" && "message" in error ? String((error as { message?: unknown }).message || "") : String(error || "");
+  if (/RECOVERY_ID_MISMATCH|RECOVERY_ID_LOCKED/i.test(raw)) return "Your identity details do not match the existing record. Contact LoadLink support to correct them.";
+  if (/valid 13-digit|valid South African ID|passport number/i.test(raw)) return "Check your identity document number and try again.";
   if (/PHONE_ALREADY_IN_USE/i.test(raw)) return "This phone number is already in use on another LoadLink account.";
   if (/PROFILE_ONBOARDING_INCOMPLETE/i.test(raw)) return raw.split("PROFILE_ONBOARDING_INCOMPLETE:")[1]?.trim() || "Complete the required profile information.";
   if (/loadlink_complete_my_profile|schema cache|does not exist/i.test(raw)) return "Profile setup is being activated. Refresh in a moment and continue from your saved draft.";
@@ -56,6 +58,10 @@ function onboardingMessage(error: unknown) {
 export default function CompleteProfilePage() {
   const router = useRouter();
   const { darkMode } = useLoadLinkTheme();
+  const [idType,setIdType]=useState<"south_african_id"|"passport">("south_african_id");
+  const [idNumber,setIdNumber]=useState("");
+  const [issuer,setIssuer]=useState("");
+  const validId=idType==="south_african_id"?/^\d{13}$/.test(idNumber):/^[A-Z]{2}$/.test(issuer)&&/^[A-Z0-9]{4,20}$/.test(idNumber);
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [form, setForm] = useState<Draft>(EMPTY);
@@ -74,6 +80,7 @@ export default function CompleteProfilePage() {
       if (!isAuthenticatedUser(userData.user)) { router.replace(`/login?next=${encodeURIComponent("/complete-profile?next="+encodeURIComponent(resolvedNext))}`); return; }
       const id = userData.user.id;
       setUserId(id);
+      if(!userData.user.email_confirmed_at){router.replace("/login");return;}
       setEmail(userData.user.email || "");
 
       let local: Partial<Draft> = {};
@@ -112,6 +119,7 @@ export default function CompleteProfilePage() {
     event.preventDefault();
     if (!userId || saving) return;
     setMessage("");
+    if(!validId){setMessage("Enter a valid identity document number.");return;}
     const phone = normalizePhone(form.phone);
     if (form.full_name.trim().length < 2) { setMessage("Enter your full name."); return; }
     if (!phone) { setMessage("Enter a valid South African cellphone number, such as 0821234567."); return; }
@@ -122,11 +130,13 @@ export default function CompleteProfilePage() {
     setSaving(true);
     try {
       await requireVerifiedContacts([phone]);
-      const { data, error } = await supabase.rpc("loadlink_complete_my_profile", {
+      const { data, error } = await supabase.rpc("loadlink_complete_my_profile_with_recovery_id", {
+        p_type:idType,p_number:idNumber,p_issuer:idType==="south_african_id"?"ZA":issuer,
         p_payload: { ...form, full_name: form.full_name.trim(), phone, city: location.name, province: location.province },
       });
       if (error) throw error;
       if (!data || data.ok !== true) throw new Error("PROFILE_ONBOARDING_INCOMPLETE");
+      setIdNumber("");
       await supabase.auth.updateUser({ data: { full_name: form.full_name.trim(), name: form.full_name.trim() } });
       window.localStorage.removeItem(draftKey(userId));
       await Promise.allSettled([syncAccountState(), refreshLoadLinkAccount()]);
@@ -147,6 +157,8 @@ export default function CompleteProfilePage() {
         <form onSubmit={finish} className="grid gap-4">
           <div className={`rounded-2xl border px-4 py-3 ${darkMode ? "border-white/10 bg-white/[.03]" : "border-black/10 bg-black/[.02]"}`}><p className="text-[10px] font-bold uppercase tracking-[.1em] opacity-45">Verified email</p><p className="mt-1 text-sm font-black">{email}</p></div>
           <label className="grid gap-2"><span className="text-sm font-bold">Full name</span><input className={input} value={form.full_name} onChange={(event) => setForm((current) => ({ ...current, full_name: event.target.value }))} autoComplete="name" maxLength={140} required /></label>
+          <label className="grid gap-2"><span className="text-sm font-bold">Identity document</span><select className={input} value={idType} onChange={e=>{setIdType(e.target.value==="passport"?"passport":"south_african_id");setIdNumber("");}}><option value="south_african_id">South African ID</option><option value="passport">Passport</option></select></label>{idType==="passport"?<label className="grid gap-2"><span className="text-sm font-bold">Issuing country (two-letter code)</span><input className={input} value={issuer} onChange={e=>setIssuer(e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,2))} maxLength={2} autoComplete="off" required /></label>:null}<label className="grid gap-2"><span className="text-sm font-bold">{idType==="passport"?"Passport number":"South African ID number"}</span><input className={input} type="password" autoComplete="off" inputMode={idType==="south_african_id"?"numeric":"text"} maxLength={idType==="south_african_id"?13:20} value={idNumber} onChange={e=>setIdNumber(idType==="south_african_id"?e.target.value.replace(/\D/g,"").slice(0,13):e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20))} required /></label>
+          <p className="text-xs opacity-70">Used privately for account recovery. Your ID number is not shown on your profile or saved in your device draft. This does not approve your identity documents.</p>
           <label className="grid gap-2"><span className="text-sm font-bold">Cellphone number</span><input className={input} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="0821234567" maxLength={24} required /></label>
           <label className="grid gap-2"><span className="text-sm font-bold">Province</span><select className={input} value={form.province} onChange={event=>setForm(current=>({...current,province:event.target.value,city:""}))} required><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map(province=><option key={province} value={province}>{province}</option>)}</select></label>
           <label className="grid gap-2"><span className="text-sm font-bold">City or town</span><select className={input} value={form.city} disabled={!form.province} onChange={event=>setForm(current=>({...current,city:event.target.value}))} required><option value="">{form.province?"Select city or town":"Choose province first"}</option>{SOUTH_AFRICA_LOCATIONS.filter(location=>location.kind==="place"&&location.province===form.province).map(location=><option key={location.name} value={location.name}>{location.name}</option>)}</select></label>
