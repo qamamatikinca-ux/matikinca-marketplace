@@ -38,3 +38,6 @@ export async function sendFirebaseNotification(token:string,validateOnly=true,ev
  return {ok:response.ok,status:response.status};
  }catch{return {ok:false,status:503}}
 }
+
+// Validates Google authorization and message format without sending to any device or topic.
+export async function validateFirebaseConnection(){try{const authorization=await firebaseAccessToken();const response=await fetch("https://fcm.googleapis.com/v1/projects/"+PROJECT+"/messages:send",{method:"POST",redirect:"error",cache:"no-store",headers:{Authorization:"Bearer "+authorization,"Content-Type":"application/json"},body:JSON.stringify({validate_only:true,message:{topic:"loadlink-integration-dry-run",data:{category:"test",eventId:"validation"}}}),signal:AbortSignal.timeout(5000)});return {ok:response.ok,status:response.status}}catch{return {ok:false,status:503}}}

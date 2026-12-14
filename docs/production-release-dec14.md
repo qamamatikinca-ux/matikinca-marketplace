@@ -1,0 +1,3 @@
+# Production compatibility release
+
+Based on the integrated release with all four CI checks green. Includes email OTP signup/login, registration resume, profile dropdowns, default category covers, removal of bottom portal tips, original password-strength behavior and compatible account recovery. The additional ID-enrollment/recovery UI stays on the integrated branch until the required SQL, existing-account recovery and provider enforcement are ready. Firebase routes use scoped database RPCs with the live capability gate false; no notification delivery or prompt is activated. No production identity migration is included. The illustration artwork/customization and Pro branding are not in this release.
