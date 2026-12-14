@@ -39,6 +39,7 @@ function planName(state: PaymentState | null) {
 
 function stage(state: PaymentState | null) {
   if (!state) return "checking";
+  if (["failed","cancelled","refunded"].includes(state.status)) return "unpaid";
   if (state.status === "paid" || state.review_state === "approved") return "approved";
   if (state.status === "review_rejected" || state.review_state === "rejected") return "attention";
   if (state.status === "received_pending_review" || state.review_state === "pending") return "review";
@@ -134,17 +135,17 @@ export default function PaymentStatusPage() {
             ) : (
               <>
                 <div className="mt-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#f6b800] text-black">
-                  {currentStage === "attention" ? <span className="text-2xl font-black">!</span> : <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                  {currentStage !== "approved" && currentStage !== "review" ? <span className="text-2xl font-black">!</span> : <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                 </div>
                 <h1 className="mt-5 text-4xl font-black tracking-[-.05em]">
-                  {currentStage === "approved" ? "Payment approved" : currentStage === "attention" ? "Payment needs attention" : "Payment received"}
+                  {currentStage === "approved" ? "Payment approved" : currentStage === "attention" ? "Payment needs attention" : currentStage === "review" ? "Payment received" : currentStage === "unpaid" ? "Payment not completed" : "Payment pending"}
                 </h1>
                 <p className={`mt-3 max-w-xl text-sm font-semibold leading-6 ${muted}`}>
                   {currentStage === "approved"
                     ? "The Control Centre review is complete and the purchased LoadLink access has been activated."
                     : currentStage === "attention"
                       ? "The payment was received, but the Control Centre could not approve it yet. No additional charge is required while this is investigated."
-                      : "Your payment details matched the LoadLink order. It has now been sent to the Control Centre for the final decision before access is released."}
+                      : currentStage === "review" ? "Your payment has been matched and sent to the Control Centre for final review." : "Payment has not been confirmed. No access has been activated."}
                 </p>
 
                 {currentStage === "attention" && payment?.review_reason ? <div className="mt-5 rounded-[18px] border border-red-500/20 bg-red-500/[.06] p-4 text-sm font-semibold leading-6 text-red-500"><strong className="block font-black">Control Centre note</strong>{payment.review_reason}</div> : null}
@@ -172,7 +173,7 @@ export default function PaymentStatusPage() {
               <div className="mt-8 grid gap-4 border-t border-white/20 pt-6 text-sm">
                 <div><span className="block text-[9px] font-black uppercase tracking-[.12em] text-white/55">Reference</span><strong className="mt-1 block break-all text-xs">{payment.reference}</strong></div>
                 <div><span className="block text-[9px] font-black uppercase tracking-[.12em] text-white/55">Provider</span><strong className="mt-1 block text-xs">Paystack</strong></div>
-                <div><span className="block text-[9px] font-black uppercase tracking-[.12em] text-white/55">Review state</span><strong className="mt-1 block text-xs">{currentStage === "approved" ? "Approved" : currentStage === "attention" ? "Needs attention" : "Final review"}</strong></div>
+                <div><span className="block text-[9px] font-black uppercase tracking-[.12em] text-white/55">Review state</span><strong className="mt-1 block text-xs">{currentStage === "approved" ? "Approved" : currentStage === "attention" ? "Needs attention" : currentStage === "review" ? "Final review" : "Not confirmed"}</strong></div>
               </div>
             </> : <p className="mt-5 text-sm font-semibold leading-6 text-white/65">Your verified payment summary will appear here.</p>}
             <p className="mt-10 text-xs font-semibold leading-5 text-white/60">Card details are handled by Paystack. LoadLink stores the payment reference and verified transaction state, not your card number or CVV.</p>
