@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!secret || !url || !anon || !service) {
+    if (process.env.VERCEL_ENV !== "production" || !secret?.startsWith("sk_live_") || !url || !anon || !service) {
       return Response.json({ error: "Payments are not configured yet." }, { status: 503 });
     }
 
@@ -18,16 +18,17 @@ export async function POST(request: NextRequest) {
     });
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: auth } = await user.auth.getUser();
-    if (!auth.user) return Response.json({ error: "Sign in to confirm your payment." }, { status: 401 });
+    if (!auth.user || auth.user.is_anonymous) return Response.json({ error: "Sign in to confirm your payment." }, { status: 401 });
 
     const body = await request.json().catch(() => ({}));
     const reference = String(body?.reference || "").trim();
-    if (!reference) return Response.json({ error: "The payment reference is missing." }, { status: 400 });
+    if (!/^[A-Za-z0-9.=-]{1,200}$/.test(reference)) return Response.json({ error: "The payment reference is missing." }, { status: 400 });
 
     const payment = await admin
       .from("admin_payments")
       .select("id,user_id,amount_cents,currency,status,payment_type,package_type,metadata")
       .eq("reference", reference)
+      .eq("provider","paystack")
       .eq("user_id", auth.user.id)
       .maybeSingle();
     if (payment.error) throw payment.error;
@@ -42,10 +43,10 @@ export async function POST(request: NextRequest) {
 
     const verifyResponse = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
       headers: { Authorization: `Bearer ${secret}` },
-      cache: "no-store",
+      cache: "no-store", redirect:"error", signal:AbortSignal.timeout(15000),
     });
     const verified = await verifyResponse.json();
-    if (!verifyResponse.ok || !verified?.status || verified?.data?.status !== "success") {
+    if (!verifyResponse.ok || !verified?.status || verified?.data?.status !== "success" || verified?.data?.domain !== "live") {
       return Response.json({ error: "The payment has not completed yet. You can safely try again." }, { status: 409 });
     }
 
@@ -83,6 +84,6 @@ export async function POST(request: NextRequest) {
     if (finalized.error) throw finalized.error;
     return Response.json({ ok: true, payment_type: payment.data.payment_type, result: finalized.data });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "LoadLink could not confirm payment." }, { status: 400 });
+    return Response.json({ error: "LoadLink could not confirm payment. Please check your payment status." }, { status: 400 });
   }
 }
