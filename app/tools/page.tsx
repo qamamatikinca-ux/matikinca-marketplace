@@ -182,6 +182,7 @@ export default function ToolsPage() {
 
       {!tool ? <>
       <nav aria-label="Vehicle tools" className="mt-6 grid max-w-2xl grid-cols-2 gap-2.5">
+        <Link href="/tools/distance" className={`flex min-h-14 items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-xs font-semibold no-underline sm:text-sm ${card}`}>Distance calculator <LoadLinkIcon name="chevronRight" size={16} /></Link>
         <Link href="/tools/truck-finance" className={`flex min-h-14 items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-xs font-semibold no-underline sm:text-sm ${card}`}>Truck finance <LoadLinkIcon name="chevronRight" size={16} /></Link>
         <Link href="/tools/vehicle-price-guide" className={`flex min-h-14 items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-xs font-semibold no-underline sm:text-sm ${card}`}>Vehicle price guide <LoadLinkIcon name="chevronRight" size={16} /></Link>
       </nav>
