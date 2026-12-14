@@ -205,9 +205,12 @@ export default function PackagesPage() {
       try {
         const result = await verifyReturnedLoadLinkPayment(reference) as {
           payment_type?: string;
-          result?: { quantity?: number; plan?: string };
+          result?: { quantity?: number; plan?: string; pending_review?: boolean };
         };
         if (!active) return;
+        if (result.result?.pending_review) {
+          window.location.replace("/payments/status?reference="+encodeURIComponent(reference)); return;
+        }
         if (result.payment_type === "manual_listing_credit") {
           const quantity = Number(result.result?.quantity || 0);
           await refreshManualBalance();
