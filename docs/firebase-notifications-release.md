@@ -1,0 +1,11 @@
+# Firebase notifications release checklist
+- This branch is based on the live production commit, not the unrelated Sentry/release branch.
+- Run the SDK dependency workflow, TypeScript and full regression suite; verify preview on an isolated test account.
+- Review and apply docs/release-sql/firebase-opportunity-notifications.sql. It creates opt-in preferences, a publication queue, per-device records, and deduplicated delivery claims. Existing inbox rows and existing profile preferences are preserved.
+- Rotate the service account key that was partially exposed; store replacement as FIREBASE_SERVICE_ACCOUNT_JSON, never NEXT_PUBLIC.
+- Set FIREBASE_PUSH_ENABLED=true only after credential authorization succeeds and the new schema is present.
+- Register a device through account settings, then use Send test. Confirm an actual device notification, not only HTTP acceptance.
+- Configure a secure 1-minute or suitable interval scheduler for POST /api/push/firebase/dispatch with Authorization: Bearer <FIREBASE_DISPATCH_SECRET>. The dispatch secret must be random and private; never reuse a service account credential. On Supabase, pg_cron + pg_net with Vault is an option; do not use a public uptime monitor for authenticated dispatch. No scheduler is activated by this branch.
+- Verify job and contract publication alerts only for opted-in users, no self-alerts, no unapproved listings, no historic backfill, and no duplicated deliveries. Test sign-out, account switch, disable and preview vs production isolation.
+- Existing inbox notification producers stay in place. Events not already written to user_notifications require their own verified producers.
+- If a dispatch is interrupted after claiming, processing rows must be reconciled before retry to avoid duplicate sends; stable per-event browser tags reduce duplicate display but cannot guarantee exactly-once delivery.

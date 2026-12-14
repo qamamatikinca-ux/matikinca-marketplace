@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/materialize-truck-model-photos.mjs && node scripts/finalize-login-artwork.mjs && node scripts/materialize-face-models.mjs && node scripts/materialize-logo-model.mjs",
+    "prebuild": "node scripts/materialize-truck-model-photos.mjs && node scripts/finalize-login-artwork.mjs && node scripts/materialize-face-models.mjs && node scripts/materialize-logo-model.mjs && node scripts/materialize-firebase-worker.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -14,6 +14,7 @@
   "dependencies": {
     "@supabase/supabase-js": "2.117.3",
     "@vladmandic/face-api": "1.7.15",
+    "firebase": "13.5.0",
     "next": "16.4.3",
     "onnxruntime-web": "1.31.1",
     "react": "19.3.0",
@@ -25,6 +26,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
     "tailwindcss": "^4",

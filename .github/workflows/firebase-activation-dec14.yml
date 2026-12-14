@@ -1,0 +1,26 @@
+name: Firebase activation release check
+on:
+  push:
+    branches: [release/firebase-activation-dec14]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: node --test tests/firebase-server-auth.test.cjs tests/firebase-invitation.test.cjs tests/notification-settings-readiness.test.cjs tests/browser-alert-runtime-20261111.test.cjs tests/firebase-scoped-activation.test.cjs
+      - run: npx tsc --noEmit
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_FIREBASE_CONFIG: '{"apiKey":"build-test","projectId":"loadlinkza","messagingSenderId":"123","appId":"1:123:web:test"}'
+      - run: npm test
