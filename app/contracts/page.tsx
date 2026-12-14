@@ -1,6 +1,5 @@
 "use client";
 
-import PortalFeatureCard from "@/components/PortalFeatureCard";
 import WorkListingFilters from "@/components/WorkListingFilters";
 import {VEHICLE_OPTIONS} from "@/components/PostingSelect";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
@@ -260,7 +259,6 @@ export default function ContractsPage() {
 
         {group!=="Professional Driver" && !loading && !error && filtered.length>0 ? <LoadLinkPagination current={page} total={totalPages} onChange={(next)=>{setPage(next);requestAnimationFrame(()=>document.getElementById("matching-contracts")?.scrollIntoView({behavior:"smooth",block:"start"}));}} darkMode={darkMode} label="Contract pages" /> : null}
       </section>
-      <PortalFeatureCard portal="contracts" darkMode={darkMode}/>
     </main>
   );
 }
