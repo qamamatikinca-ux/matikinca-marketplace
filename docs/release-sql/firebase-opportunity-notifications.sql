@@ -100,9 +100,9 @@ grant execute on function public.loadlink_expand_opportunity_alerts(integer) to 
 create schema if not exists ll_push_private;
 revoke all on schema ll_push_private from public,anon,authenticated;
 grant usage on schema ll_push_private to service_role;
-create or replace function ll_push_private.session_is_live(p_session uuid,p_user uuid) returns boolean language sql stable security definer set search_path='' as $
+create or replace function ll_push_private.session_is_live(p_session uuid,p_user uuid) returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from auth.sessions s where s.id=p_session and s.user_id=p_user and (s.not_after is null or s.not_after>now()))
-$;
+$$;
 revoke all on function ll_push_private.session_is_live(uuid,uuid) from public,anon,authenticated;
 grant execute on function ll_push_private.session_is_live(uuid,uuid) to service_role;
 create or replace function public.loadlink_claim_firebase_deliveries(p_limit integer default 40)
@@ -136,18 +136,18 @@ end $$;
 revoke all on function public.loadlink_finish_firebase_delivery(uuid,integer,boolean) from public,anon,authenticated;
 grant execute on function public.loadlink_finish_firebase_delivery(uuid,integer,boolean) to service_role;
 -- Approved driver vacancies use the same job-alert preference.
-create or replace function private.loadlink_capture_driver_opportunity() returns trigger language plpgsql security definer set search_path='' as $
+create or replace function private.loadlink_capture_driver_opportunity() returns trigger language plpgsql security definer set search_path='' as $$
 begin
  if new.moderation_status='approved' and new.status='open' then
   if tg_op='UPDATE' then if old.moderation_status='approved' and old.status='open' then return new;end if;end if;
   insert into public.loadlink_opportunity_publications(listing_id,source,owner_id,kind) values(new.id,'driver_vacancy',new.user_id,'job') on conflict(source,listing_id) do nothing;
  end if;return new;
-end $;
+end $$;
 revoke all on function private.loadlink_capture_driver_opportunity() from public,anon,authenticated;
 create trigger ll_capture_driver_opportunity after insert or update of moderation_status,status on public.driver_vacancies for each row execute function private.loadlink_capture_driver_opportunity();
 -- Canonical inbox events for authenticated marketplace chats and driver applications.
 -- Existing driver-thread and dealership event producers are left intact.
-create or replace function private.loadlink_notify_marketplace_chat() returns trigger language plpgsql security definer set search_path='' as $
+create or replace function private.loadlink_notify_marketplace_chat() returns trigger language plpgsql security definer set search_path='' as $$
 declare buyer uuid;owner_id uuid;recipient uuid;
 begin
  if new.sender_id is null or new.conversation_id is null then return new;end if;
@@ -157,10 +157,10 @@ begin
  if recipient is not null and recipient<>new.sender_id and exists(select 1 from public.profiles p where p.id=recipient and p.chat_notifications) then
  insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url) values(recipient,'marketplace_message_received','New message','You have a new message on LoadLink.','chat_message',new.id,'/messages');
  end if;return new;
-end $;
+end $$;
 revoke all on function private.loadlink_notify_marketplace_chat() from public,anon,authenticated;
 create trigger ll_notify_marketplace_chat after insert on public.chat_messages for each row execute function private.loadlink_notify_marketplace_chat();
-create or replace function private.loadlink_notify_driver_application_event() returns trigger language plpgsql security definer set search_path='' as $
+create or replace function private.loadlink_notify_driver_application_event() returns trigger language plpgsql security definer set search_path='' as $$
 declare recipient uuid;
 begin
  if tg_op='INSERT' then
@@ -173,7 +173,7 @@ begin
    insert into public.user_notifications(user_id,type,title,message,entity_type,entity_id,action_url) values(new.driver_user_id,'driver_application_status','Application updated','Your driver application status has changed.','driver_application',new.id,'/messages');
   end if;
  end if;return new;
-end $;
+end $$;
 revoke all on function private.loadlink_notify_driver_application_event() from public,anon,authenticated;
 create trigger ll_notify_driver_application_event after insert or update of status on public.driver_vacancy_applications for each row execute function private.loadlink_notify_driver_application_event();
 
