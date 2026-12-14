@@ -32,6 +32,7 @@ export default function SignUpPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
+  const [emailCode,setEmailCode]=useState("");
   const [busy, setBusy] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [captchaToken, setCaptchaToken] = useState("");
@@ -85,6 +86,17 @@ export default function SignUpPage() {
     }
   }
 
+  async function confirmEmailCode() {
+    if(busy||!sent||!/^\d{6,8}$/.test(emailCode))return;
+    setBusy(true);setMessage("");
+    try{
+      const {data,error}=await supabase.auth.verifyOtp({email:email.trim().toLowerCase(),token:emailCode,type:"email"});
+      if(error||!data.session||!data.user?.email_confirmed_at)throw Error("The verification code could not be accepted.");
+      setEmailCode("");router.replace(profileDestination());
+    }catch{setMessage("Invalid or expired code. Check your email or request a new code.");}
+    finally{setBusy(false);}
+  }
+
   async function resendConfirmation() {
     if (busy || resendCooldown > 0 || !captchaToken || !isSupabaseConfigured) return;
     setBusy(true);
@@ -136,14 +148,16 @@ export default function SignUpPage() {
       {sent ? (
         <div className={`rounded-[20px] border p-5 backdrop-blur-xl ${darkMode ? "border-emerald-500/25 bg-emerald-500/[.06]" : "border-emerald-600/20 bg-emerald-50/70"}`}>
           <p className="text-lg font-black">Check your email</p>
-          <p className="mt-2 text-sm font-semibold leading-6 opacity-65">We requested a verification link for <strong>{email.trim().toLowerCase()}</strong>. Open the email and confirm your address to finish creating your account.</p>
-          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">Nothing in your inbox? Check your spam folder or request another link after the short security cooldown.</p>
+          <p className="mt-2 text-sm font-semibold leading-6 opacity-65">Enter the code sent to <strong>{email.trim().toLowerCase()}</strong>, or use the confirmation link in your email.</p>
+          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">Nothing in your inbox? Check your spam folder or request a new code after the security cooldown.</p>
           <div className="mt-4 grid gap-2.5">
+            <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
+            <button type="button" onClick={()=>void confirmEmailCode()} disabled={busy||!/^\d{6,8}$/.test(emailCode)} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">Verify email</button>
             <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
             <button type="button" onClick={() => void resendConfirmation()} disabled={busy || resendCooldown > 0 || !captchaToken} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">
               {busy ? "Requesting…" : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : "Resend verification email"}
             </button>
-            <button type="button" onClick={() => { setSent(false); setMessage(""); setCaptchaToken(""); setCaptchaResetKey((value) => value + 1); }} className="h-10 text-xs font-black underline underline-offset-4">Use a different email</button>
+            <button type="button" onClick={() => { setSent(false); setEmailCode(""); setMessage(""); setCaptchaToken(""); setCaptchaResetKey((value) => value + 1); }} className="h-10 text-xs font-black underline underline-offset-4">Use a different email</button>
           </div>
         </div>
       ) : (

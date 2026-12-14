@@ -24,6 +24,7 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [needsConfirmation,setNeedsConfirmation]=useState(false);
+  const [emailCode,setEmailCode]=useState("");
   const confirmationLock=useRef(false);
   const confirmationCooldown=useRef(0);
   const [signedInEmail, setSignedInEmail] = useState("");
@@ -77,6 +78,17 @@ export default function LoginPage() {
       setCaptchaToken("");
       setCaptchaResetKey((value) => value + 1);
     }
+  }
+
+  async function confirmEmailCode(){
+    if(busy||!needsConfirmation||!/^\d{6,8}$/.test(emailCode))return;
+    setBusy(true);setMessage("");
+    try{
+      const {data,error}=await supabase.auth.verifyOtp({email:email.trim().toLowerCase(),token:emailCode,type:"email"});
+      if(error||!data.session||!data.user?.email_confirmed_at)throw Error("Verification failed");
+      setEmailCode("");setNeedsConfirmation(false);await finishSignIn();
+    }catch{setMessage("Invalid or expired code. Check your email or request a new code.");}
+    finally{setBusy(false);}
   }
 
   async function resendConfirmation(){
@@ -137,14 +149,19 @@ export default function LoginPage() {
       <div className={`my-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.05em] ${darkMode ? "text-white/35" : "text-black/35"}`}><span className="h-px flex-1 bg-current opacity-25" />or<span className="h-px flex-1 bg-current opacity-25" /></div>
 
       <form onSubmit={handleLogin} className="grid gap-3" noValidate>
-        <label className="grid gap-1.5"><span className="text-[11px] font-bold">Email</span><input className={input} type="email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} onChange={(event) => {setEmail(event.target.value);setNeedsConfirmation(false);setMessage("");}} placeholder="you@example.com" maxLength={254} required /></label>
+        <label className="grid gap-1.5"><span className="text-[11px] font-bold">Email</span><input className={input} type="email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} onChange={(event) => {setEmail(event.target.value);setEmailCode("");setNeedsConfirmation(false);setMessage("");}} placeholder="you@example.com" maxLength={254} required /></label>
         <label className="grid gap-1.5">
           <span className="flex items-center justify-between gap-3 text-[11px] font-bold"><span>Password</span><Link href="/forgot-password" className="min-h-8 inline-flex items-center text-xs font-semibold underline underline-offset-2">Forgot password?</Link></span>
           <span className="relative block"><input className={`${input} pr-16`} type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" maxLength={128} required /><button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 px-2.5 text-[9px] font-black opacity-55">{showPassword ? "Hide" : "Show"}</button></span>
         </label>
 
         <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
-        {needsConfirmation?<button type="button" disabled={busy||!captchaToken} onClick={()=>void resendConfirmation()} className="min-h-11 rounded-lg border border-current/20 text-sm font-semibold disabled:opacity-50">Resend confirmation email</button>:null}
+        {needsConfirmation?<div className="grid gap-2">
+          <p className="text-xs opacity-75">Enter your email verification code, or request a new one.</p>
+          <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
+          <button type="button" disabled={busy||!/^\d{6,8}$/.test(emailCode)} onClick={()=>void confirmEmailCode()} className="min-h-11 bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">Verify email and continue</button>
+          <button type="button" disabled={busy||!captchaToken} onClick={()=>void resendConfirmation()} className="min-h-11 rounded-lg border border-current/20 text-sm font-semibold disabled:opacity-50">Resend confirmation email</button>
+        </div>:null}
         {!captchaToken?<p role="status" className="text-center text-xs opacity-65">Complete the security check to sign in.</p>:null}
 
         <button type="submit" disabled={busy || !email.trim() || !password || !loadLinkTurnstileConfigured || !captchaToken} className="h-11 bg-[#f6b800] px-5 text-sm font-black text-black active:scale-[.99] disabled:opacity-45">{busy ? "Signing in…" : "Sign in"}</button>
