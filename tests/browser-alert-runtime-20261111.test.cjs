@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, "../lib/browserAlerts.ts"), 
 const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-function runtime(permission = "granted", visibilityState = "hidden") {
+function runtime(permission = "granted", visibilityState = "hidden", pushRegistered = false) {
   const shown = [];
   const registered = [];
   const registration = { showNotification: async (title, options) => shown.push({ title, options }) };
@@ -20,8 +20,9 @@ function runtime(permission = "granted", visibilityState = "hidden") {
   const window = { Notification };
   const document = { visibilityState };
   const exports = {};
-  new Function("exports", "window", "navigator", "Notification", "document", code)(
-    exports, window, navigator, Notification, document,
+  const load = (id) => { assert.equal(id, "@/lib/firebase/local"); return { savedPush: () => pushRegistered ? { userId: "test-user", token: "test-device" } : null }; };
+  new Function("exports", "window", "navigator", "Notification", "document", "require", code)(
+    exports, window, navigator, Notification, document, load,
   );
   return { ...exports, shown, registered };
 }
@@ -54,4 +55,11 @@ test("external URLs never become notification destinations", async () => {
   const x = runtime();
   await x.showLoadLinkBrowserAlert({ id: "abc", title: "Update", body: "Test", href: "//outside.example" });
   assert.equal(x.shown[0].options.data.url, "/notifications");
+});
+
+
+test("registered Firebase devices suppress duplicate fallback browser alerts", async () => {
+  const x = runtime("granted", "hidden", true);
+  await x.showLoadLinkBrowserAlert({ id: "abc", title: "Update", body: "Test" });
+  assert.equal(x.shown.length, 0);
 });
