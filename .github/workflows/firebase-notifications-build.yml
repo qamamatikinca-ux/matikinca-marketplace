@@ -19,6 +19,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node --test tests/firebase-server-auth.test.cjs
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npm run build
       - name: Commit dependency manifests after checks
         run: |

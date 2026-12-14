@@ -21,8 +21,8 @@ export async function firebaseState():Promise<FirebasePushState>{
  try{return (await action("status",old.token)).enabled?"enabled":"disabled"}catch{return "disabled"}
 }
 export async function enableFirebasePush(){
- const {data:{session}}=await supabase.auth.getSession();if(!session)throw Error("Sign in again.");
  const permission=await Notification.requestPermission();if(permission!=="granted")return permission==="denied"?"blocked" as const:"disabled" as const;
+ const {data:{session}}=await supabase.auth.getSession();if(!session)throw Error("Sign in again.");
  const m=await messaging();
  const registration=await navigator.serviceWorker.register("/firebase-push-sw.js",{scope:"/firebase-push/"});
  if(!registration.active)await new Promise<void>((resolve,reject)=>{const worker=registration.installing||registration.waiting;if(!worker){reject(Error("Push worker is not ready."));return}const timer=setTimeout(()=>reject(Error("Push worker is not ready.")),10000);const check=()=>{if(worker.state==="activated"){clearTimeout(timer);worker.removeEventListener("statechange",check);resolve()}else if(worker.state==="redundant"){clearTimeout(timer);reject(Error("Push worker could not start."))}};worker.addEventListener("statechange",check);check()});
