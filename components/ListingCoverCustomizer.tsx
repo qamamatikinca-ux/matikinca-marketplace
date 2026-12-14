@@ -33,7 +33,7 @@ export default function ListingCoverCustomizer({kind,details,disabled,onApply}:{
   if(clothes===1){round(c,778,395,29,167,4,"#ece8db");round(c,921,395,29,167,4,"#ece8db");round(c,766,508,193,24,4,"#ece8db");}
   if(clothes===2){c.fillStyle="#344b47";c.beginPath();c.moveTo(814,365);c.lineTo(859,409);c.lineTo(902,365);c.fill();}
   const lw=logo instanceof HTMLCanvasElement?logo.width:logo.naturalWidth,lh=logo instanceof HTMLCanvasElement?logo.height:logo.naturalHeight;const scale=Math.min(245/lw,76/lh);c.drawImage(logo,213.5-lw*scale/2,108-lh*scale/2,lw*scale,lh*scale);
-  function fitted(value:string,max:number,size:number,weight="normal"){const text=value.trim();let n=size;c.font=weight+" "+n+"px Arial";while(c.measureText(text).width>max&&n>24){n-=2;c.font=weight+" "+n+"px Arial";}let out=text;while(c.measureText(out).width>max&&out.length>1)out=out.slice(0,-1);return out===text?out:out.slice(0,-1)+"…";}
+  const fitted=(value:string,max:number,size:number,weight="normal")=>{const text=value.trim();let n=size;c.font=weight+" "+n+"px Arial";while(c.measureText(text).width>max&&n>24){n-=2;c.font=weight+" "+n+"px Arial";}let out=text;while(c.measureText(out).width>max&&out.length>1)out=out.slice(0,-1);return out===text?out:out.slice(0,-1)+"…";};
   c.fillStyle="#956800";c.font="bold 25px Arial";c.fillText(kind==="contract"?"CONTRACT":kind==="equipment"?"EQUIPMENT":"JOB OPPORTUNITY",70,205);
   c.fillStyle="#222c30";c.fillText(fitted(title||"Listing opportunity",620,54,"bold"),70,273);
   const rows=[["Location",location],["Required",vehicle],["Rate / terms",rate],["Timing",timing],["Posted by",poster]].filter(([,value])=>value.trim());
