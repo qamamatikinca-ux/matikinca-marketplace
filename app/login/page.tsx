@@ -3,11 +3,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import AuthLandingShell from "@/components/AuthLandingShell";
+import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 import TurnstileChallenge, { loadLinkTurnstileConfigured } from "@/components/TurnstileChallenge";
 import { clearActiveAccountState, syncAccountState } from "@/lib/accountState";
 import { isAuthenticatedUser, safeNextPath } from "@/lib/auth";
+import { mailErrorMessage, confirmationAccepted } from "@/lib/authMailFeedback";
 import { destinationAfterMfa, friendlyAuthError } from "@/lib/authSecurity";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import { beginLoadLinkGoogleSignIn } from "@/lib/googleSignIn";
@@ -21,6 +23,10 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [needsConfirmation,setNeedsConfirmation]=useState(false);
+  const [emailCode,setEmailCode]=useState("");
+  const confirmationLock=useRef(false);
+  const confirmationCooldown=useRef(0);
   const [signedInEmail, setSignedInEmail] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
@@ -45,7 +51,14 @@ export default function LoginPage() {
 
   async function finishSignIn() {
     await syncAccountState().catch(() => undefined);
-    router.replace(await destinationAfterMfa(getNextPath()));
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!isAuthenticatedUser(user)){setMessage("Sign in to continue.");return;}
+    let next=getNextPath();
+    const {data:profile,error}=await supabase.from("profiles").select("onboarding_complete").eq("id",user.id).maybeSingle();
+    if((error||profile?.onboarding_complete!==true)&&!next.startsWith("/complete-profile")){
+      next="/complete-profile?next="+encodeURIComponent(next);
+    }
+    router.replace(await destinationAfterMfa(next));
   }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -55,14 +68,14 @@ export default function LoginPage() {
     if (!isSupabaseConfigured) { setMessage("Secure sign-in is temporarily unavailable."); return; }
     if (!loadLinkTurnstileConfigured || !captchaToken) { setMessage("Complete the security check before signing in."); return; }
 
-    setBusy(true);
+    setBusy(true);setNeedsConfirmation(false);
     try {
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
         options: captchaToken ? { captchaToken } : undefined,
       });
-      if (error) throw error;
+      if (error) {if(error.code==="email_not_confirmed"){setNeedsConfirmation(true);setMessage("Confirm your email address before signing in.");return;}throw error;}
       setMessage("Signed in. Opening LoadLink…");
       await finishSignIn();
     } catch (error) {
@@ -72,6 +85,28 @@ export default function LoginPage() {
       setCaptchaToken("");
       setCaptchaResetKey((value) => value + 1);
     }
+  }
+
+  async function confirmEmailCode(){
+    if(busy||!needsConfirmation||!/^\d{6,8}$/.test(emailCode))return;
+    setBusy(true);setMessage("");
+    try{
+      const {data,error}=await supabase.auth.verifyOtp({email:email.trim().toLowerCase(),token:emailCode,type:"email"});
+      if(error||!data.session||!data.user?.email_confirmed_at)throw Error("Verification failed");
+      setEmailCode("");setNeedsConfirmation(false);await finishSignIn();
+    }catch{setMessage("Invalid or expired code. Check your email or request a new code.");}
+    finally{setBusy(false);}
+  }
+
+  async function resendConfirmation(){
+    if(busy||confirmationLock.current||!captchaToken||!email.trim())return;
+    if(Date.now()<confirmationCooldown.current){setMessage("Please wait one minute before requesting another confirmation.");return;}
+    confirmationLock.current=true;setBusy(true);setMessage("");
+    try{const redirect=`${window.location.origin}/auth/callback?next=${encodeURIComponent("/complete-profile?next="+encodeURIComponent(getNextPath()))}`;
+      const {error}=await supabase.auth.resend({type:"signup",email:email.trim().toLowerCase(),options:{emailRedirectTo:redirect,captchaToken}});
+      if(error){setMessage(mailErrorMessage(error,"confirmation"));return;}
+      confirmationCooldown.current=Date.now()+60000;setMessage(confirmationAccepted);
+    }catch(e){setMessage(mailErrorMessage(e,"confirmation"));}finally{confirmationLock.current=false;setBusy(false);setCaptchaToken("");setCaptchaResetKey(v=>v+1);}
   }
 
   async function handleGoogleSignIn() {
@@ -121,18 +156,25 @@ export default function LoginPage() {
       <div className={`my-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.05em] ${darkMode ? "text-white/35" : "text-black/35"}`}><span className="h-px flex-1 bg-current opacity-25" />or<span className="h-px flex-1 bg-current opacity-25" /></div>
 
       <form onSubmit={handleLogin} className="grid gap-3" noValidate>
-        <label className="grid gap-1.5"><span className="text-[11px] font-bold">Email</span><input className={input} type="email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" maxLength={254} required /></label>
+        <label className="grid gap-1.5"><span className="text-[11px] font-bold">Email</span><input className={input} type="email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} onChange={(event) => {setEmail(event.target.value);setEmailCode("");setNeedsConfirmation(false);setMessage("");}} placeholder="you@example.com" maxLength={254} required /></label>
         <label className="grid gap-1.5">
-          <span className="flex items-center justify-between gap-3 text-[11px] font-bold"><span>Password</span><Link href="/forgot-password" className="text-[10px] opacity-55">Forgot password?</Link></span>
+          <span className="flex items-center justify-between gap-3 text-[11px] font-bold"><span>Password</span><Link href="/forgot-password" className="min-h-8 inline-flex items-center text-xs font-semibold underline underline-offset-2">Forgot password?</Link></span>
           <span className="relative block"><input className={`${input} pr-16`} type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" maxLength={128} required /><button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 px-2.5 text-[9px] font-black opacity-55">{showPassword ? "Hide" : "Show"}</button></span>
         </label>
 
         <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
+        {needsConfirmation?<div className="grid gap-2">
+          <p className="text-xs opacity-75">Enter your email verification code, or request a new one.</p>
+          <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
+          <button type="button" disabled={busy||!/^\d{6,8}$/.test(emailCode)} onClick={()=>void confirmEmailCode()} className="min-h-11 bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">Verify email and continue</button>
+          <button type="button" disabled={busy||!captchaToken} onClick={()=>void resendConfirmation()} className="min-h-11 rounded-lg border border-current/20 text-sm font-semibold disabled:opacity-50">Resend confirmation email</button>
+        </div>:null}
         {!captchaToken?<p role="status" className="text-center text-xs opacity-65">Complete the security check to sign in.</p>:null}
 
         <button type="submit" disabled={busy || !email.trim() || !password || !loadLinkTurnstileConfigured || !captchaToken} className="h-11 bg-[#f6b800] px-5 text-sm font-black text-black active:scale-[.99] disabled:opacity-45">{busy ? "Signing in…" : "Sign in"}</button>
 
-          </form>
+            <SensitiveInformationNotice purpose="account" />
+      </form>
 
       {message ? <p role="status" aria-live="polite" className={`mt-3 text-center text-[11px] font-semibold leading-5 ${darkMode ? "text-white/68" : "text-black/65"}`}>{message}</p> : null}
     </AuthLandingShell>
