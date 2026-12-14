@@ -1,4 +1,5 @@
 "use client";
+import { defaultListingCover } from "@/lib/defaultListingCover";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
@@ -266,6 +267,7 @@ export default function ListJobPage() {
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "Submitting your post.", progress: 42 } }));
       const photoUrls = await upload(auth.user.id);
+       if(!photoUrls.length)photoUrls.push(defaultListingCover(isContract?"contract":"job",postingIntent==="equipment"?"equipment":group));
       const rpcName = isContract ? "loadlink_submit_contract_v2" : "loadlink_submit_job_v2";
       const result = await supabase.rpc(rpcName, {
         p_title: title.trim(),
@@ -389,11 +391,11 @@ export default function ListJobPage() {
                 </div>
                 <button type="button" onClick={()=>{clearPostingPartyChoice();setSetupStage("loading");setParty(null);}} className="mt-3 text-xs font-semibold">Change posting account</button>
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
-                  <span className="text-xs font-black">Photos — optional</span>
-                  <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>
+                  <span className="text-xs font-black">Listing cover</span>
+                  <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Upload up to 5 clear images, or use the LoadLink category cover.</span>
                   <input type="file" accept="image/*" multiple disabled={preparingPhotos} onChange={photos} className="mt-3 block w-full text-xs" />
                 </label>
-                {previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
+                {!previews.length?<div className="mt-3 rounded-xl border border-current/10 overflow-hidden"><LoadLinkImage src={defaultListingCover(isContract?"contract":"job",postingIntent==="equipment"?"equipment":group)} alt="Default category cover, not an actual listing photo" className="w-full aspect-[16/9] object-cover"/><p className="p-2 text-xs opacity-70">Default cover selected</p></div>:null}{previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
               </>
             ) : null}
 

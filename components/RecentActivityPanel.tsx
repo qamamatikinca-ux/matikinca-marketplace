@@ -1,4 +1,5 @@
 "use client";
+import { defaultListingCover } from "@/lib/defaultListingCover";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import ListingHeart from "@/components/ListingHeart";
 import {useLikedPosts} from "@/lib/likedPosts";
@@ -104,7 +105,7 @@ function toRecentItem(item: ListingRow): RecentItem {
     href: kind==="contract"?`/contracts/${item.id}`:kind==="asset"?`/vehicles/${item.id}`:`/listing/${item.id}`,
     category,
     type: item.vehicle_group || "Logistics",
-    image: item.photos?.find((photo) => Boolean(String(photo || "").trim())) || undefined,
+    image: item.photos?.find((photo) => Boolean(String(photo || "").trim())) || defaultListingCover(kind),
     meta: `${item.city || "South Africa"} · ${formatListingRate(item.rate || "")}`,
     savedAt: item.created_at ? new Date(item.created_at).getTime() : 0,
   };
@@ -251,7 +252,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
                   {item.image ? (
                     <LoadLinkImage src={item.image} alt={item.title} loading={index<2?"eager":"lazy"} sizes="(max-width: 767px) 77vw, 285px" className="h-full w-full object-cover" />
                   ) : (
-                    <div className={styles.noImage}>No listing photo</div>
+                    <LoadLinkImage src={defaultListingCover("job")} alt="Default listing cover" className="h-full w-full object-cover" />
                   )}
                 </div>
                 <div className={styles.content}>
