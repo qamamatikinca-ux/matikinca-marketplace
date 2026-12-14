@@ -156,8 +156,8 @@ export default function SignUpPage() {
       {sent ? (
         <div className={`rounded-[20px] border p-5 backdrop-blur-xl ${darkMode ? "border-emerald-500/25 bg-emerald-500/[.06]" : "border-emerald-600/20 bg-emerald-50/70"}`}>
           <p className="text-lg font-black">Check your email</p>
-          <p className="mt-2 text-sm font-semibold leading-6 opacity-65">If your email verification is pending, enter the code sent to <strong>{email.trim().toLowerCase()}</strong>.</p>
-          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">If the email contains a verification link instead of a code, open that link. Check your spam folder or request another email after the security cooldown. If you have already verified your email, sign in to finish setting up your profile.</p>
+          <p className="mt-2 text-sm font-semibold leading-6 opacity-65">Enter the verification code sent to <strong>{email.trim().toLowerCase()}</strong>.</p>
+          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">Check your spam folder if you haven't received the email.</p>
           <div className="mt-4 grid gap-2.5">
             <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" disabled={busy} maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
             <button type="button" onClick={()=>void confirmEmailCode()} disabled={busy||!/^\d{6,8}$/.test(emailCode)} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">Verify email</button>
@@ -165,7 +165,7 @@ export default function SignUpPage() {
             <button type="button" onClick={() => void resendConfirmation()} disabled={busy || resendCooldown > 0 || !captchaToken} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">
               {busy ? "Requesting…" : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : "Resend verification email"}
             </button>
-            <Link href={`/login?next=${encodeURIComponent(profileDestination())}`} className="text-center text-sm font-semibold underline underline-offset-4">Already verified? Sign in to finish setup</Link>
+            
             <button type="button" disabled={busy} onClick={() => { setSent(false); setEmailCode(""); setMessage(""); setCaptchaToken(""); setCaptchaResetKey((value) => value + 1); }} className="h-10 text-xs font-black underline underline-offset-4">Use a different email</button>
           </div>
         </div>
