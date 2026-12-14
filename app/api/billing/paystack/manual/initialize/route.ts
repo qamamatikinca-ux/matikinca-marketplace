@@ -18,13 +18,7 @@ function clients(request: NextRequest) {
   };
 }
 
-function origin(request: NextRequest) {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
-  if (configured) return configured;
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const proto = request.headers.get("x-forwarded-proto") || "https";
-  return host ? `${proto}://${host}` : new URL(request.url).origin;
-}
+function origin() { return "https://matikinca-marketplace.vercel.app"; }
 
 function exactQuantity(value: unknown) {
   const quantity = Number(value);
@@ -35,12 +29,12 @@ function exactQuantity(value: unknown) {
 export async function POST(request: NextRequest) {
   try {
     const secret = process.env.PAYSTACK_SECRET_KEY;
-    if (!secret) return Response.json({ error: "Payments are not available yet." }, { status: 503 });
+    if (process.env.VERCEL_ENV !== "production" || !secret?.startsWith("sk_live_") || !process.env.SUPABASE_SERVICE_ROLE_KEY) return Response.json({ error: "Payments are not available yet." }, { status: 503 });
 
     const { user, admin } = clients(request);
     const { data: auth } = await user.auth.getUser();
-    if (!auth.user) return Response.json({ error: "Sign in to continue." }, { status: 401 });
-    if (!auth.user.email) return Response.json({ error: "Add an email address to your LoadLink account before paying." }, { status: 409 });
+    if (!auth.user || auth.user.is_anonymous) return Response.json({ error: "Sign in to continue." }, { status: 401 });
+    if (!auth.user.email || !auth.user.email_confirmed_at) return Response.json({ error: "Add an email address to your LoadLink account before paying." }, { status: 409 });
 
     const intelligence = await user.rpc("loadlink_get_my_intelligence_state");
     if (intelligence.error) throw intelligence.error;
@@ -78,7 +72,7 @@ export async function POST(request: NextRequest) {
       const sameQuantity = Number(metadata.quantity) === quantity;
       const authorizationUrl = String(metadata.authorization_url || "");
       const created = new Date(row.created_at || 0).getTime();
-      if (Number(row.amount_cents) === quantity * MANUAL_DAILY_PRICE_CENTS && String(row.currency).toUpperCase() === "ZAR" && Number(metadata.duration_days) === 1 && Number(metadata.unit_price_cents) === MANUAL_DAILY_PRICE_CENTS && sameQuantity && authorizationUrl && Number.isFinite(created) && Date.now() - created < 30 * 60 * 1000) {
+      if (Number(row.amount_cents) === quantity * MANUAL_DAILY_PRICE_CENTS && String(row.currency).toUpperCase() === "ZAR" && Number(metadata.duration_days) === 1 && Number(metadata.unit_price_cents) === MANUAL_DAILY_PRICE_CENTS && sameQuantity && /^https:\/\/checkout\.paystack\.com\//.test(authorizationUrl) && Number.isFinite(created) && Date.now() - created < 30 * 60 * 1000) {
         return Response.json({
           authorization_url: authorizationUrl,
           reference: row.reference,
@@ -114,7 +108,7 @@ export async function POST(request: NextRequest) {
       amount,
       currency,
       reference,
-      callback_url: `${origin(request)}/payments/status`,
+      callback_url: `${origin()}/payments/status`,
       metadata: {
         loadlink_payment_id: paymentId,
         loadlink_user_id: auth.user.id,
@@ -130,10 +124,11 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
       body: JSON.stringify(init),
+      redirect: "error", signal: AbortSignal.timeout(15000),
     });
     const paystack = await response.json();
 
-    if (!response.ok || !paystack?.status || !paystack?.data?.authorization_url || String(paystack?.data?.reference || "") !== reference) {
+    if (!response.ok || !paystack?.status || !/^https:\/\/checkout\.paystack\.com\//.test(String(paystack?.data?.authorization_url||"")) || String(paystack?.data?.reference || "") !== reference) {
       await admin.from("admin_payments").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", paymentId).eq("status", "pending");
       await admin.from("billing_history").update({ status: "failed" }).eq("payment_id", paymentId).eq("status", "pending");
       throw new Error(paystack?.message || "Paystack could not start checkout.");
@@ -166,6 +161,6 @@ export async function POST(request: NextRequest) {
       currency,
     });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "LoadLink could not start Manual payment." }, { status: 400 });
+    return Response.json({ error:  "LoadLink could not start payment. Please try again." }, { status: 400 });
   }
 }
