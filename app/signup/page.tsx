@@ -25,7 +25,7 @@ function duplicateEmailSignal(error: unknown) {
 
 export default function SignUpPage() {
   const router = useRouter();
-  function profileDestination(){const next=safeNextPath(new URLSearchParams(window.location.search).get("next"),"/");return "/complete-profile?next="+encodeURIComponent(next); }
+  function profileDestination(){const next=safeNextPath(typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("next"),"/");return "/complete-profile?next="+encodeURIComponent(next); }
   const { darkMode } = useLoadLinkTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -101,7 +101,7 @@ export default function SignUpPage() {
       const {data,error}=await supabase.auth.verifyOtp({email:email.trim().toLowerCase(),token:emailCode,type:"email"});
       if(error||!data.session||!data.user?.email_confirmed_at)throw Error("The verification code could not be accepted.");
       setEmailCode("");router.replace(profileDestination());
-    }catch{setMessage("Invalid or expired code. Check your email or request a new code.");}
+    }catch{setMessage("Invalid or expired code. Check the most recent email, or request another verification email.");}
     finally{setBusy(false);}
   }
 
@@ -118,7 +118,7 @@ export default function SignUpPage() {
       });
       if (error) throw error;
       setResendCooldown(60);
-      setMessage("If email verification is still pending, a new code will be sent. Check your inbox and spam folder.");
+      setMessage("If email verification is still pending, check your inbox and spam folder for a new verification email.");
     } catch (error) {
       setMessage(mailErrorMessage(error,"confirmation"));
     } finally {
@@ -157,16 +157,16 @@ export default function SignUpPage() {
         <div className={`rounded-[20px] border p-5 backdrop-blur-xl ${darkMode ? "border-emerald-500/25 bg-emerald-500/[.06]" : "border-emerald-600/20 bg-emerald-50/70"}`}>
           <p className="text-lg font-black">Check your email</p>
           <p className="mt-2 text-sm font-semibold leading-6 opacity-65">If your email verification is pending, enter the code sent to <strong>{email.trim().toLowerCase()}</strong>.</p>
-          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">Check your spam folder or request a new code after the security cooldown. If you have already verified your email, sign in to finish setting up your profile.</p>
+          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">If the email contains a verification link instead of a code, open that link. Check your spam folder or request another email after the security cooldown. If you have already verified your email, sign in to finish setting up your profile.</p>
           <div className="mt-4 grid gap-2.5">
-            <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
+            <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" disabled={busy} maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
             <button type="button" onClick={()=>void confirmEmailCode()} disabled={busy||!/^\d{6,8}$/.test(emailCode)} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">Verify email</button>
             <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
             <button type="button" onClick={() => void resendConfirmation()} disabled={busy || resendCooldown > 0 || !captchaToken} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">
               {busy ? "Requesting…" : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : "Resend verification email"}
             </button>
             <Link href={`/login?next=${encodeURIComponent(profileDestination())}`} className="text-center text-sm font-semibold underline underline-offset-4">Already verified? Sign in to finish setup</Link>
-            <button type="button" onClick={() => { setSent(false); setEmailCode(""); setMessage(""); setCaptchaToken(""); setCaptchaResetKey((value) => value + 1); }} className="h-10 text-xs font-black underline underline-offset-4">Use a different email</button>
+            <button type="button" disabled={busy} onClick={() => { setSent(false); setEmailCode(""); setMessage(""); setCaptchaToken(""); setCaptchaResetKey((value) => value + 1); }} className="h-10 text-xs font-black underline underline-offset-4">Use a different email</button>
           </div>
         </div>
       ) : (
