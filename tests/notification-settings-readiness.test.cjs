@@ -1,25 +1,5 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
-const { test } = require("node:test");
-const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
-
-const settings = readFileSync(path.join(__dirname, "../app/account/settings/page.tsx"), "utf8");
-
-test("notification settings show real subscription status rather than claiming delivery", () => {
-  assert.match(settings, /data-loadlink-push-status="true"/);
-  assert.match(settings, /This device is subscribed\. Delivery is not guaranteed/);
-  assert.match(settings, /notification service is not configured/);
-  assert.doesNotMatch(settings, /Push notifications are enabled on this device/);
-});
-
-test("push setup is visible in notification settings and unavailable states are not clickable", () => {
-  const notificationStart = settings.indexOf('{settingsView === "notifications" ?');
-  const billingStart = settings.indexOf('{settingsView === "billing" ?');
-  assert.ok(notificationStart >= 0 && billingStart > notificationStart);
-  const block = settings.slice(notificationStart, billingStart);
-  assert.match(block, /data-loadlink-push-status="true"/);
-  assert.match(block, /pushState === "unconfigured" \|\| pushState === "blocked"/);
-  assert.match(block, /min-h-11/);
-  assert.match(block, /title="Notification inbox"/);
-});
+const {test}=require("node:test");const assert=require("node:assert/strict"),fs=require("node:fs");
+const read=p=>fs.readFileSync(p,"utf8");const settings=read("app/account/settings/page.tsx"),push=read("components/FirebaseNotificationSettings.tsx"),sql=read("docs/release-sql/firebase-opportunity-notifications.sql");
+test("notification settings show subscription not a delivery guarantee",()=>{assert.match(settings,/FirebaseNotificationSettings userId/);assert.match(push,/data-loadlink-push-status="true"/);assert.match(push,/Delivery is not guaranteed/);assert.match(push,/Firebase accepted the test/);assert.match(push,/Send test/);});
+test("unavailable states are disabled and opportunity opt-in is explicit",()=>{assert.match(push,/state==="unsupported"\|\|state==="blocked"\|\|state==="unconfigured"/);assert.match(push,/New jobs/);assert.match(push,/New transport contracts/);assert.match(push,/min-h-11/);assert.match(settings,/title="Notification inbox"/);assert.equal((settings.match(/<FirebaseNotificationSettings/g)||[]).length,1);});
+test("opportunity delivery is approved-only, opt-in, no self-alert, and service-only",()=>{assert.match(sql,/new\.moderation_status='approved' and new\.status='active' and new\.lifecycle_status='live'/);assert.match(sql,/new\.moderation_status='approved' and new\.status='open'/);assert.match(sql,/jobs boolean not null default false/);assert.match(sql,/contracts boolean not null default false/);assert.match(sql,/p\.user_id is distinct from ev\.owner_id/);assert.match(sql,/unique\(notification_id,device_token\)/);assert.match(sql,/session_is_live\(d\.session_id,d\.user_id\)/);assert.match(sql,/revoke all on function public\.loadlink_claim_firebase_deliveries\(integer\) from public,anon,authenticated/);assert.match(sql,/create trigger ll_notify_marketplace_chat/);assert.match(sql,/create trigger ll_notify_driver_application_event/);});
