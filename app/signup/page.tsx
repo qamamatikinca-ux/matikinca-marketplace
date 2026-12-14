@@ -45,6 +45,15 @@ export default function SignUpPage() {
     return () => window.clearTimeout(timer);
   }, [resendCooldown]);
 
+  function showVerificationStep() {
+    setSent(true);
+    setEmailCode("");
+    setPassword("");
+    setConfirmPassword("");
+    setResendCooldown(60);
+    setMessage("");
+  }
+
   async function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -66,17 +75,16 @@ export default function SignUpPage() {
         options: { emailRedirectTo: redirectTo, captchaToken },
       });
       if (error) {
-        if (duplicateEmailSignal(error)) { setMessage("This email is already in use. Sign in or use Forgot password."); return; }
+        if (duplicateEmailSignal(error)) { showVerificationStep(); return; }
         throw error;
       }
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        setMessage("This email is already in use. Sign in or use Forgot password.");
+        showVerificationStep();
         return;
       }
-      if (data.session) { router.replace(profileDestination()); return; }
-      setSent(true);
-      setResendCooldown(60);
-      setMessage("Your verification email has been requested. Check your inbox and spam folder, then confirm your address to finish setting up LoadLink.");
+      if (data.session && data.user?.email_confirmed_at) { router.replace(profileDestination()); return; }
+      if (data.session) { await supabase.auth.signOut({scope:"local"}); }
+      showVerificationStep();
     } catch (error) {
       setMessage(error&&typeof error==="object"&&("status" in error||"code" in error)?mailErrorMessage(error,"confirmation"):friendlyAuthError(error, "signup"));
     } finally {
@@ -110,9 +118,9 @@ export default function SignUpPage() {
       });
       if (error) throw error;
       setResendCooldown(60);
-      setMessage("Confirmation requested. Check your inbox and spam folder.");
+      setMessage("If email verification is still pending, a new code will be sent. Check your inbox and spam folder.");
     } catch (error) {
-      setMessage(friendlyAuthError(error, "signup"));
+      setMessage(mailErrorMessage(error,"confirmation"));
     } finally {
       setBusy(false);
       setCaptchaToken("");
@@ -148,8 +156,8 @@ export default function SignUpPage() {
       {sent ? (
         <div className={`rounded-[20px] border p-5 backdrop-blur-xl ${darkMode ? "border-emerald-500/25 bg-emerald-500/[.06]" : "border-emerald-600/20 bg-emerald-50/70"}`}>
           <p className="text-lg font-black">Check your email</p>
-          <p className="mt-2 text-sm font-semibold leading-6 opacity-65">Enter the code sent to <strong>{email.trim().toLowerCase()}</strong>, or use the confirmation link in your email.</p>
-          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">Nothing in your inbox? Check your spam folder or request a new code after the security cooldown.</p>
+          <p className="mt-2 text-sm font-semibold leading-6 opacity-65">If your email verification is pending, enter the code sent to <strong>{email.trim().toLowerCase()}</strong>.</p>
+          <p className="mt-3 text-xs font-semibold leading-5 opacity-60">Check your spam folder or request a new code after the security cooldown. If you have already verified your email, sign in to finish setting up your profile.</p>
           <div className="mt-4 grid gap-2.5">
             <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
             <button type="button" onClick={()=>void confirmEmailCode()} disabled={busy||!/^\d{6,8}$/.test(emailCode)} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">Verify email</button>
@@ -157,6 +165,7 @@ export default function SignUpPage() {
             <button type="button" onClick={() => void resendConfirmation()} disabled={busy || resendCooldown > 0 || !captchaToken} className="h-12 rounded-full bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">
               {busy ? "Requesting…" : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : "Resend verification email"}
             </button>
+            <Link href={`/login?next=${encodeURIComponent(profileDestination())}`} className="text-center text-sm font-semibold underline underline-offset-4">Already verified? Sign in to finish setup</Link>
             <button type="button" onClick={() => { setSent(false); setEmailCode(""); setMessage(""); setCaptchaToken(""); setCaptchaResetKey((value) => value + 1); }} className="h-10 text-xs font-black underline underline-offset-4">Use a different email</button>
           </div>
         </div>

@@ -51,7 +51,15 @@ export default function LoginPage() {
 
   async function finishSignIn() {
     await syncAccountState().catch(() => undefined);
-    router.replace(await destinationAfterMfa(getNextPath()));
+    const next=await destinationAfterMfa(getNextPath());
+    if(next.startsWith("/auth/")){router.replace(next);return;}
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!isAuthenticatedUser(user)){setMessage("Sign in to continue.");return;}
+    const {data:profile,error}=await supabase.from("profiles").select("onboarding_complete").eq("id",user.id).maybeSingle();
+    if(error||profile?.onboarding_complete!==true){
+      router.replace(next.startsWith("/complete-profile")?next:"/complete-profile?next="+encodeURIComponent(next));return;
+    }
+    router.replace(next);
   }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
