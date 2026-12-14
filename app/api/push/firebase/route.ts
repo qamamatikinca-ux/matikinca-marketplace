@@ -8,6 +8,8 @@ export const dynamic="force-dynamic";
 const headers={"Cache-Control":"no-store"};
 const err=(error:string,status:number)=>NextResponse.json({error},{status,headers});
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+// Public capability flag only; no credentials, device tokens or account data are returned.
+export async function GET(){return NextResponse.json({available:process.env.FIREBASE_PUSH_ENABLED==="true"&&!!process.env.FIREBASE_SERVICE_ACCOUNT_JSON&&!!process.env.NEXT_PUBLIC_FIREBASE_CONFIG&&!!process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY},{headers})}
 export async function POST(request:Request){
  const limited=serverRateLimit(request,"firebase-device",12,60000);if(limited)return limited;
  try{
