@@ -1,5 +1,6 @@
 "use client";
 
+import FirebaseNotificationSettings from "@/components/FirebaseNotificationSettings";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
@@ -473,6 +474,7 @@ export default function AccountSettingsPage() {
                 {pushBusy ? "Enabling…" : pushState === "enabled" ? "Subscribed" : pushState === "disabled" ? "Enable alerts" : "Unavailable"}
               </button>
             </div>
+            {user ? <FirebaseNotificationSettings userId={user.id} darkMode={darkMode}/> : null}
             <div className="mt-5 grid gap-2">
               <SettingsRoute href="/notifications" title="Notification inbox" description="See notifications and mark them read." darkMode={darkMode} />
               <SettingsRoute href="/account/settings#message-privacy" title="Message privacy" description="Manage typing, activity and notification preview settings." darkMode={darkMode} onClick={() => setSettingsView("messages")} />
