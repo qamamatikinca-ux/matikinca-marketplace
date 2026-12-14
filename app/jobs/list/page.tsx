@@ -1,5 +1,6 @@
 "use client";
 import { defaultListingCover } from "@/lib/defaultListingCover";
+import ListingCoverCustomizer from "@/components/ListingCoverCustomizer";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
@@ -186,6 +187,16 @@ export default function ListJobPage() {
     return ()=>subscription.unsubscribe();
   }, []);
 
+  async function applyIllustration(file:File){
+    if(photoBusy.current||files.length||saving||submitted)throw Error("Remove the selected photos before using an illustration.");
+    photoBusy.current=true;setPreparingPhotos(true);
+    try{
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user||user.id!==photoOwner.current||!submission.current)throw Error("Sign in again before saving your cover.");
+      await saveVehiclePhotos(user.id,"job:"+submission.current,[file]);
+      setFiles([file]);setPreviews([URL.createObjectURL(file)]);setMessage("");
+    }finally{photoBusy.current=false;setPreparingPhotos(false);}
+  }
   function removePhoto(index:number){if(photoBusy.current)return;const next=files.filter((_,i)=>i!==index);const removed=previews[index];if(removed?.startsWith("blob:"))URL.revokeObjectURL(removed);setFiles(next);setPreviews(previews.filter((_,i)=>i!==index));if(photoOwner.current)void saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);}
   async function photos(event: ChangeEvent<HTMLInputElement>) {
     const selected=Array.from(event.target.files||[]);event.target.value="";if(!selected.length||photoBusy.current)return;
@@ -395,7 +406,7 @@ export default function ListJobPage() {
                   <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Upload up to 5 clear images, or use the LoadLink category cover.</span>
                   <input type="file" accept="image/*" multiple disabled={preparingPhotos} onChange={photos} className="mt-3 block w-full text-xs" />
                 </label>
-                {!previews.length?<div className="mt-3 rounded-xl border border-current/10 overflow-hidden"><LoadLinkImage src={defaultListingCover(isContract?"contract":"job",postingIntent==="equipment"?"equipment":group)} alt="Default category cover, not an actual listing photo" className="w-full aspect-[16/9] object-cover"/><p className="p-2 text-xs opacity-70">Default cover selected</p></div>:null}{previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
+                {!previews.length?<div className="mt-3 rounded-xl border border-current/10 overflow-hidden"><LoadLinkImage src={defaultListingCover(isContract?"contract":"job",postingIntent==="equipment"?"equipment":group)} alt="Default category cover, not an actual listing photo" className="w-full aspect-[16/9] object-cover"/><p className="p-2 text-xs opacity-70">Default cover selected</p></div>:null}{!previews.length?<ListingCoverCustomizer kind={postingIntent==="equipment"?"equipment":isContract?"contract":"job"} disabled={preparingPhotos||saving} onApply={applyIllustration}/>:null}{previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
               </>
             ) : null}
 
@@ -411,7 +422,7 @@ export default function ListJobPage() {
                   <Review label="Rate" value={rate.trim() || "Negotiable"} onEdit={() => setStep(3)} />
                    <Review label="Formal offers" value={acceptOffers?"Accepting offers":"Not accepting offers"} onEdit={() => setStep(3)}/>
                   <Review label="Contact" value={`${postedBy} · ${contact}`} onEdit={() => setStep(4)} />
-                  <Review label="Photos" value={files.length ? `${files.length} selected` : "No photos"} onEdit={() => setStep(4)} />
+                  <Review label="Photos" value={files.length ? `${files.length} selected` : "Default category cover"} onEdit={() => setStep(4)} />
                 </div>
                 {latitude !== null && longitude !== null ? (
                   <div className="mt-4">
