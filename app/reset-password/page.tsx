@@ -7,7 +7,7 @@ import AuthShell from "@/components/AuthShell";
 import PasswordStrengthMeter, { passwordStrength } from "@/components/PasswordStrengthMeter";
 import { friendlyAuthError, strongPasswordIssue } from "@/lib/authSecurity";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
-import { recoverySupabase } from "@/lib/recoverySupabase";
+import { recoverySupabase, hasVerifiedRecoverySession, clearVerifiedRecoverySession } from "@/lib/recoverySupabase";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 
 type RecoveryState = "checking" | "confirm" | "ready" | "invalid";
@@ -46,6 +46,13 @@ export default function ResetPasswordPage() {
 
       const url = new URL(window.location.href);
       const query = url.searchParams;
+      if(query.get("flow")==="otp"){
+        const {data:{session},error}=await recoverySupabase.auth.getSession();
+        if(error||!session||!hasVerifiedRecoverySession(session.access_token)){rejectRecovery("Request a fresh verification code to continue.");return;}
+        const {data:{user},error:identityError}=await recoverySupabase.auth.getUser();
+        if(identityError||!user?.email_confirmed_at){rejectRecovery();return;}
+        acceptRecovery();return;
+      }
       const hash = new URLSearchParams(url.hash.startsWith("#") ? url.hash.slice(1) : url.hash);
       const providerError = query.get("error_description") || hash.get("error_description");
       if (providerError) {
@@ -108,6 +115,7 @@ export default function ResetPasswordPage() {
     try {
       const { error } = await recoverySupabase.auth.updateUser({ password });
       if (error) throw error;
+      clearVerifiedRecoverySession();
       const result=await recoverySupabase.auth.signOut({ scope: "global" });
       if(result.error){setMessage("Password changed. Please close this page and sign in again.");setState("invalid");return;}
       router.replace("/login?reset=success");
@@ -137,7 +145,7 @@ export default function ResetPasswordPage() {
         <div className="py-5 text-center">
           <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full border text-xl font-black ${darkMode ? "border-white/10 bg-white/[.035] text-white/65" : "border-black/10 bg-black/[.025] text-black/60"}`}>!</div>
           <p className={`mx-auto mt-4 max-w-sm text-sm font-semibold leading-6 ${darkMode ? "text-white/58" : "text-black/58"}`}>{message}</p>
-          <Link href="/forgot-password" className="mt-6 flex h-12 w-full items-center justify-center rounded-2xl bg-[#f6b800] px-5 text-sm font-black text-black">Request a new reset link</Link>
+          <Link href="/forgot-password" className="mt-6 flex h-12 w-full items-center justify-center rounded-2xl bg-[#f6b800] px-5 text-sm font-black text-black">Request a new recovery email</Link>
           <Link href="/login" className={`mt-3 flex h-11 w-full items-center justify-center rounded-2xl border px-5 text-sm font-black ${darkMode ? "border-white/10 text-white/70" : "border-black/10 text-black/70"}`}>Return to sign in</Link>
         </div>
       )}
