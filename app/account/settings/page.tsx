@@ -395,6 +395,7 @@ export default function AccountSettingsPage() {
             <h2 className="text-xl font-bold">Work and availability</h2>
             <p className={`mt-2 text-sm leading-6 ${muted}`}>Your active work preferences and listing information are managed through these existing LoadLink tools.</p>
             <div className="mt-5 grid gap-2">
+              <SettingsRoute href="/tools/distance#saved-address" title="Private starting address" description="Optional saved home or starting address for your distance calculations." darkMode={darkMode} />
               <SettingsRoute href="/account/settings#profile" title="Operating location" description="Edit the city and province on your professional profile." darkMode={darkMode} onClick={() => setSettingsView("profile")} />
               <SettingsRoute href={hasDriverProfile ? "/driver-profile" : "/driver-portal"} title="Driver profile and availability" description={hasDriverProfile ? "Update your driver profile or availability." : "Create a professional driver profile."} darkMode={darkMode} />
               <SettingsRoute href="/list-your-vehicle" title="Vehicle and mobile-unit listings" description="List equipment or resume a listing." darkMode={darkMode} />
