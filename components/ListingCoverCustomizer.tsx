@@ -13,18 +13,17 @@ function clearLogoBackground(image:HTMLImageElement){const c=document.createElem
 function imageFrom(src:string):Promise<HTMLImageElement>{return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("The cover image could not load."));img.src=src;});}
 function round(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
 function ellipse(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,color:string){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
-export default function ListingCoverCustomizer({kind,disabled,onApply}:{kind:Kind;disabled?:boolean;onApply:(file:File)=>Promise<void>|void}){
+export default function ListingCoverCustomizer({kind,details,disabled,onApply}:{kind:Kind;details:{title:string;location:string;vehicle:string;rate:string;timing:string;poster:string};disabled?:boolean;onApply:(file:File)=>Promise<void>|void}){
  const canvas=useRef<HTMLCanvasElement>(null);
+ const {title,location,vehicle,rate,timing,poster}=details;
  const [skin,setSkin]=useState(2),[hair,setHair]=useState(0),[clothes,setClothes]=useState(1),[open,setOpen]=useState(false),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [pro,setPro]=useState(false),[logoFile,setLogoFile]=useState<File|null>(null),[removeBackground,setRemoveBackground]=useState(true);
  useEffect(()=>{if(!open)return;let active=true;void getLoadLinkIntelligence().then(x=>{if(active)setPro(activePro(x))}).catch(()=>{if(active)setPro(false)});return()=>{active=false}},[open]);
  useEffect(()=>{
   if(!open)return;let active=true;setReady(false);
-  const render=async()=>{let logo:HTMLImageElement|HTMLCanvasElement=await imageFrom("/images/loadlink-logo-light.png");if(pro&&logoFile){const url=URL.createObjectURL(logoFile);try{const original=await imageFrom(url);logo=removeBackground?clearLogoBackground(original):original;}finally{URL.revokeObjectURL(url)}}if(!active)return;const c=canvas.current?.getContext("2d");if(!c)return;
+  const render=async()=>{let logo:HTMLImageElement|HTMLCanvasElement=clearLogoBackground(await imageFrom("/images/loadlink-logo-light.png"));if(pro&&logoFile){const url=URL.createObjectURL(logoFile);try{const original=await imageFrom(url);logo=removeBackground?clearLogoBackground(original):original;}finally{URL.revokeObjectURL(url)}}if(!active)return;const c=canvas.current?.getContext("2d");if(!c)return;
   const s=SKINS[skin];c.clearRect(0,0,1200,675);c.fillStyle="#f5f0e7";c.fillRect(0,0,1200,675);
   ellipse(c,940,310,275,275,"#e8decd");ellipse(c,905,610,248,29,"#d7cbb8");
-  round(c,610,335,490,170,14,"#303b40");round(c,960,375,140,130,12,"#53626a");round(c,980,389,94,60,8,"#cbdde0");round(c,635,353,300,127,6,"#e5a928");
-  for(const x of [690,1025]){ellipse(c,x,513,44,44,"#24292b");ellipse(c,x,513,20,20,"#8c9699");}
   const shirt=clothes===1?"#e1a623":clothes===2?"#637c77":"#344c59";
   round(c,752,354,222,251,64,shirt);round(c,824,322,72,72,25,s);ellipse(c,859,260,82,91,s);ellipse(c,782,272,14,22,s);ellipse(c,936,272,14,22,s);
   if(hair===0){ellipse(c,859,198,79,40,"#242120");round(c,781,199,18,45,8,"#242120");}
@@ -33,10 +32,15 @@ export default function ListingCoverCustomizer({kind,disabled,onApply}:{kind:Kin
   ellipse(c,834,262,5,6,"#29221d");ellipse(c,887,262,5,6,"#29221d");c.strokeStyle="#62422e";c.lineWidth=3;c.beginPath();c.arc(862,284,15,.2,Math.PI-.2);c.stroke();
   if(clothes===1){round(c,778,395,29,167,4,"#ece8db");round(c,921,395,29,167,4,"#ece8db");round(c,766,508,193,24,4,"#ece8db");}
   if(clothes===2){c.fillStyle="#344b47";c.beginPath();c.moveTo(814,365);c.lineTo(859,409);c.lineTo(902,365);c.fill();}
-  if(!pro||!logoFile||!removeBackground)round(c,66,57,295,102,18,"#ffffff");const lw=logo instanceof HTMLCanvasElement?logo.width:logo.naturalWidth,lh=logo instanceof HTMLCanvasElement?logo.height:logo.naturalHeight;const scale=Math.min(245/lw,76/lh);c.drawImage(logo,213.5-lw*scale/2,108-lh*scale/2,lw*scale,lh*scale);
-  c.fillStyle="#222c30";c.font="bold 62px Arial";c.fillText(kind==="contract"?"Transport":kind==="equipment"?"Equipment":"Transport",70,300);c.fillText(kind==="contract"?"contract":kind==="equipment"?"opportunity":"job",70,370);c.font="27px Arial";c.fillStyle="#596367";c.fillText("Listing illustration",72,435);round(c,72,462,105,8,4,"#e5a928");setReady(true);};
+  const lw=logo instanceof HTMLCanvasElement?logo.width:logo.naturalWidth,lh=logo instanceof HTMLCanvasElement?logo.height:logo.naturalHeight;const scale=Math.min(245/lw,76/lh);c.drawImage(logo,213.5-lw*scale/2,108-lh*scale/2,lw*scale,lh*scale);
+  function fitted(value:string,max:number,size:number,weight="normal"){const text=value.trim();let n=size;c.font=weight+" "+n+"px Arial";while(c.measureText(text).width>max&&n>24){n-=2;c.font=weight+" "+n+"px Arial";}let out=text;while(c.measureText(out).width>max&&out.length>1)out=out.slice(0,-1);return out===text?out:out.slice(0,-1)+"…";}
+  c.fillStyle="#956800";c.font="bold 25px Arial";c.fillText(kind==="contract"?"CONTRACT":kind==="equipment"?"EQUIPMENT":"JOB OPPORTUNITY",70,205);
+  c.fillStyle="#222c30";c.fillText(fitted(title||"Listing opportunity",620,54,"bold"),70,273);
+  const rows=[["Location",location],["Required",vehicle],["Rate / terms",rate],["Timing",timing],["Posted by",poster]].filter(([,value])=>value.trim());
+  rows.forEach(([label,value],i)=>{const y=330+i*62;c.fillStyle="#6a6257";c.font="bold 20px Arial";c.fillText(label.toUpperCase(),70,y);c.fillStyle="#222c30";c.fillText(fitted(value,635,30,"bold"),70,y+32);});
+  round(c,70,645,100,7,3,"#e5a928");setReady(true);};
   void render().catch(()=>{if(active)setError("The illustration could not load. You can still use the standard cover.")});return()=>{active=false};
- },[open,skin,hair,clothes,kind,pro,logoFile,removeBackground]);
+ },[open,skin,hair,clothes,kind,pro,logoFile,removeBackground,title,location,vehicle,rate,timing,poster]);
  async function apply(){if(!ready||busy||disabled||!canvas.current)return;setBusy(true);setError("");try{if(pro&&logoFile&&!activePro(await getLoadLinkIntelligence()))throw Error("An active Pro plan is required to use a business logo.");const blob=await new Promise<Blob|null>(resolve=>canvas.current?.toBlob(resolve,"image/png"));if(!blob)throw Error("The cover could not be saved.");await onApply(new File([blob],"loadlink-illustration.png",{type:"image/png"}));setOpen(false);}catch(e){setError(e instanceof Error?e.message:"The cover could not be saved.")}finally{setBusy(false)}}
  return <div className="rounded-xl border border-current/10 p-3">
  <button type="button" disabled={disabled||busy} onClick={()=>setOpen(v=>!v)} className="min-h-10 w-full text-left text-sm font-semibold">{open?"Close illustration editor":"Customise illustration"}</button>
