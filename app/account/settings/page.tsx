@@ -1,5 +1,7 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 
+import FirebaseNotificationSettings from "@/components/FirebaseNotificationSettings";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
@@ -13,7 +15,6 @@ import type { ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import LoadLinkLoading from "@/components/LoadLinkLoading";
 import MfaSecurityCard from "@/components/MfaSecurityCard";
-import PasswordStrengthMeter from "@/components/PasswordStrengthMeter";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import { clearActiveAccountState, syncAccountState } from "@/lib/accountState";
 import { isAuthenticatedUser, loginHref } from "@/lib/auth";
@@ -22,7 +23,6 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import { SOUTH_AFRICAN_PROVINCES } from "@/lib/southAfricaLocations";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { profileRowToMessagePrivacy, writeMessagePrivacy } from "@/lib/messagePrivacy";
-import { enableLoadLinkPush, getLoadLinkPushState, type PushState } from "@/lib/pushNotifications";
 import { enableBrowserAlerts, getBrowserAlertState, type BrowserAlertState } from "@/lib/browserAlerts";
 
 type SettingsView = "overview" | "profile" | "work" | "notifications" | "messages" | "security" | "billing" | "team";
@@ -77,14 +77,10 @@ export default function AccountSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [preferenceSaving, setPreferenceSaving] = useState<PreferenceKey | null>(null);
   const [hasDriverProfile, setHasDriverProfile] = useState(false);
   const [settingsView, setSettingsView] = useState<SettingsView>("overview");
 
-  const [pushState, setPushState] = useState<PushState>("disabled");
-  const [pushBusy, setPushBusy] = useState(false);
   const [browserAlertState, setBrowserAlertState] = useState<BrowserAlertState>("disabled");
   const [browserAlertBusy, setBrowserAlertBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -141,7 +137,6 @@ export default function AccountSettingsPage() {
     const initialSync = window.setTimeout(syncHash, 0);
     window.addEventListener("hashchange", syncHash);
     const initialLoad = window.setTimeout(() => void load(), 0);
-    getLoadLinkPushState().then(setPushState).catch(() => undefined);
     const permissionSync = window.setTimeout(() => setBrowserAlertState(getBrowserAlertState()), 0);
     return () => { window.clearTimeout(initialSync); window.clearTimeout(initialLoad); window.clearTimeout(permissionSync); window.removeEventListener("hashchange", syncHash); };
   }, []);
@@ -186,20 +181,6 @@ export default function AccountSettingsPage() {
     } finally { setPreferenceSaving(null); }
   }
 
-  async function enablePush() {
-    if (pushBusy || pushState === "enabled") return;
-    setPushBusy(true); setMessage("");
-    try {
-      const next = await enableLoadLinkPush();
-      setPushState(next);
-      if (next === "enabled") setMessage("This device is subscribed to push notifications. Actual delivery depends on the LoadLink notification service.");
-      else if (next === "blocked") setMessage("Push notifications are blocked in this browser's notification settings.");
-      else if (next === "unconfigured") setMessage("Push notifications are temporarily unavailable. Please try again later.");
-      else if (next === "unsupported") setMessage("This browser does not support web push notifications.");
-    } catch (error) {
-      setMessage(friendlyError(error, "Push notifications could not be enabled."));
-    } finally { setPushBusy(false); }
-  }
 
   async function activateBrowserAlerts() {
     if (browserAlertBusy || browserAlertState === "enabled") return;
@@ -229,6 +210,7 @@ export default function AccountSettingsPage() {
     setSaving(true); setMessage("");
     const clean = { ...form, phone, whatsapp_number: whatsapp };
     try {
+      await requireVerifiedContacts([phone,whatsapp]);
       const payload = rpcPayload(clean, user.id);
       const { error } = await supabase.rpc("loadlink_update_my_profile", { p_payload: payload });
       if (error) throw error;
@@ -267,15 +249,6 @@ export default function AccountSettingsPage() {
     finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
   }
 
-  async function updatePassword() {
-    if (password.length < 12 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) { setMessage("Use at least 12 characters with upper/lowercase, a number and a symbol."); return; }
-    if (password !== confirmPassword) { setMessage("The two passwords do not match."); return; }
-    setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    setSaving(false);
-    if (error) { setMessage(friendlyError(error, "The password could not be updated.")); return; }
-    setPassword(""); setConfirmPassword(""); setMessage("Password updated successfully.");
-  }
 
   async function signOut() { await supabase.auth.signOut(); clearActiveAccountState(); window.location.href = "/"; }
 
@@ -456,23 +429,7 @@ export default function AccountSettingsPage() {
                 {browserAlertBusy ? "Enabling…" : browserAlertState === "enabled" ? "Enabled" : browserAlertState === "disabled" ? "Enable alerts" : "Unavailable"}
               </button>
             </div>
-            <div data-loadlink-push-status="true" className={`mt-5 flex flex-col gap-3 rounded-xl border px-4 py-4 sm:flex-row sm:items-center sm:justify-between ${darkMode ? "border-white/15 bg-white/[.03]" : "border-black/10 bg-[#faf9f5]"}`}>
-              <div className="min-w-0">
-                <strong className="block text-sm font-semibold">Phone push notifications</strong>
-                <p role="status" className={`mt-1 text-xs leading-5 ${muted}`}>
-                  {pushState === "enabled" ? "This device is subscribed. Delivery is not guaranteed until the notification service is verified."
-                    : pushState === "blocked" ? "Notifications are blocked. Allow them in your browser or device settings."
-                    : pushState === "unconfigured" ? "Phone alerts are unavailable while the notification service is not configured."
-                    : pushState === "unsupported" ? "This browser cannot receive LoadLink push notifications."
-                    : "Enable supported phone alerts for messages and account activity."}
-                </p>
-              </div>
-              <button type="button" onClick={() => void enablePush()}
-                disabled={pushBusy || pushState === "enabled" || pushState === "unsupported" || pushState === "unconfigured" || pushState === "blocked"}
-                className={`min-h-11 shrink-0 rounded-xl px-5 text-xs font-semibold ${pushState === "disabled" ? "bg-[#f6b800] text-black" : darkMode ? "bg-white/10 text-white" : "bg-black/5 text-black"} disabled:cursor-not-allowed disabled:opacity-60`}>
-                {pushBusy ? "Enabling…" : pushState === "enabled" ? "Subscribed" : pushState === "disabled" ? "Enable alerts" : "Unavailable"}
-              </button>
-            </div>
+            {user ? <FirebaseNotificationSettings userId={user.id} darkMode={darkMode}/> : null}
             <div className="mt-5 grid gap-2">
               <SettingsRoute href="/notifications" title="Notification inbox" description="See notifications and mark them read." darkMode={darkMode} />
               <SettingsRoute href="/account/settings#message-privacy" title="Message privacy" description="Manage typing, activity and notification preview settings." darkMode={darkMode} onClick={() => setSettingsView("messages")} />
@@ -515,7 +472,7 @@ export default function AccountSettingsPage() {
 
         {settingsView === "security" ? (
           <div className="mt-6 grid max-w-3xl gap-4">
-            <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Password</h2><p className={`mt-2 text-sm ${muted}`}>{googleOnly ? "Set a LoadLink password while keeping Google sign-in connected." : "Change your password without disconnecting other sign-in methods."}</p><div className="mt-5 grid gap-4 md:grid-cols-2"><div className="grid gap-2"><Field label={googleOnly ? "Set a password" : "New password"}><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" className={input} /></Field>{password ? <PasswordStrengthMeter password={password} darkMode={darkMode} /> : null}</div><Field label="Confirm password"><input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" className={input} /></Field></div><button type="button" onClick={() => void updatePassword()} disabled={saving || !password} className="mt-5 h-11 rounded-xl bg-[#f6b800] px-5 text-xs font-semibold text-black disabled:opacity-40">{googleOnly ? "Set password" : "Update password"}</button></section>
+            <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Password</h2><p className={`mt-2 text-sm ${muted}`}>{googleOnly ? "Set a LoadLink password while keeping Google sign-in connected." : "Change your password securely."} We will confirm your registered email with a fresh recovery code and check your saved identity number before allowing the change.</p><Link href="/forgot-password" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#f6b800] px-5 text-xs font-semibold text-black">Confirm identity and {googleOnly?"set password":"change password"}</Link><a href="/account/verification" className="mt-3 block text-sm font-semibold underline">Email verification</a></section>
             <MfaSecurityCard darkMode={darkMode} />
             <section className={`border p-5 md:p-7 ${surface}`}><div className="flex items-center justify-between gap-4"><div><h2 className="text-xl font-bold">Cookies</h2><p className={`mt-2 text-sm ${muted}`}>Choose whether to allow optional cookies.</p></div><button type="button" onClick={() => window.dispatchEvent(new Event("loadlink:open-cookie-preferences"))} className="ll-settings-neutral-action ll-settings-manage-button">Manage</button></div></section>
             <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Account access</h2><p className={`mt-2 text-sm ${muted}`}>Sign out or request account deletion.</p><div className="ll-settings-security-actions"><button type="button" onClick={() => void signOut()} className="ll-settings-security-button ll-settings-neutral-action"><LoadLinkIcon name="logout" size={17} />Sign out</button><button type="button" onClick={requestDeletion} className="ll-settings-security-button ll-settings-danger-action"><LoadLinkIcon name="trash" size={17} />Request deletion</button></div></section>

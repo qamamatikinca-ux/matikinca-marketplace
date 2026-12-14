@@ -1,5 +1,6 @@
 "use client";
 
+import { reportBrowserError } from "@/lib/monitoring/client";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 type Props = {
@@ -20,6 +21,7 @@ export default class LoadLinkBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    reportBrowserError("component-boundary", error);
     console.error(`[LoadLink isolated component: ${this.props.name || "unknown"}]`, error, info);
   }
 

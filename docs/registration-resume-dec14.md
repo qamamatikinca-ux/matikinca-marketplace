@@ -1,0 +1,3 @@
+# Registration recovery
+
+A pending signup is not a completed profile. An ambiguous duplicate signup response opens a neutral verification/resume screen, without revealing whether an account exists or creating a second account. A verified user can sign in and resume incomplete profile setup. Existing provider email codes and resend throttles are retained. Do not install the OTP-only confirmation template until the signup OTP interface is deployed and tested; removing the confirmation URL earlier would break the existing production flow. The OTP-only template avoids automated link scanners consuming the signup link. No production auth rows have been modified or removed.

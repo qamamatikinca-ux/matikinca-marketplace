@@ -1,4 +1,6 @@
 "use client";
+import { defaultListingCover } from "@/lib/defaultListingCover";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
 import {PostingSelect, EQUIPMENT_OPTIONS, TRANSPORT_OPTIONS, vehicleGroupForOption} from "@/components/PostingSelect";
@@ -87,6 +89,7 @@ export default function ListJobPage() {
   const [party,setParty]=useState<PostingParty|null>(null);const [setupStage,setSetupStage]=useState<PostingSetupStage>("loading");
   const [vehicleNeeded,setVehicleNeeded]=useState("");
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const [submitted, setSubmitted] = useState(false);
   const submission = useRef("");
 
@@ -119,10 +122,11 @@ export default function ListJobPage() {
         setPostedBy(name);
         setContact(phone);
         const submissionKey = `${submissionKeyPrefix}:${auth.user.id}`;
-        submission.current = localStorage.getItem(submissionKey) || createSafeRandomId();
+        submission.current = createSafeRandomId();
+        try { submission.current = localStorage.getItem(submissionKey) || submission.current; } catch {}
         photoOwner.current=auth.user.id;const recoveredPhotos=await restoreVehiclePhotos(auth.user.id,"job:"+submission.current);if(recoveredPhotos.length){setFiles(recoveredPhotos.slice(0,5));setPreviews(recoveredPhotos.slice(0,5).map(file=>URL.createObjectURL(file)));}
-        localStorage.setItem(submissionKey, submission.current);
-        const draft = localStorage.getItem(`${draftVersion}:${auth.user.id}`);
+        try { localStorage.setItem(submissionKey, submission.current); } catch {}
+        let draft: string | null = null; try { draft = localStorage.getItem(`${draftVersion}:${auth.user.id}`); } catch {}
         if (draft) {
           try {
             const data = JSON.parse(draft);
@@ -149,11 +153,11 @@ export default function ListJobPage() {
   }, [draftVersion, returnPath, submissionKeyPrefix]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || submitted) return;
     let active = true;
     void supabase.auth.getUser().then(({ data }) => {
-      if (!active || !data.user) return;
-      localStorage.setItem(`${draftVersion}:${data.user.id}`, JSON.stringify({
+      if (!active || !data.user || data.user.id !== photoOwner.current) return;
+      try { localStorage.setItem(`${draftVersion}:${photoOwner.current}`, JSON.stringify({
         postingIntent,
         group,
         vehicleNeeded,
@@ -170,10 +174,17 @@ export default function ListJobPage() {
         postedBy,
         contact,
         step,
-      }));
+      })); } catch {}
     });
     return () => { active = false; };
-  }, [ready, draftVersion, postingIntent, group, vehicleNeeded, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
+  }, [ready, submitted, draftVersion, postingIntent, group, vehicleNeeded, neededOn, city, locationLabel, province, latitude, longitude, title, rate, acceptOffers, description, postedBy, contact, step]);
+
+  useEffect(() => {
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      if(photoOwner.current && session?.user.id !== photoOwner.current) { window.location.reload(); }
+    });
+    return ()=>subscription.unsubscribe();
+  }, []);
 
   function removePhoto(index:number){if(photoBusy.current)return;const next=files.filter((_,i)=>i!==index);const removed=previews[index];if(removed?.startsWith("blob:"))URL.revokeObjectURL(removed);setFiles(next);setPreviews(previews.filter((_,i)=>i!==index));if(photoOwner.current)void saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);}
   async function photos(event: ChangeEvent<HTMLInputElement>) {
@@ -237,7 +248,8 @@ export default function ListJobPage() {
   async function submit(event: FormEvent) {
     if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
-    if (saving || submitted || !party || identityNeeded) return;
+    if (submitLock.current || saving || submitted || !party || identityNeeded) return;
+    submitLock.current = true;
     setSaving(true);
     setMessage("");
 
@@ -250,10 +262,12 @@ export default function ListJobPage() {
       if (!neededOn || neededOn < today()) throw new Error("Choose today or a future date.");
       if (!locationLabel.trim()) throw new Error(`Choose the ${postName} location.`);
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Your sign-in session needs to be refreshed.");
+      if (!auth.user || !photoOwner.current || auth.user.id !== photoOwner.current) throw new Error("Your account changed. Reopen this posting form before submitting.");
+      await requireVerifiedContacts([contact],true);
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "Submitting your post.", progress: 42 } }));
       const photoUrls = await upload(auth.user.id);
+       if(!photoUrls.length)photoUrls.push(defaultListingCover(isContract?"contract":"job",postingIntent==="equipment"?"equipment":group));
       const rpcName = isContract ? "loadlink_submit_contract_v2" : "loadlink_submit_job_v2";
       const result = await supabase.rpc(rpcName, {
         p_title: title.trim(),
@@ -279,8 +293,7 @@ export default function ListJobPage() {
       },{onConflict:"listing_id"});
       if(offerError)throw new Error("The listing was saved but its offer setting did not save. Please retry.");
       void clearVehiclePhotos(auth.user.id,"job:"+submission.current);
-      localStorage.removeItem(`${draftVersion}:${auth.user.id}`);
-      localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`);
+      try { localStorage.removeItem(`${draftVersion}:${auth.user.id}`); localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`); } catch { /* A confirmed submission must not fail because the browser blocks local storage. */ }
       setSubmitted(true);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "success", title: `${postNameTitle} submitted`, message: `LoadLink received your ${postName}. Opening your private submission.`, duration: 5600 } }));
       window.dispatchEvent(new Event("loadlink-account-state-changed"));
@@ -290,6 +303,7 @@ export default function ListJobPage() {
       setMessage(/postgres|supabase|row level security|pgrst/i.test(raw) ? `LoadLink could not publish this ${postName} right now. Your information is still saved.` : raw);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "error", title: `${postNameTitle} not submitted`, message: "Your information is still saved. Review the message on this page and try again.", duration: 6500 } }));
     } finally {
+      submitLock.current = false;
       setSaving(false);
     }
   }
@@ -377,11 +391,11 @@ export default function ListJobPage() {
                 </div>
                 <button type="button" onClick={()=>{clearPostingPartyChoice();setSetupStage("loading");setParty(null);}} className="mt-3 text-xs font-semibold">Change posting account</button>
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
-                  <span className="text-xs font-black">Photos — optional</span>
-                  <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Up to 5 clear images.</span>
+                  <span className="text-xs font-black">Listing cover</span>
+                  <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Upload up to 5 clear images, or use the LoadLink category cover.</span>
                   <input type="file" accept="image/*" multiple disabled={preparingPhotos} onChange={photos} className="mt-3 block w-full text-xs" />
                 </label>
-                {previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
+                {!previews.length?<div className="mt-3 rounded-xl border border-current/10 overflow-hidden"><LoadLinkImage src={defaultListingCover(isContract?"contract":"job",postingIntent==="equipment"?"equipment":group)} alt="Default category cover, not an actual listing photo" className="w-full aspect-[16/9] object-cover"/><p className="p-2 text-xs opacity-70">Default cover selected</p></div>:null}{previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
               </>
             ) : null}
 

@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import TurnstileChallenge from "@/components/TurnstileChallenge";
+import { mailErrorMessage } from "@/lib/authMailFeedback";
 import HomeLogoLink from "@/components/HomeLogoLink";
 import { syncAccountState } from "@/lib/accountState";
 import { isAuthenticatedUser, safeNextPath } from "@/lib/auth";
@@ -22,6 +24,11 @@ export default function SecurityCodePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
+  const [recoveryOpen,setRecoveryOpen]=useState(false);
+  const [captchaToken,setCaptchaToken]=useState("");
+  const [captchaResetKey,setCaptchaResetKey]=useState(0);
+  const recoveryLock=useRef(false);
+  const recoveryCooldown=useRef(0);
 
   function nextPath() {
     return safeNextPath(new URLSearchParams(window.location.search).get("next"), "/");
@@ -88,21 +95,22 @@ export default function SecurityCodePage() {
   }
 
   async function recover() {
-    if (busy || !email) return;
-    setBusy(true);
+    if (busy || !email || !captchaToken || recoveryLock.current) return;
+    if(Date.now()<recoveryCooldown.current){setMessage("Please wait one minute before requesting another recovery link.");return;}
+    recoveryLock.current=true;setBusy(true);
     setMessage("");
     try {
       const redirectTo = `${window.location.origin}/auth/code-recovery?next=${encodeURIComponent(nextPath())}`;
       const { error } = await recoverySupabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
+        options: { emailRedirectTo: redirectTo, shouldCreateUser: false, captchaToken },
       });
       if (error) throw error;
-      setMessage("Recovery email sent.");
-    } catch {
-      setMessage("Recovery email could not be sent right now.");
+      recoveryCooldown.current=Date.now()+60000;setMessage("Recovery link requested. Check your inbox and spam folder.");
+    } catch(e) {
+      setMessage(mailErrorMessage(e,"pin"));
     } finally {
-      setBusy(false);
+      recoveryLock.current=false;setCaptchaToken("");setCaptchaResetKey(v=>v+1);setBusy(false);
     }
   }
 
@@ -135,7 +143,7 @@ export default function SecurityCodePage() {
             </div>
 
             <p className={`mt-5 text-sm font-semibold leading-6 ${muted}`}>
-              Enter the optional 4-digit code linked to this account. This is the final step after your password.
+              Enter the four-digit security PIN you previously set. This is not an SMS or email verification code.
             </p>
 
             {mode === "verify" ? (
@@ -146,7 +154,8 @@ export default function SecurityCodePage() {
                     id="loadlink-security-code"
                     aria-label="4-digit LoadLink code"
                     inputMode="numeric"
-                    autoComplete="one-time-code"
+                    type="password"
+                    autoComplete="off"
                     maxLength={4}
                     value={code}
                     onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
@@ -160,9 +169,10 @@ export default function SecurityCodePage() {
                   {busy ? "Checking…" : "Continue to LoadLink"}
                 </button>
 
-                <button type="button" onClick={() => void recover()} disabled={busy || !email} className={`mt-3 h-11 w-full rounded-xl text-sm font-bold disabled:opacity-35 ${muted}`}>
+                <button type="button" onClick={() => {setRecoveryOpen(v=>!v);setMessage("");}} disabled={busy || !email} className={`mt-3 h-11 w-full rounded-xl text-sm font-bold disabled:opacity-35 ${muted}`}>
                   Forgot code? <span className="underline decoration-[#f6b800] decoration-2 underline-offset-4">Recover by email</span>
                 </button>
+                {recoveryOpen?<div className="mt-4 grid gap-3 border-t border-current/15 pt-3"><p className="text-sm">Recover your PIN using the email on your account.</p><TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode}/><button type="button" disabled={busy||!captchaToken} onClick={()=>void recover()} className="min-h-11 rounded-lg bg-[#f6b800] px-3 text-sm font-semibold text-black disabled:opacity-45">Send PIN recovery link</button></div>:null}
               </form>
             ) : null}
 

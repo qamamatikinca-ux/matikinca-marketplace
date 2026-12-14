@@ -1,4 +1,5 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import {PostingSelect, PostingMultiSelect, LICENCE_OPTIONS, DRIVER_ROLES, VEHICLE_OPTIONS} from "@/components/PostingSelect";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
@@ -198,6 +199,7 @@ export default function DriverProfileWizardV273() {
   }
 
   async function saveProfile(showConfirmation = false) {
+    await requireVerifiedContacts([form.phone]);
     const token = await authToken();
     if (!token) throw new Error("Your sign-in session expired. Sign in again and retry.");
     const response = await fetch("/api/phase2/me", {
@@ -304,6 +306,7 @@ export default function DriverProfileWizardV273() {
     }
     setBusy(true);
     try {
+      await requireVerifiedContacts([form.phone],true);
       const token = await authToken();
       if (!token) throw new Error("Your sign-in session expired. Sign in again and retry.");
       const response = await fetch("/api/phase2/submit", {

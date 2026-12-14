@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { clearSecurityCodeMarkers, isFourDigitCode, markSecurityCodeVerified } from "@/lib/securityCode";
+import TurnstileChallenge from "@/components/TurnstileChallenge";
+import {sendSecurityProof,verifySecurityProof} from "@/lib/securityEmailProof";
 import { recoverySupabase } from "@/lib/recoverySupabase";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -16,6 +18,11 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [emailCode,setEmailCode]=useState("");
+  const [captcha,setCaptcha]=useState("");
+  const [captchaReset,setCaptchaReset]=useState(0);
+  const [sent,setSent]=useState(false);
+  async function sendProof(){if(busy||!captcha)return;setBusy(true);try{await sendSecurityProof(captcha);setSent(true);setMessage("Verification code sent to your registered email.");}catch{setMessage("Could not send verification. Try again.");}finally{setCaptcha("");setCaptchaReset(v=>v+1);setBusy(false)}}
 
   const muted = darkMode ? "text-white/52" : "text-black/52";
   const soft = darkMode ? "border-white/10 bg-white/[.035]" : "border-black/10 bg-black/[.025]";
@@ -25,7 +32,7 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
     setMode("closed");
     setCurrentCode("");
     setCode("");
-    setConfirm("");
+    setConfirm("");setEmailCode("");setSent(false);
   }, []);
 
   const load = useCallback(async () => {
@@ -58,7 +65,8 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
     }
     setBusy(true);
     try {
-      const { error } = await supabase.rpc("loadlink_set_security_code", {
+      const proof=await verifySecurityProof(emailCode);
+      const { error } = await proof.rpc("loadlink_set_security_code", {
         p_code: code,
         p_current_code: active ? currentCode : null,
       });
@@ -71,7 +79,7 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
     } catch {
       setMessage(active ? "The current code is incorrect or could not be changed." : "The code could not be saved.");
     } finally {
-      setBusy(false);
+      await recoverySupabase.auth.signOut({scope:"local"}).catch(()=>{});setEmailCode("");setSent(false);setBusy(false);
     }
   }
 
@@ -85,7 +93,8 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
     setBusy(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      const { error } = await supabase.rpc("loadlink_disable_security_code", { p_current_code: currentCode });
+      const proof=await verifySecurityProof(emailCode);
+      const { error } = await proof.rpc("loadlink_disable_security_code", { p_current_code: currentCode });
       if (error) throw error;
       clearSecurityCodeMarkers(user?.id);
       resetEditor();
@@ -94,7 +103,7 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
     } catch {
       setMessage("The current code is incorrect or the code could not be turned off.");
     } finally {
-      setBusy(false);
+      await recoverySupabase.auth.signOut({scope:"local"}).catch(()=>{});setEmailCode("");setSent(false);setBusy(false);
     }
   }
 
@@ -179,7 +188,7 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
               </label>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void saveCode()} disabled={busy || code.length !== 4 || confirm.length !== 4 || (mode === "change" && currentCode.length !== 4)} className="h-10 rounded-xl bg-[#f6b800] px-4 text-xs font-black text-black disabled:opacity-45">{busy ? "Saving…" : mode === "setup" ? "Turn on code" : "Save new code"}</button>
+              <button type="button" onClick={() => void saveCode()} disabled={busy || !sent || !/^\d{6,8}$/.test(emailCode) || code.length !== 4 || confirm.length !== 4 || (mode === "change" && currentCode.length !== 4)} className="h-10 rounded-xl bg-[#f6b800] px-4 text-xs font-black text-black disabled:opacity-45">{busy ? "Saving…" : mode === "setup" ? "Turn on code" : "Save new code"}</button>
               <button type="button" onClick={() => { resetEditor(); setMessage(""); }} disabled={busy} className="h-10 rounded-xl border border-current/15 px-4 text-xs font-bold disabled:opacity-45">Cancel</button>
             </div>
           </div>
@@ -194,12 +203,13 @@ export default function MfaSecurityCard({ darkMode }: { darkMode: boolean }) {
               <input className={field} inputMode="numeric" autoComplete="off" maxLength={4} value={currentCode} onChange={(event) => setCurrentCode(event.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="••••" />
             </label>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void disableCode()} disabled={busy || currentCode.length !== 4} className="h-10 rounded-xl border border-red-500 px-4 text-xs font-black text-red-500 disabled:opacity-45">{busy ? "Turning off…" : "Confirm turn off"}</button>
+              <button type="button" onClick={() => void disableCode()} disabled={busy || !sent || !/^\d{6,8}$/.test(emailCode) || currentCode.length !== 4} className="h-10 rounded-xl border border-red-500 px-4 text-xs font-black text-red-500 disabled:opacity-45">{busy ? "Turning off…" : "Confirm turn off"}</button>
               <button type="button" onClick={() => { resetEditor(); setMessage(""); }} disabled={busy} className="h-10 rounded-xl border border-current/15 px-4 text-xs font-bold disabled:opacity-45">Cancel</button>
             </div>
           </div>
         ) : null}
 
+        {mode!=="closed"?<div className={`mt-4 rounded-xl border p-4 ${soft}`}><h3 className="text-sm font-semibold">Confirm your identity</h3><p className="mt-1 text-xs">Verify your registered email before saving any sign-in code changes.</p>{!sent?<><TurnstileChallenge darkMode={darkMode} onToken={setCaptcha} resetKey={captchaReset}/><button type="button" disabled={busy||!captcha} onClick={()=>void sendProof()} className="mt-2 min-h-10 rounded-xl bg-[#f6b800] px-4 text-xs font-semibold text-black disabled:opacity-50">Send verification code</button></>:<label className="mt-3 grid gap-2 text-xs font-semibold">Email verification code<input type="text" inputMode="numeric" autoComplete="one-time-code" className={field} maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))}/></label>}</div>:null}
         {message ? <p role="status" className={`mt-4 text-xs font-bold ${message.includes("incorrect") || message.includes("could not") || message.includes("unavailable") ? "text-red-500" : muted}`}>{message}</p> : null}
       </div>
     </section>

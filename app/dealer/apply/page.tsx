@@ -1,4 +1,5 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
@@ -28,6 +29,7 @@ export default function DealerApplication(){
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{if(!context||!["submitted","under_review"].includes(context.verification_status))return;const t=window.setInterval(()=>{if(!document.hidden)void refresh();},20000);return()=>window.clearInterval(t);},[context?.verification_status,refresh]);
  async function create(e:React.FormEvent){e.preventDefault();if(lock.current||!authority)return;lock.current=true;setBusy(true);setError("");try{
+  await requireVerifiedContacts([form.phone],true);
   await dealerFetch("/api/dealer/context",{method:"POST",body:JSON.stringify({action:"create_business_application",...form,authority})});await refresh();
  }catch(e){setError(e instanceof Error?e.message:"Could not save dealership details.");}finally{lock.current=false;setBusy(false);}}
  const field=(key:keyof typeof initial,label:string,options:React.InputHTMLAttributes<HTMLInputElement>={})=><label className="block text-sm font-semibold">{label}<input {...options} value={form[key]} disabled={busy} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))} className="mt-2 min-h-12 w-full rounded-lg border border-current/15 bg-transparent px-3 font-normal"/></label>;

@@ -1,4 +1,5 @@
 "use client";
+import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
 import { useEffect, useRef, useState } from "react";
@@ -52,6 +53,7 @@ export default function DealerSettings({ darkMode }: { darkMode: boolean }) {
     if (!branch.name.trim()||!branch.location.trim()) {setMessage("Enter branch name and location.");return;}
     setBusy(true); setMessage("");
     try {
+      await requireVerifiedContacts([branch.phone]);
       await dealerFetch("/api/dealer/settings", { method: "POST", body: JSON.stringify({ action: "branch_create", ...branch }) });
       setBranchOpen(false); setBranch({ name: "", location: "", phone: "", email: "", trading_hours: "", is_primary: false }); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : "Branch could not be added."); }
