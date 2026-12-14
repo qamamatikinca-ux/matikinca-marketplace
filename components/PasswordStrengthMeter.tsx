@@ -30,7 +30,6 @@ export function passwordStrength(password: string) {
 }
 
 export default function PasswordStrengthMeter({ password, darkMode }: { password: string; darkMode: boolean }) {
-  if (password.length === 0) return null;
   const strength = passwordStrength(password);
   const active = strength.score;
   const green = strength.strong;
