@@ -30,3 +30,9 @@ export const recoverySupabase = createClient(
     },
   },
 );
+
+// One-time in-memory handoff; never trust a URL query alone as evidence of an OTP.
+let verifiedRecoverySession = "";
+export function markVerifiedRecoverySession(token:string){verifiedRecoverySession=token;}
+export function hasVerifiedRecoverySession(token:string){return !!token&&verifiedRecoverySession===token;}
+export function clearVerifiedRecoverySession(){verifiedRecoverySession="";}
