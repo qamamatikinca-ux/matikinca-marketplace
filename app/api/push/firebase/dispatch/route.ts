@@ -7,11 +7,12 @@ const headers={"Cache-Control":"no-store"};
 export async function POST(request:Request){
  const expected=process.env.FIREBASE_DISPATCH_SECRET||"",actual=request.headers.get("authorization")||"";
  if(!/^[a-f0-9]{64}$/.test(expected)||Buffer.byteLength(actual)!==Buffer.byteLength("Bearer "+expected)||!timingSafeEqual(Buffer.from(actual),Buffer.from("Bearer "+expected)))return new Response(null,{status:401,headers});
- if(process.env.VERCEL_ENV!=="production"||process.env.FIREBASE_PUSH_ENABLED!=="true")return new Response(null,{status:503,headers});
+ if(process.env.VERCEL_ENV!=="production")return new Response(null,{status:503,headers});
  const raw=await request.text();if(raw.length>128)return new Response(null,{status:400,headers});
  let mode="deliver";try{if(raw)mode=JSON.parse(raw).mode||"deliver"}catch{return new Response(null,{status:400,headers})}
  if(mode==="verify"){const check=await validateFirebaseConnection();return NextResponse.json({ok:check.ok,validationOnly:true,status:check.status},{status:check.ok?200:503,headers})}
  if(mode!=="deliver")return new Response(null,{status:400,headers});
+ if(process.env.FIREBASE_PUSH_ENABLED!=="true")return new Response(null,{status:503,headers});
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"",key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
  if(!url||!key)return new Response(null,{status:503,headers});
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
