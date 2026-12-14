@@ -84,7 +84,8 @@ export async function POST(request: NextRequest) {
     }
 
     const recurringPlanCode = planCode === "dealer" ? process.env.PAYSTACK_DEALER_PLAN_CODE : process.env.PAYSTACK_PRO_PLAN_CODE;
-    const useRecurringPlan = Boolean(recurringPlanCode && amount === standardAmount);
+    // Automatic renewals are not enabled until recurring reconciliation is verified.
+    const useRecurringPlan = false as boolean;
     const init: Record<string, unknown> = {
       email: auth.user.email,
       amount,
