@@ -27,6 +27,8 @@ export default function LoginPage() {
   const [emailCode,setEmailCode]=useState("");
   const confirmationLock=useRef(false);
   const confirmationCooldown=useRef(0);
+  const [resendSeconds,setResendSeconds]=useState(0);
+  useEffect(()=>{if(resendSeconds<=0)return;const timer=window.setTimeout(()=>setResendSeconds(Math.max(0,Math.ceil((confirmationCooldown.current-Date.now())/1000))),1000);return()=>window.clearTimeout(timer)},[resendSeconds]);
   const [signedInEmail, setSignedInEmail] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
@@ -63,7 +65,7 @@ export default function LoginPage() {
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || needsConfirmation) return;
     setMessage("");
     if (!isSupabaseConfigured) { setMessage("Secure sign-in is temporarily unavailable."); return; }
     if (!loadLinkTurnstileConfigured || !captchaToken) { setMessage("Complete the security check before signing in."); return; }
@@ -75,7 +77,7 @@ export default function LoginPage() {
         password,
         options: captchaToken ? { captchaToken } : undefined,
       });
-      if (error) {if(error.code==="email_not_confirmed"){setNeedsConfirmation(true);setMessage("Confirm your email address before signing in.");return;}throw error;}
+      if (error) {if(error.code==="email_not_confirmed"){setNeedsConfirmation(true);setEmailCode("");setPassword("");setMessage("Confirm your email using the code or verification link in your inbox. You can request a new email below.");return;}throw error;}
       setMessage("Signed in. Opening LoadLink…");
       await finishSignIn();
     } catch (error) {
@@ -105,7 +107,7 @@ export default function LoginPage() {
     try{const redirect=`${window.location.origin}/auth/callback?next=${encodeURIComponent("/complete-profile?next="+encodeURIComponent(getNextPath()))}`;
       const {error}=await supabase.auth.resend({type:"signup",email:email.trim().toLowerCase(),options:{emailRedirectTo:redirect,captchaToken}});
       if(error){setMessage(mailErrorMessage(error,"confirmation"));return;}
-      confirmationCooldown.current=Date.now()+60000;setMessage(confirmationAccepted);
+      confirmationCooldown.current=Date.now()+60000;setResendSeconds(60);setMessage(confirmationAccepted);
     }catch(e){setMessage(mailErrorMessage(e,"confirmation"));}finally{confirmationLock.current=false;setBusy(false);setCaptchaToken("");setCaptchaResetKey(v=>v+1);}
   }
 
@@ -156,22 +158,23 @@ export default function LoginPage() {
       <div className={`my-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.05em] ${darkMode ? "text-white/35" : "text-black/35"}`}><span className="h-px flex-1 bg-current opacity-25" />or<span className="h-px flex-1 bg-current opacity-25" /></div>
 
       <form onSubmit={handleLogin} className="grid gap-3" noValidate>
-        <label className="grid gap-1.5"><span className="text-[11px] font-bold">Email</span><input className={input} type="email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} onChange={(event) => {setEmail(event.target.value);setEmailCode("");setNeedsConfirmation(false);setMessage("");}} placeholder="you@example.com" maxLength={254} required /></label>
-        <label className="grid gap-1.5">
+        <label className="grid gap-1.5"><span className="text-[11px] font-bold">Email</span><input className={input} type="email" inputMode="email" autoCapitalize="none" autoComplete="email" value={email} disabled={busy} onChange={(event) => {setEmail(event.target.value);setEmailCode("");setNeedsConfirmation(false);setMessage("");}} placeholder="you@example.com" maxLength={254} required /></label>
+        {!needsConfirmation?<label className="grid gap-1.5">
           <span className="flex items-center justify-between gap-3 text-[11px] font-bold"><span>Password</span><Link href="/forgot-password" className="min-h-8 inline-flex items-center text-xs font-semibold underline underline-offset-2">Forgot password?</Link></span>
           <span className="relative block"><input className={`${input} pr-16`} type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" maxLength={128} required /><button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 px-2.5 text-[9px] font-black opacity-55">{showPassword ? "Hide" : "Show"}</button></span>
-        </label>
+        </label>:null}
 
         <TurnstileChallenge onToken={setCaptchaToken} resetKey={captchaResetKey} darkMode={darkMode} />
         {needsConfirmation?<div className="grid gap-2">
-          <p className="text-xs opacity-75">Enter your email verification code, or request a new one.</p>
+          <p className="text-xs opacity-75">Enter the code in your email. If your email contains a verification link instead, open that link.</p>
           <label className="grid gap-1.5"><span className="text-xs font-bold">Email verification code</span><input className={input} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="Enter your code" /></label>
           <button type="button" disabled={busy||!/^\d{6,8}$/.test(emailCode)} onClick={()=>void confirmEmailCode()} className="min-h-11 bg-[#f6b800] px-5 text-sm font-black text-black disabled:opacity-45">Verify email and continue</button>
-          <button type="button" disabled={busy||!captchaToken} onClick={()=>void resendConfirmation()} className="min-h-11 rounded-lg border border-current/20 text-sm font-semibold disabled:opacity-50">Resend confirmation email</button>
+          <button type="button" disabled={busy||!captchaToken||resendSeconds>0} onClick={()=>void resendConfirmation()} className="min-h-11 rounded-lg border border-current/20 text-sm font-semibold disabled:opacity-50">{resendSeconds>0?`Resend available in ${resendSeconds}s`:"Resend confirmation email"}</button>
+          <button type="button" disabled={busy} onClick={()=>{setNeedsConfirmation(false);setEmailCode("");setMessage("");setCaptchaToken("");setCaptchaResetKey(v=>v+1)}} className="min-h-10 text-xs font-semibold underline">Return to password sign-in</button>
         </div>:null}
         {!captchaToken?<p role="status" className="text-center text-xs opacity-65">Complete the security check to sign in.</p>:null}
 
-        <button type="submit" disabled={busy || !email.trim() || !password || !loadLinkTurnstileConfigured || !captchaToken} className="h-11 bg-[#f6b800] px-5 text-sm font-black text-black active:scale-[.99] disabled:opacity-45">{busy ? "Signing in…" : "Sign in"}</button>
+        {!needsConfirmation?<button type="submit" disabled={busy || !email.trim() || !password || !loadLinkTurnstileConfigured || !captchaToken} className="h-11 bg-[#f6b800] px-5 text-sm font-black text-black active:scale-[.99] disabled:opacity-45">{busy ? "Signing in…" : "Sign in"}</button>:null}
 
             <SensitiveInformationNotice purpose="account" />
       </form>
