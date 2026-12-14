@@ -67,10 +67,11 @@ export async function POST(request: NextRequest) {
         return Response.json({ error: "Payment reference did not match." }, { status: 409 });
       }
 
-      let payment = await admin
+      const payment = await admin
         .from("admin_payments")
         .select("id,user_id,package_type,payment_type,status,amount_cents,currency,reference,metadata")
         .eq("reference", reference)
+        .eq("provider","paystack")
         .maybeSingle();
       if (payment.error) throw payment.error;
 
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
         return Response.json({error:"Payment requires reconciliation."},{status:409});
       }
 
-      if (!payment.data) throw new Error("Verified payment could not be matched to a LoadLink payment record.");
+      if (["cancelled","refunded","review_rejected"].includes(String(payment.data.status))) return Response.json({ok:true});
       if (
         Number(verified.data.amount) !== Number(payment.data.amount_cents) ||
         String(verified.data.currency || "").toUpperCase() !== String(payment.data.currency || "ZAR").toUpperCase()
