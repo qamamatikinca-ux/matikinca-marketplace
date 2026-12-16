@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const STYLE_ID = "loadlink-critical-interaction-fixes";
 
@@ -171,6 +171,7 @@ function scan() {
 
 export default function LoadLinkCriticalInteractionFixes() {
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     scan();
@@ -186,7 +187,7 @@ export default function LoadLinkCriticalInteractionFixes() {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      window.location.assign(href);
+      router.push(href);
     };
 
     document.addEventListener("click", click, true);
@@ -195,7 +196,7 @@ export default function LoadLinkCriticalInteractionFixes() {
       observer.disconnect();
       document.removeEventListener("click", click, true);
     };
-  }, [pathname]);
+  }, [pathname, router]);
 
   return null;
 }

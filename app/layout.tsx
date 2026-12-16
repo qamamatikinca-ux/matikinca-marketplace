@@ -6,6 +6,7 @@ import NetworkRecovery from "@/components/platform/NetworkRecovery";
 import LoadLinkBoundary from "@/components/platform/LoadLinkBoundary";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import RouteScopedEnhancements from "@/components/RouteScopedEnhancements";
 import "./globals.css";
 import "./loadlink-logistics-modal.css";
 import "./loadlink-v2714-design.css";
@@ -65,12 +66,7 @@ import MarketplaceUxPolishEnhancer from "@/components/MarketplaceUxPolishEnhance
 import PhotoGalleryModernizer from "@/components/PhotoGalleryModernizer";
 import LoadLinkUniversalUiGuard from "@/components/LoadLinkUniversalUiGuard";
 import ListingReportGuard from "@/components/ListingReportGuard";
-import ChatComposerActions from "@/components/ChatComposerActions";
-import DealerWorkspaceNavigationEnhancer from "@/components/dealer/DealerWorkspaceNavigationEnhancer";
-import DealerPackageDetailsEnhancer from "@/components/dealer/DealerPackageDetailsEnhancer";
 import LoadLinkCallBootstrap from "@/components/LoadLinkCallBootstrap";
-import LoadLinkDealerChatStatus20260823 from "@/components/LoadLinkDealerChatStatus20260823";
-import LoadLinkChatUiPolish20260823 from "@/components/LoadLinkChatUiPolish20260823";
 import LoadLinkMajorUpdate20260823 from "@/components/LoadLinkMajorUpdate20260823";
 import LoadLinkAuditUpdateBridge from "@/components/LoadLinkAuditUpdateBridge";
 import LoadLinkCriticalInteractionFixes from "@/components/LoadLinkCriticalInteractionFixes";
@@ -82,8 +78,6 @@ import LoadLinkProductRepair20260822 from "@/components/LoadLinkProductRepair202
 import LoadLinkCookieConsent20260822 from "@/components/LoadLinkCookieConsent20260822";
 import LoadLinkMobileUxCorrection20260822 from "@/components/LoadLinkMobileUxCorrection20260822";
 import LoadLinkDealerStatusViewer20260823 from "@/components/LoadLinkDealerStatusViewer20260823";
-import LoadLinkChatMediaPreview20260823 from "@/components/LoadLinkChatMediaPreview20260823";
-import LoadLinkChatInfoCompletion20260823 from "@/components/LoadLinkChatInfoCompletion20260823";
 import LoadLinkLocationCompletion20260823 from "@/components/LoadLinkLocationCompletion20260823";
 import LoadLinkDistanceLayer20260823 from "@/components/LoadLinkDistanceLayer20260823";
 import LoadLinkDealershipOwnerEdit20260823 from "@/components/LoadLinkDealershipOwnerEdit20260823";
@@ -112,7 +106,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <noscript><style>{'html:root body img[data-loadlink-managed-image="true"][data-loadlink-image-state="pending"]{visibility:visible!important}'}</style></noscript>
       </head>
       <body data-loadlink-release="20261021-workspace-r1">
-        <ThemeCoordinator /><RecoveryChrome><LoadLinkUiRepairV273 /><SimpleModeCoordinator /><AccountActivityTracker /><AuthMfaGate /><ProfileOnboardingGate /><MarketplaceRestrictionGuard /><LoadLinkSelectLabelFix /><LoadLinkInteractionSystem /><LoadLinkTouchScrollGuard /><LoadLinkShareEnhancer /><DealerPostBenefitsEnhancer /><MarketplaceUxPolishEnhancer /><PhotoGalleryModernizer /><LoadLinkUniversalUiGuard /><LoadLinkAuditUpdateBridge /><LoadLinkCriticalInteractionFixes /><LoadLinkFinalUxRepair20260820 /><LoadLinkFinalReleasePolishBootstrap20260821 /><LoadLinkReleaseCompletion20260821 /><LoadLinkReleaseRecovery20260821 /><LoadLinkProductRepair20260822 /><LoadLinkMobileUxCorrection20260822 /><ListingReportGuard /><ChatComposerActions /><DealerWorkspaceNavigationEnhancer /><DealerPackageDetailsEnhancer /><LoadLinkMajorUpdate20260823 /><LoadLinkCallBootstrap /><LoadLinkDealerChatStatus20260823 /><LoadLinkChatUiPolish20260823 /><LoadLinkChatMediaPreview20260823 /><LoadLinkChatInfoCompletion20260823 /><LoadLinkDealerStatusViewer20260823 /><LoadLinkLocationCompletion20260823 /><LoadLinkDistanceLayer20260823 /><LoadLinkDealershipOwnerEdit20260823 /><LoadLinkFinalProductPass20260823 /><LoadLinkFinalMarketplacePolish20260824 /><LoadLinkBrokenImageGuard20260826 /><LoadLinkBoundary name="marketplace enhancements"><LoadLinkSmartUxPass20260826 /></LoadLinkBoundary><LoadLinkCookieConsent20260822 />
+        <ThemeCoordinator /><RecoveryChrome><LoadLinkUiRepairV273 /><SimpleModeCoordinator /><AccountActivityTracker /><AuthMfaGate /><ProfileOnboardingGate /><MarketplaceRestrictionGuard /><LoadLinkSelectLabelFix /><LoadLinkInteractionSystem /><LoadLinkTouchScrollGuard /><LoadLinkShareEnhancer /><DealerPostBenefitsEnhancer /><MarketplaceUxPolishEnhancer /><PhotoGalleryModernizer /><LoadLinkUniversalUiGuard /><LoadLinkAuditUpdateBridge /><LoadLinkCriticalInteractionFixes /><LoadLinkFinalUxRepair20260820 /><LoadLinkFinalReleasePolishBootstrap20260821 /><LoadLinkReleaseCompletion20260821 /><LoadLinkReleaseRecovery20260821 /><LoadLinkProductRepair20260822 /><LoadLinkMobileUxCorrection20260822 /><ListingReportGuard /><LoadLinkMajorUpdate20260823 /><LoadLinkCallBootstrap /><LoadLinkDealerStatusViewer20260823 /><LoadLinkLocationCompletion20260823 /><LoadLinkDistanceLayer20260823 /><LoadLinkDealershipOwnerEdit20260823 /><LoadLinkFinalProductPass20260823 /><LoadLinkFinalMarketplacePolish20260824 /><LoadLinkBrokenImageGuard20260826 /><LoadLinkBoundary name="marketplace enhancements"><LoadLinkSmartUxPass20260826 /></LoadLinkBoundary><LoadLinkCookieConsent20260822 /><RouteScopedEnhancements />
         <SwipeDotsEnhancer /><AuthBootstrap />
       <FirebasePushSessionGuard /><FirebaseNotificationInvite /><NotificationCenter /><Suspense fallback={null}><JobCompletionReminder /></Suspense><ChatLauncher /><LoadLinkToastCenter /><VehicleDraftResumeToast /><LoadLinkDeleteConfirmationLayer /><NetworkRecovery /><Suspense fallback={null}><LoadLinkRuntimeBoundary /></Suspense></RecoveryChrome>
         {children}

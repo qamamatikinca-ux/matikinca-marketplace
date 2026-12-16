@@ -17,6 +17,9 @@ export default function AuthMfaGate() {
   useEffect(() => {
     if (!pathname || AUTH_FLOW_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return;
     let active = true;
+    let timer: number | undefined;
+    let inFlight = false;
+    let again = false;
 
     async function check() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -34,14 +37,29 @@ export default function AuthMfaGate() {
       router.replace(`/auth/mfa?next=${encodeURIComponent(next)}`);
     }
 
-    void check();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    // Supabase auth callbacks execute under the auth lock. Never call
+    // getSession/RPC from inside that callback. Coalesce repeated events.
+    const run = async () => {
       if (!active) return;
-      void check();
-    });
+      if (inFlight) { again = true; return; }
+      inFlight = true;
+      try { await check(); } catch { /* Next auth/route event retries. */ }
+      finally {
+        inFlight = false;
+        if (active && again) { again = false; schedule(); }
+      }
+    };
+    const schedule = () => {
+      if (!active) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void run(), 0);
+    };
+    schedule();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => schedule());
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
       subscription.unsubscribe();
     };
   }, [pathname, router]);

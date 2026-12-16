@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { loadPublicActivityCatalog } from "@/lib/publicActivityCatalog";
 
 const STYLE_ID = "loadlink-final-ux-repair-20260820";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -12,7 +13,6 @@ type PublicListingRow = {
   city?: string;
 };
 
-let publicListingsPromise: Promise<PublicListingRow[]> | null = null;
 
 function text(node: Element | null | undefined) {
   return String(node?.textContent || "").replace(/\s+/g, " ").trim();
@@ -79,17 +79,8 @@ function fixSearchKeyboards() {
   });
 }
 
-async function publicListings() {
-  if (!publicListingsPromise) {
-    publicListingsPromise = fetch(`/api/job-listings?t=${Date.now()}`, { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return [];
-        const payload = await response.json() as { rows?: PublicListingRow[] };
-        return Array.isArray(payload.rows) ? payload.rows : [];
-      })
-      .catch(() => []);
-  }
-  return publicListingsPromise;
+async function publicListings(): Promise<PublicListingRow[]> {
+  return loadPublicActivityCatalog().then(rows => rows as PublicListingRow[]).catch(() => []);
 }
 
 function idFromHref(value: string) {
@@ -150,11 +141,12 @@ function scan() {
 
 export default function LoadLinkFinalUxRepair20260820() {
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
-    publicListingsPromise = null;
     scan();
-    const observer = new MutationObserver(() => window.requestAnimationFrame(scan));
+    let frame = 0;
+    const observer = new MutationObserver(() => { if (!frame) frame = window.requestAnimationFrame(() => { frame = 0; scan(); }); });
     observer.observe(document.body, { childList: true, subtree: true });
 
     const click = (event: MouseEvent) => {
@@ -166,7 +158,7 @@ export default function LoadLinkFinalUxRepair20260820() {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        window.location.assign(exact.dataset.loadlinkExactPost);
+        router.push(exact.dataset.loadlinkExactPost);
         return;
       }
 
@@ -182,7 +174,7 @@ export default function LoadLinkFinalUxRepair20260820() {
         void promotedHref(promotedCard).then((href) => {
           if (href) {
             promotedCard.dataset.loadlinkExactPost = href;
-            window.location.assign(href);
+            router.push(href);
             return;
           }
           promotedCard.dataset.loadlinkPromotedBypass = "true";
@@ -213,9 +205,10 @@ export default function LoadLinkFinalUxRepair20260820() {
     document.addEventListener("click", click, true);
     return () => {
       observer.disconnect();
+      window.cancelAnimationFrame(frame);
       document.removeEventListener("click", click, true);
     };
-  }, [pathname]);
+  }, [pathname, router]);
 
   return null;
 }

@@ -47,6 +47,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const [searchReady, setSearchReady] = useState(false);
+  const [searchActivated, setSearchActivated] = useState(false);
   const [liveListings, setLiveListings] = useState<ListingSearchRow[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<DriverSearchRow[]>([]);
   const [liveDealers, setLiveDealers] = useState<DealerSearchRow[]>([]);
@@ -62,7 +63,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
     const controller = new AbortController();
     const requests = [
       loadPublicActivityCatalog().then(data=>{if(active)setLiveListings((data as ListingSearchRow[]).filter(isCurrentListing));}),
-      fetch("/api/phase2/public-drivers?limit=50&offset=0", { cache: "default", signal: controller.signal })
+      ...(searchActivated ? [fetch("/api/phase2/public-drivers?limit=50&offset=0", { cache: "default", signal: controller.signal })
         .then((response) => {
           if (!response.ok) throw new Error("Drivers unavailable");
           return response.json();
@@ -79,7 +80,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
         : Promise.resolve({ data: [], error: null }))
         .then((result) => {
           if (active && !result.error) setLiveDealers((result.data || []) as unknown as DealerSearchRow[]);
-        }),
+        })] : []),
     ];
     requests.forEach((request) => {
       void Promise.resolve(request).then(() => { if (active) setSearchReady(true); }).catch(() => undefined);
@@ -90,7 +91,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [searchActivated]);
 
   useEffect(() => {
     function closeMenus(event: MouseEvent | TouchEvent) {
@@ -214,8 +215,9 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                     enterKeyHint="search"
                     data-loadlink-home-search-input
                     value={query}
-                    onFocus={() => { setSmartInfoOpen(false); setShowSuggestions(Boolean(query.trim())); }}
+                    onFocus={() => { setSearchActivated(true); setSmartInfoOpen(false); setShowSuggestions(Boolean(query.trim())); }}
                     onChange={(event) => {
+                      setSearchActivated(true);
                       setQuery(event.target.value);
                       setSmartInfoOpen(false);
                       setShowSuggestions(Boolean(event.target.value.trim()));

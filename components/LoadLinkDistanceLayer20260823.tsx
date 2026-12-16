@@ -29,7 +29,10 @@ export default function LoadLinkDistanceLayer20260823() {
     };
 
     clearPreciseLocationUi();
-    const observer = new MutationObserver(clearPreciseLocationUi);
+    const selector = '[data-loadlink-distance-control="true"],[data-loadlink-distance-badge="true"],[data-loadlink-location-upgrade="20260823"],[data-loadlink-distance-anchor="true"]';
+    const observer = new MutationObserver(records => {
+      if (records.some(record => Array.from(record.addedNodes).some(node => node instanceof Element && (node.matches(selector) || node.querySelector(selector))))) clearPreciseLocationUi();
+    });
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);

@@ -215,10 +215,15 @@ export default function LoadLinkReleaseCompletion20260821() {
       if (document.visibilityState === "visible") void registerEveryKnownChatKey();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    const { data: authListener } = supabase.auth.onAuthStateChange(() => void registerEveryKnownChatKey());
+    let authTimer: number | undefined;
+    const { data: authListener } = supabase.auth.onAuthStateChange(() => {
+      window.clearTimeout(authTimer);
+      authTimer = window.setTimeout(() => { if (active) void registerEveryKnownChatKey(); }, 0);
+    });
     return () => {
       active = false;
       document.removeEventListener("visibilitychange", onVisibility);
+      window.clearTimeout(authTimer);
       authListener.subscription.unsubscribe();
     };
   }, [path]);

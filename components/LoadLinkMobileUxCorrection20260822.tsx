@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const QUICK_SCOPE: Record<string, string> = {
   jobs: "job",
@@ -24,6 +24,7 @@ function sortJobSearchTerms() {
 
 export default function LoadLinkMobileUxCorrection20260822() {
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     if (pathname !== "/" && !pathname.startsWith("/jobs") && !pathname.startsWith("/dealership/")) return;
@@ -60,7 +61,7 @@ export default function LoadLinkMobileUxCorrection20260822() {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      window.location.assign(`/quick-links/${scope}`);
+      router.push(`/quick-links/${scope}`);
     }
 
     apply();
@@ -71,7 +72,7 @@ export default function LoadLinkMobileUxCorrection20260822() {
       observer.disconnect();
       document.removeEventListener("click", onHomeQuickLink, true);
     };
-  }, [pathname]);
+  }, [pathname, router]);
 
   return null;
 }
