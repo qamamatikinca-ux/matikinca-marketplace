@@ -1,10 +1,8 @@
 "use client";
-import { defaultListingCover } from "@/lib/defaultListingCover";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import ListingHeart from "@/components/ListingHeart";
 import {useLikedPosts} from "@/lib/likedPosts";
 
-import LoadLinkImage from "@/components/LoadLinkImage";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +17,7 @@ type RecentItem = {
   category: string;
   type: string;
   image?: string;
+  images?: string[];
   meta?: string;
   savedAt?: number;
 };
@@ -95,9 +94,29 @@ function listingKind(item: ListingRow) {
   return "job";
 }
 
+// These cards show the listing's own uploaded media, never an unrelated
+// profile picture or a generic illustration substituted by the homepage.
+function listingPhotos(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.filter((value): value is string => typeof value === "string").map(value => value.trim()).filter(value => {
+    if (!value || /(?:^|\/)listing-covers\//i.test(value) || /(?:^|\/)image-unavailable\.svg(?:$|[?#])/i.test(value)) return false;
+    return /^https:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//"));
+  }))];
+}
+
+function RecentListingImage({ photos, title, eager }: { photos: string[]; title: string; eager: boolean }) {
+  const [index, setIndex] = useState(0);
+  const src = photos[index];
+  if (!src) return <span className={styles.noImage}> {photos.length ? "Listing image unavailable" : "No listing image"} </span>;
+  // Use the actual stored image URL. If one upload fails, try the next
+  // image from this same listing rather than displaying a generic cover.
+  return <img key={src} src={src} alt={title} loading={eager ? "eager" : "lazy"} decoding="async" data-loadlink-managed-image="true" data-loadlink-image-state="ready" className="h-full w-full object-cover" onError={() => setIndex(current => current === index ? current + 1 : current)} />;
+}
+
 function toRecentItem(item: ListingRow): RecentItem {
   const kind = listingKind(item);
   const category = kind === "contract" ? "Contract" : kind === "asset" ? "Vehicle" : "Job";
+  const images = listingPhotos(item.photos);
   return {
     id: item.id,
     ownerId:item.user_id,
@@ -105,7 +124,8 @@ function toRecentItem(item: ListingRow): RecentItem {
     href: kind==="contract"?`/contracts/${item.id}`:kind==="asset"?`/vehicles/${item.id}`:`/listing/${item.id}`,
     category,
     type: item.vehicle_group || "Logistics",
-    image: item.photos?.find((photo) => typeof photo === "string" && Boolean(photo.trim())) || defaultListingCover(kind, item.vehicle_group || ""),
+    image: images[0],
+    images,
     meta: `${item.city || "South Africa"} · ${formatListingRate(item.rate || "")}`,
     savedAt: item.created_at ? new Date(item.created_at).getTime() : 0,
   };
@@ -125,7 +145,7 @@ function findListing(item: RecentItem, catalog: ListingRow[]) {
   const id = idFromRecent(item);
   if (id) {
     const byId = catalog.find((row) => String(row.id) === id);
-    if (byId) return byId;
+    return byId;
   }
   const title = item.title.trim().toLowerCase();
   return catalog.find((row) => String(row.title || "").trim().toLowerCase() === title);
@@ -246,10 +266,10 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
             className={styles.carousel}
             aria-label={`${tab === "posted" ? "Recently posted" : tab === "viewed" ? "Recently viewed" : "Liked"} listings`}
           >
-            {items.map((item,index) => { const fallback = defaultListingCover(item.category.toLowerCase(), item.type); return (
+            {items.map((item,index) => { const photos = listingPhotos(item.images ?? [item.image]); return (
               <article data-loadlink-compact-activity="true" key={`${item.href}-${item.id}`} className={`${styles.card} relative`}>{tab !== "viewed" ? <ListingHeart id={item.id} ownerId={item.ownerId}/> : null}<Link href={item.href} className="block">
-                <div className={styles.media} style={{backgroundImage: `url("${fallback}")`, backgroundSize: "cover", backgroundPosition: "center"}}>
-                  <LoadLinkImage src={item.image || fallback} fallbackSrc={fallback} alt={item.title} loading={index<2?"eager":"lazy"} sizes="(max-width: 767px) 77vw, 285px" className="h-full w-full object-cover" />
+                <div className={styles.media}>
+                  <RecentListingImage key={JSON.stringify([item.id, photos])} photos={photos} title={item.title} eager={index < 2} />
                 </div>
                 <div className={styles.content}>
                   <p className={styles.type}>{item.category}</p>
