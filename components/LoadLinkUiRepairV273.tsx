@@ -127,7 +127,7 @@ export default function LoadLinkUiRepairV273() {
       if (queuedFrame) return;
       queuedFrame = window.requestAnimationFrame(() => { queuedFrame = 0; runRepairs(); });
     };
-    const observer = new MutationObserver(scheduleRepairs);
+    const observer = new MutationObserver(records => { if (records.some(record => Array.from(record.addedNodes).some(node => node instanceof Element && (node.matches("a,article") || node.querySelector("a,article"))))) scheduleRepairs(); });
     observer.observe(document.body, { childList: true, subtree: true });
     const seenRefresh = () => runRepairs();
     document.addEventListener("click", captureSeenClick, true);

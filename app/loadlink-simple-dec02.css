@@ -77,3 +77,18 @@ html[data-loadlink-theme=dark] body>[data-loadlink-linkbot=true]>section.ll-link
 html body>[data-loadlink-linkbot=true] .ll-bot-action{display:block!important;opacity:1!important;visibility:visible!important}
 .ll-workbench-home .ll-workbench-task{margin-top:14px!important;padding-top:8px!important;padding-bottom:8px!important}
 .ll-workbench-home .ll-workbench-section-head{margin-bottom:8px!important}
+
+/* Installed app and mobile reliability: preserve LoadLink brand and existing actions. */
+html body [data-loadlink-quick-post="true"]{position:fixed!important;right:max(20px,env(safe-area-inset-right))!important;bottom:calc(20px + env(safe-area-inset-bottom))!important;z-index:1001!important;max-width:calc(100vw - 40px)!important;pointer-events:auto!important}
+[data-loadlink-quick-post="true"] a,[data-loadlink-quick-post="true"] button{touch-action:manipulation!important;pointer-events:auto!important;min-height:44px}
+html body input.loadlink-opportunity-checkbox{appearance:auto!important;-webkit-appearance:auto!important;accent-color:#f6b800!important;width:18px!important;height:18px!important;flex:none}
+.ll-compact-loading{display:grid;justify-items:center;gap:18px;width:168px}
+.ll-compact-loading img{display:block;width:168px;height:auto;object-fit:contain}
+.ll-compact-loading .ll-loading-logo-dark{display:none}
+html[data-loadlink-theme="dark"] .ll-compact-loading .ll-loading-logo-dark{display:block}
+html[data-loadlink-theme="dark"] .ll-compact-loading .ll-loading-logo-light{display:none}
+.ll-loading-track{display:block;width:76px;height:3px;overflow:hidden;border-radius:4px;background:rgba(246,184,0,.2)}
+.ll-loading-track>span{display:block;width:36px;height:100%;border-radius:4px;background:#f6b800;animation:ll-compact-progress .85s ease-in-out infinite alternate}
+@keyframes ll-compact-progress{to{transform:translateX(40px)}}
+@media(prefers-reduced-motion:reduce){.ll-loading-track>span{animation:none;width:100%}}
+@media(max-width:767px){[data-loadlink-quick-post="true"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}

@@ -37,6 +37,7 @@ export default function LoadLinkProductRepair20260822() {
   const pathname = usePathname();
 
   useEffect(() => {
+    if (!/^\/(jobs|contracts|listing|vehicles|list-your-vehicle|list-your-truck|dealer|dealership)(\/|$)/.test(pathname)) return;
     let frame = 0;
     const scan = () => {
       window.cancelAnimationFrame(frame);

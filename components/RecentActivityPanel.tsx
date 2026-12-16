@@ -105,7 +105,7 @@ function toRecentItem(item: ListingRow): RecentItem {
     href: kind==="contract"?`/contracts/${item.id}`:kind==="asset"?`/vehicles/${item.id}`:`/listing/${item.id}`,
     category,
     type: item.vehicle_group || "Logistics",
-    image: item.photos?.find((photo) => Boolean(String(photo || "").trim())) || defaultListingCover(kind),
+    image: item.photos?.find((photo) => typeof photo === "string" && Boolean(photo.trim())) || defaultListingCover(kind, item.vehicle_group || ""),
     meta: `${item.city || "South Africa"} · ${formatListingRate(item.rate || "")}`,
     savedAt: item.created_at ? new Date(item.created_at).getTime() : 0,
   };
@@ -246,14 +246,10 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
             className={styles.carousel}
             aria-label={`${tab === "posted" ? "Recently posted" : tab === "viewed" ? "Recently viewed" : "Liked"} listings`}
           >
-            {items.map((item,index) => (
+            {items.map((item,index) => { const fallback = defaultListingCover(item.category.toLowerCase(), item.type); return (
               <article data-loadlink-compact-activity="true" key={`${item.href}-${item.id}`} className={`${styles.card} relative`}>{tab !== "viewed" ? <ListingHeart id={item.id} ownerId={item.ownerId}/> : null}<Link href={item.href} className="block">
-                <div className={styles.media}>
-                  {item.image ? (
-                    <LoadLinkImage src={item.image} alt={item.title} loading={index<2?"eager":"lazy"} sizes="(max-width: 767px) 77vw, 285px" className="h-full w-full object-cover" />
-                  ) : (
-                    <LoadLinkImage src={defaultListingCover("job")} alt="Default listing cover" className="h-full w-full object-cover" />
-                  )}
+                <div className={styles.media} style={{backgroundImage: `url("${fallback}")`, backgroundSize: "cover", backgroundPosition: "center"}}>
+                  <LoadLinkImage src={item.image || fallback} fallbackSrc={fallback} alt={item.title} loading={index<2?"eager":"lazy"} sizes="(max-width: 767px) 77vw, 285px" className="h-full w-full object-cover" />
                 </div>
                 <div className={styles.content}>
                   <p className={styles.type}>{item.category}</p>
@@ -261,7 +257,7 @@ export default function RecentActivityPanel({ darkMode }: { darkMode: boolean })
                   <p className={styles.meta}>{item.meta || item.type}</p>
                 </div>
               </Link></article>
-            ))}
+            ); })}
           </div>
         ) : (
           <div className={styles.empty}>

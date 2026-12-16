@@ -3,7 +3,7 @@
 import { getImageProps } from "next/image";
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentPropsWithRef } from "react";
 
-type Props = ComponentPropsWithRef<"img">;
+type Props = ComponentPropsWithRef<"img"> & { fallbackSrc?: string };
 function canOptimize(src: string) {
   if (/\.(svg|gif)(?:[?#]|$)/i.test(src)) return false;
   if (src.startsWith("/images/") || src.startsWith("/api/truck-model-photo/")) return true;
@@ -35,7 +35,7 @@ function getOptimizedDelivery(value: string, srcSet: string | undefined, sizes: 
 }
 
 
-export default function LoadLinkImage({ src, srcSet, sizes, loading, decoding, onLoad, onError, ref, ...rest }: Props) {
+export default function LoadLinkImage({ src, srcSet, sizes, loading, decoding, onLoad, onError, ref, fallbackSrc = UNAVAILABLE_IMAGE, ...rest }: Props) {
   const value = typeof src === "string" ? src : "";
   const imageRef = useRef<HTMLImageElement>(null);
   const [recovery, setRecovery] = useState<{ source: string; stage: "original" | "fallback" | "hidden" } | null>(null);
@@ -48,14 +48,14 @@ export default function LoadLinkImage({ src, srcSet, sizes, loading, decoding, o
   let delivery = stableDelivery;
   const optimized = stableDelivery.src !== value;
   if (stage === "original") delivery = { src: value };
-  if (stage === "fallback") delivery = { src: UNAVAILABLE_IMAGE };
+  if (stage === "fallback") delivery = { src: fallbackSrc };
   const sourceKey = `${value}|${stage || "optimized"}`;
 
   function recover() {
     if (!value || stage === "hidden") return;
     setLoadedSource("");
     const decorative = /logo|icon|badge|avatar|profile/i.test(`${rest.alt || ""} ${rest.className || ""}`);
-    setRecovery({ source: value, stage: !stage && optimized ? "original" : !decorative && stage !== "fallback" && value !== UNAVAILABLE_IMAGE ? "fallback" : "hidden" });
+    setRecovery({ source: value, stage: !stage && optimized ? "original" : !decorative && stage !== "fallback" && value !== fallbackSrc ? "fallback" : "hidden" });
   }
 
   useLayoutEffect(() => {

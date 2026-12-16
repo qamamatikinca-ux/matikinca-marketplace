@@ -408,9 +408,7 @@ export default function LoadLinkInteractionSystem() {
       }
     };
 
-    document.addEventListener("touchstart", intercept, { capture: true, passive: false });
-    document.addEventListener("pointerdown", intercept, true);
-    document.addEventListener("mousedown", intercept, true);
+    // One pointer path, not four overlapping native/synthetic touch events.
     document.addEventListener("click", intercept, true);
     document.addEventListener("focusin", focusIn, true);
     document.addEventListener("input", inputEvent, true);
@@ -421,9 +419,6 @@ export default function LoadLinkInteractionSystem() {
 
     return () => {
       window.clearTimeout(delayed);
-      document.removeEventListener("touchstart", intercept, true);
-      document.removeEventListener("pointerdown", intercept, true);
-      document.removeEventListener("mousedown", intercept, true);
       document.removeEventListener("click", intercept, true);
       document.removeEventListener("focusin", focusIn, true);
       document.removeEventListener("input", inputEvent, true);

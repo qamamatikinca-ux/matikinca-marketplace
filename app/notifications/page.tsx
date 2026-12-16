@@ -1,6 +1,6 @@
 "use client";
 
-import OwnDriverProfileCard from "@/components/OwnDriverProfileCard";
+import { useRouter } from "next/navigation";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -29,6 +29,7 @@ function safeActionHref(value?: string | null) {
 }
 
 export default function NotificationsPage() {
+  const router = useRouter();
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
@@ -137,8 +138,8 @@ export default function NotificationsPage() {
 
   async function openNotification(id: string, href: string) {
     const current = notifications.find((item) => item.id === id);
-    if (current && !current.is_read) await persistRead(id);
-    window.location.assign(href);
+    if (current && !current.is_read) void persistRead(id);
+    router.push(href);
   }
 
   async function markAllRead() {
@@ -164,7 +165,7 @@ export default function NotificationsPage() {
     }
   }
 
-  const page = darkMode ? "bg-black text-white" : "bg-[#f5f1e8] text-black";
+  const page = darkMode ? "bg-black text-white" : "bg-[#f8f8f7] text-black";
   const panel = darkMode ? "border-white/10 bg-white/[.035]" : "border-black/8 bg-white/62";
   const muted = darkMode ? "text-white/52" : "text-black/52";
 
@@ -189,7 +190,6 @@ export default function NotificationsPage() {
           ) : null}
         </header>
 
-        <OwnDriverProfileCard darkMode={darkMode} compact />
         <div className="mt-5 flex items-center gap-2" role="tablist" aria-label="Notification filters">
           {([["all", "All"], ["unread", `Unread${unread ? ` ${unread}` : ""}`]] as [NotificationFilter, string][]).map(([value, label]) => (
             <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`min-h-9 rounded-xl px-4 text-xs font-black transition ${filter === value ? "bg-[#f6b800] text-black" : darkMode ? "border border-white/10 bg-white/[.025] text-white/60" : "border border-black/8 bg-white/45 text-black/55"}`}>{label}</button>

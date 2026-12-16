@@ -8,6 +8,7 @@ import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import LoadLinkDealerUpdateRail20260822 from "@/components/LoadLinkDealerUpdateRail20260822";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import {
   type DealerSearchRow,
@@ -43,6 +44,8 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
   const [smartInfoOpen, setSmartInfoOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [searchReady, setSearchReady] = useState(false);
   const [liveListings, setLiveListings] = useState<ListingSearchRow[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<DriverSearchRow[]>([]);
@@ -328,16 +331,16 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
         </div>
       </section>
 
-      <div ref={fabWrapperRef} className="fixed bottom-5 right-5 z-[70] flex flex-col items-end gap-2">
+      {mounted ? createPortal(<div ref={fabWrapperRef} data-loadlink-quick-post="true" className="fixed flex flex-col items-end gap-2">
         {fabOpen ? (
-          <div className={`w-64 overflow-hidden rounded-[20px] border shadow-[0_24px_70px_rgba(0,0,0,.34)] backdrop-blur-2xl backdrop-saturate-150 ${darkMode ? "border-white/13 bg-black/72 text-white" : "border-black/[.08] bg-white/82 text-black"}`}>
-            <RequireAuthLink href="/jobs/list" className="block border-b border-black/10 px-4 py-3.5 text-sm font-black">Post a job</RequireAuthLink>
-            <RequireAuthLink href="/list-your-vehicle" className="block border-b border-black/10 px-4 py-3.5 text-sm font-black">List a vehicle</RequireAuthLink>
-            <RequireAuthLink href="/jobs/list?mode=contract" className="block px-4 py-3.5 text-sm font-black">Post a contract</RequireAuthLink>
+          <div className={`w-64 max-w-[calc(100vw-40px)] overflow-hidden rounded-[20px] border shadow-xl ${darkMode ? "border-white/13 bg-[#151515] text-white" : "border-black/[.08] bg-white text-black"}`}>
+            <RequireAuthLink href="/jobs/list" onAuthenticatedClick={() => setFabOpen(false)} className="block border-b border-black/10 px-4 py-3.5 text-sm font-black">Post a job</RequireAuthLink>
+            <RequireAuthLink href="/list-your-vehicle" onAuthenticatedClick={() => setFabOpen(false)} className="block border-b border-black/10 px-4 py-3.5 text-sm font-black">List a vehicle</RequireAuthLink>
+            <RequireAuthLink href="/jobs/list?type=contract" onAuthenticatedClick={() => setFabOpen(false)} className="block px-4 py-3.5 text-sm font-black">Post a contract</RequireAuthLink>
           </div>
         ) : null}
         <button type="button" onClick={() => setFabOpen((value) => !value)} aria-label="Open posting menu" aria-expanded={fabOpen} className="flex h-14 w-14 items-center justify-center rounded-full border border-black bg-[#f6b800] text-black shadow-2xl"><PlusIcon open={fabOpen} /></button>
-      </div>
+      </div>, document.body) : null}
     </>
   );
 }

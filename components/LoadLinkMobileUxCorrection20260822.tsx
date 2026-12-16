@@ -26,6 +26,7 @@ export default function LoadLinkMobileUxCorrection20260822() {
   const pathname = usePathname();
 
   useEffect(() => {
+    if (pathname !== "/" && !pathname.startsWith("/jobs") && !pathname.startsWith("/dealership/")) return;
     function apply() {
       if (pathname === "/") {
         const section = document.querySelector<HTMLElement>("[data-loadlink-home-search-section]");

@@ -173,7 +173,7 @@ export default function NotificationCenter() {
         </section>
       ) : null}
 
-      {hasLoadedOnce && (open || unread > 0) ? (
+      {hasLoadedOnce ? (
         <button type="button" onClick={() => setOpen((value) => !value)} aria-label={unread ? `Open notifications, ${unread} unread` : "Open notifications"} className={`fixed bottom-5 left-4 z-[89] flex h-11 w-11 items-center justify-center rounded-full border shadow-[0_10px_30px_rgba(0,0,0,.16)] backdrop-blur-xl active:scale-95 ${darkMode ? "border-white/12 bg-[#111]/86 text-white" : "border-black/10 bg-white/82 text-black"}`}>
           <BellIcon />
           {unread > 0 ? <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f6b800] px-1 text-[9px] font-black text-black">{unread > 99 ? "99+" : unread}</span> : null}
