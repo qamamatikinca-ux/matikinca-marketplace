@@ -1,5 +1,5 @@
 "use client";
-import { defaultListingCover } from "@/lib/defaultListingCover";
+import ListingMediaRecommendation, { LISTING_MEDIA_REQUIRED } from "@/components/ListingMediaRecommendation";
 import ListingCoverCustomizer from "@/components/ListingCoverCustomizer";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
@@ -145,7 +145,7 @@ export default function ListJobPage() {
             setDescription(data.description || "");
             setPostedBy(data.postedBy || name);
             setContact(data.contact || phone);
-            setStep(Math.min(5, Math.max(1, Number(data.step || 1))));
+            setStep(Math.min(recoveredPhotos.length ? 5 : 4, Math.max(1, Number(data.step || 1))));
           } catch { /* ignore a damaged local draft */ }
         }
       }
@@ -202,7 +202,7 @@ export default function ListJobPage() {
     const selected=Array.from(event.target.files||[]);event.target.value="";if(!selected.length||photoBusy.current)return;
     if(files.length>=5){setMessage("Five photo slots are filled.");return;}
     photoBusy.current=true;setPreparingPhotos(true);setMessage("");let next=[...files],urls=[...previews];
-    try{for(const source of selected.slice(0,5-files.length)){const issue=validateImageFile(source);if(issue){setMessage(issue);continue;}try{const prepared=await prepareImageFileForForm(source,{maxWidth:1200,maxHeight:1200,quality:.72,namePrefix:"loadlink-job"});next=[...next,prepared.file];urls=[...urls,prepared.previewUrl];setFiles(next);setPreviews(urls);if(photoOwner.current)await saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);await new Promise(resolve=>setTimeout(resolve,20));}catch(error){setMessage(readableUploadError(error,"Photo could not be prepared. Try a smaller JPG."));}}}finally{photoBusy.current=false;setPreparingPhotos(false);}
+    try{for(const source of selected.slice(0,5-files.length)){const issue=validateImageFile(source);if(issue){setMessage(issue);continue;}try{const prepared=await prepareImageFileForForm(source,{maxWidth:1200,maxHeight:1200,quality:.72,namePrefix:"loadlink-job"});next=[...next,prepared.file];urls=[...urls,prepared.previewUrl];setFiles(next);setPreviews(urls);}catch(error){setMessage(readableUploadError(error,"Photo could not be prepared. Try a smaller JPG."));}}}finally{if(photoOwner.current)await saveVehiclePhotos(photoOwner.current,"job:"+submission.current,next);photoBusy.current=false;setPreparingPhotos(false);}
   }
 
   function updateLocationText(value: string) {
@@ -240,6 +240,7 @@ export default function ListJobPage() {
       setMessage(!postedBy.trim() ? "Add the contact or company name." : "Enter a valid South African contact number.");
       return;
     }
+    if (step === 4 && !files.length) { setMessage(LISTING_MEDIA_REQUIRED); return; }
     setStep((value) => Math.min(5, value + 1));
   }
 
@@ -259,6 +260,8 @@ export default function ListJobPage() {
   async function submit(event: FormEvent) {
     if(photoBusy.current){event.preventDefault();setMessage("Photos are still being prepared.");return;}
     event.preventDefault();
+    if (step !== 5) { next(); return; }
+    if (!files.length) { setStep(4); setMessage(LISTING_MEDIA_REQUIRED); return; }
     if (submitLock.current || saving || submitted || !party || identityNeeded) return;
     submitLock.current = true;
     setSaving(true);
@@ -278,7 +281,7 @@ export default function ListJobPage() {
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,isContract?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "progress", title: `Submitting ${postName}`, message: "Submitting your post.", progress: 42 } }));
       const photoUrls = await upload(auth.user.id);
-       if(!photoUrls.length)photoUrls.push(defaultListingCover(isContract?"contract":"job",postingIntent==="equipment"?"equipment":group));
+      if (!photoUrls.length) { setStep(4); throw new Error(LISTING_MEDIA_REQUIRED); }
       const rpcName = isContract ? "loadlink_submit_contract_v2" : "loadlink_submit_job_v2";
       const result = await supabase.rpc(rpcName, {
         p_title: title.trim(),
@@ -403,10 +406,10 @@ export default function ListJobPage() {
                 <button type="button" onClick={()=>{clearPostingPartyChoice();setSetupStage("loading");setParty(null);}} className="mt-3 text-xs font-semibold">Change posting account</button>
                 <label className={`mt-5 block rounded-[20px] border p-4 ${darkMode ? "border-white/12 bg-white/[.025]" : "border-black/8 bg-white/[.30]"}`}>
                   <span className="text-xs font-black">Listing cover</span>
-                  <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Upload up to 5 clear images, or use the LoadLink category cover.</span>
+                  <span className={`mt-1 block text-[10px] font-semibold ${muted}`}>Upload up to 5 relevant photos, or choose an illustration. Required.</span>
                   <input type="file" accept="image/*" multiple disabled={preparingPhotos} onChange={photos} className="mt-3 block w-full text-xs" />
                 </label>
-                {!previews.length?<p className="px-1 py-2 text-xs opacity-70">If you do not choose an illustration, LoadLink will use a default cover.</p>:null}{!previews.length?<ListingCoverCustomizer details={{title,location:locationLabel||city,vehicle:vehicleNeeded||group,rate,timing:neededOn,poster:postedBy}} kind={postingIntent==="equipment"?"equipment":isContract?"contract":"job"} disabled={preparingPhotos||saving} onApply={applyIllustration}/>:null}{previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
+                <ListingMediaRecommendation/>{!previews.length?<ListingCoverCustomizer details={{title,location:locationLabel||city,vehicle:vehicleNeeded||group,rate,timing:neededOn,poster:postedBy}} kind={postingIntent==="equipment"?"equipment":isContract?"contract":"job"} disabled={preparingPhotos||saving} onApply={applyIllustration}/>:null}{previews.length ? <div className="mt-3 grid grid-cols-3 gap-2">{previews.map((url, index) => <div key={`${url}-${index}`} className="relative"><LoadLinkImage src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-[16px] object-cover" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-1 text-[8px] font-black text-white">Photo {index + 1}</span><button type="button" disabled={preparingPhotos} onClick={()=>removePhoto(index)} aria-label={`Remove photo ${index+1}`} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white">×</button></div>)}</div> : null}
               </>
             ) : null}
 
@@ -422,7 +425,7 @@ export default function ListJobPage() {
                   <Review label="Rate" value={rate.trim() || "Negotiable"} onEdit={() => setStep(3)} />
                    <Review label="Formal offers" value={acceptOffers?"Accepting offers":"Not accepting offers"} onEdit={() => setStep(3)}/>
                   <Review label="Contact" value={`${postedBy} · ${contact}`} onEdit={() => setStep(4)} />
-                  <Review label="Photos" value={files.length ? `${files.length} selected` : "Default category cover"} onEdit={() => setStep(4)} />
+                  <Review label="Photos" value={files.length ? `${files.length} selected` : "Required — add media"} onEdit={() => setStep(4)} />
                 </div>
                 {latitude !== null && longitude !== null ? (
                   <div className="mt-4">
@@ -441,7 +444,7 @@ export default function ListJobPage() {
 
             <div className="mt-6 flex gap-2">
               {step > 1 ? <button type="button" onClick={() => { setMessage(""); setStep((value) => value - 1); }} className={`h-12 rounded-[16px] border px-5 text-xs font-black ${darkMode ? "border-white/14 bg-white/[.035]" : "border-black/10 bg-white/[.30]"}`}>Back</button> : null}
-              {step < 5 ? <button type="button" onClick={next} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black transition active:scale-[.99]">Continue</button> : <button type="submit" disabled={saving || submitted} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black disabled:opacity-45">{submitted ? "Submitted" : saving ? "Submitting…" : `Submit ${postName}`}</button>}
+              {step < 5 ? <button type="button" onClick={next} disabled={step === 4 && (!files.length || preparingPhotos)} aria-describedby={step === 4 ? "listing-media-recommendation" : undefined} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black transition active:scale-[.99]">Continue</button> : <button type="submit" disabled={saving || submitted || preparingPhotos || !files.length} className="h-12 flex-1 rounded-[16px] bg-[#f6b800] text-sm font-black text-black disabled:opacity-45">{submitted ? "Submitted" : saving ? "Submitting…" : `Submit ${postName}`}</button>}
             </div>
             {step === 4 ? <SensitiveInformationNotice purpose="listing" /> : null}
           </section>

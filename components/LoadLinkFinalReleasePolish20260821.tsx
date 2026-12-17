@@ -121,14 +121,22 @@ export default function LoadLinkFinalReleasePolish20260821() {
     };
 
     scan();
-    const observer = new MutationObserver(scan);
-    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-loadlink-theme"] });
-    const onTheme = () => scan();
+    let frame = 0;
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(() => { frame = 0; scan(); });
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    const themeObserver = new MutationObserver(schedule);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-loadlink-theme"] });
+    const onTheme = schedule;
     window.addEventListener("loadlink-theme-changed", onTheme as EventListener);
     window.addEventListener("popstate", scan);
     return () => {
       cancelled = true;
       observer.disconnect();
+      themeObserver.disconnect();
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("loadlink-theme-changed", onTheme as EventListener);
       window.removeEventListener("popstate", scan);
     };

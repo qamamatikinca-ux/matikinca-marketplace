@@ -83,3 +83,15 @@ html body [data-loadlink-quick-post="true"]{position:fixed!important;right:max(2
 [data-loadlink-quick-post="true"] a,[data-loadlink-quick-post="true"] button{touch-action:manipulation!important;pointer-events:auto!important;min-height:44px}
 html body input.loadlink-opportunity-checkbox{appearance:auto!important;-webkit-appearance:auto!important;accent-color:#f6b800!important;width:18px!important;height:18px!important;flex:none}
 @media(max-width:767px){[data-loadlink-quick-post="true"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+
+/* All native checkbox controls use the LoadLink orange, including iOS PWA. */
+html body input[type="checkbox"]{accent-color:#f6b800!important;-webkit-appearance:none!important;appearance:none!important;display:inline-block;box-sizing:border-box;flex-shrink:0;width:18px!important;height:18px!important;min-width:18px;min-height:18px;border:1px solid #888!important;border-radius:4px!important;background-color:transparent!important;background-image:none!important;vertical-align:middle;cursor:pointer}
+html body input[type="checkbox"]:checked,html body input[type="checkbox"]:indeterminate{border-color:#f6b800!important;background-color:#f6b800!important;background-position:center!important;background-repeat:no-repeat!important;background-size:14px 14px!important}
+html body input[type="checkbox"]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3.2 3.2L13 4.5' fill='none' stroke='%23111111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important}
+html body input[type="checkbox"]:indeterminate{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h10' stroke='%23111111' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")!important}
+html body input[type="checkbox"]:focus-visible{outline:2px solid #f6b800!important;outline-offset:3px}
+html body input[type="checkbox"]:disabled{opacity:.5;cursor:not-allowed}
+html body .ll-media-recommendation{color:#b91c1c!important}
+html[data-loadlink-theme="dark"] body .ll-media-recommendation{color:#fca5a5!important}
+html body button[aria-describedby="listing-media-recommendation"]:disabled{opacity:.45!important;cursor:not-allowed}
+@media(forced-colors:active){html body input[type="checkbox"]{appearance:auto!important;-webkit-appearance:auto!important;background-image:none!important;forced-color-adjust:auto}}
