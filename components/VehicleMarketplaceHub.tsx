@@ -264,6 +264,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
   useEffect(() => {
     // Apply search terms from LoadLink's homepage and global search.
     const params = new URLSearchParams(window.location.search);
+    if (params.get("intent") === "rental") setIntent("rental");
     setKeyword(params.get("search") || params.get("q") || "");
     setPlaceQuery(params.get("city") || params.get("location") || "");
     setYearFrom(params.get("yearFrom") || "");

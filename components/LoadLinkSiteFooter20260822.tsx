@@ -65,6 +65,7 @@ export default function LoadLinkSiteFooter20260822({ darkMode }: { darkMode: boo
             <Link href="/contracts">Contracts</Link>
             <Link href="/list-your-vehicle?view=marketplace#vehicle-marketplace">Vehicles & mobile units</Link>
             <Link href="/drivers">Drivers</Link>
+            <Link href="/services">Service providers</Link>
             <RequireAuthLink href="/list-your-vehicle">List a vehicle</RequireAuthLink>
           </FooterDetails>
           <FooterDetails title="Services">

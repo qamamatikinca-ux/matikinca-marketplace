@@ -35,7 +35,7 @@ export default function ProfileOnboardingGate() {
 
   useEffect(() => {
     if (!pathname) return;
-    if (pathname === "/") return;
+    if (pathname === "/" || pathname === "/services") return;
     if (EXEMPT_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return;
     if (PUBLIC_BROWSE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return;
 

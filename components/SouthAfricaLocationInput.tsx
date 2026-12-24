@@ -19,6 +19,7 @@ type Props = {
   required?: boolean;
   disabled?: boolean;
   allowAllSouthAfrica?: boolean;
+  placesOnly?: boolean;
   ariaLabel?: string;
   onInputFocus?: () => void;
 };
@@ -34,6 +35,7 @@ export default function SouthAfricaLocationInput({
   required,
   disabled,
   allowAllSouthAfrica = true,
+  placesOnly = false,
   ariaLabel,
   onInputFocus,
 }: Props) {
@@ -46,8 +48,9 @@ export default function SouthAfricaLocationInput({
 
   const suggestions = useMemo(() => {
     const rows = searchSouthAfricanLocations(value, 14);
+    if (placesOnly) return rows.filter((row) => row.kind === "place");
     return allowAllSouthAfrica ? rows : rows.filter((row) => row.kind !== "country");
-  }, [allowAllSouthAfrica, value]);
+  }, [allowAllSouthAfrica, placesOnly, value]);
 
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -114,6 +117,7 @@ export default function SouthAfricaLocationInput({
             event.preventDefault();
             choose(suggestions[activeIndex]);
           } else if (event.key === "Escape") {
+            if (open) event.preventDefault();
             closeMenu();
           }
         }}

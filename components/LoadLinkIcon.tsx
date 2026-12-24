@@ -37,6 +37,7 @@ export type LoadLinkIconName =
   | "users"
   | "pin"
   | "heart"
+  | "spanner" | "wheel" | "fuel" | "shield" | "locator" | "warehouse" | "tow" | "training"
   | "share";
 
 type Props = Omit<SVGProps<SVGSVGElement>, "name"> & {
@@ -75,6 +76,14 @@ export default function LoadLinkIcon({ name, size = 20, strokeWidth = 1.9, ...pr
     case "wallet": return <svg {...common}><rect x="3" y="6" width="18" height="14" rx="2.5" /><path d="M3 9V6a2 2 0 0 1 2-2h13M15 12h6v5h-6a2.5 2.5 0 0 1 0-5Z" /></svg>;
     case "pin": return <svg {...common}><path d="M9 3h6l-1 5 4 4v2h-5v7l-1 1-1-1v-7H6v-2l4-4-1-5Z" /></svg>;
     case "heart": return <svg {...common}><path d="M20.8 4.7a5.2 5.2 0 0 0-7.4 0L12 6.1l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.3L12 20l8.8-8a5.2 5.2 0 0 0 0-7.3Z" /></svg>;
+    case "spanner": return <svg {...common}><path d="M21 6.5a6.2 6.2 0 0 1-8 8l-6.6 6.6a2.5 2.5 0 0 1-3.5-3.5l6.6-6.6a6.2 6.2 0 0 1 8-8l-4 4L17 10.5Z"/></svg>;
+    case "wheel": return <svg {...common}><circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="5.4"/><path d="m12 10 .01 0M10.3 13h.01M13.7 13h.01"/></svg>;
+    case "fuel": return <svg {...common}><path d="M2 21h13M4 21V5q0-2 2-2h6q2 0 2 2v16M4 10h10m0 3h1a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V8l-4-4m4 6h-2a1 1 0 0 1-1-1V6"/></svg>;
+    case "shield": return <svg {...common}><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8.5 11.5l2.5 2.6 4.8-5"/></svg>;
+    case "locator": return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>;
+    case "warehouse": return <svg {...common}><path d="m2 8 10-5 10 5v13H2Zm4 13V10h12v11M6 14h12M6 17.5h12"/></svg>;
+    case "tow": return <svg {...common}><path d="M3 16v-4h13V7h3l3 5v5h-2M9 17h6M13 12 4 4v3.5a1.5 1.5 0 1 1-3 0"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>;
+    case "training": return <svg {...common}><path d="m2 9 10-5 10 5-10 5Zm4 2v6q6 5 12 0v-6M22 9v7"/></svg>;
     case "share": return <svg {...common}><path d="M12 15V3m0 0-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>;
     case "lock": return <svg {...common}><rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg>;
     case "message": return <svg {...common}><path d="M5 5.5h14v10H9l-4 3v-13Z" /><path d="M8.5 9h7M8.5 12h5" /></svg>;

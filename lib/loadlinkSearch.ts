@@ -1,7 +1,7 @@
 import { flexibleMatch, normaliseSearch, searchTokens, tokenMatches } from "@/lib/smartSearch";
 import { locationSearchTerms, matchesSouthAfricanLocation } from "@/lib/southAfricaLocations";
 
-export type SearchScope = "all" | "job" | "contract" | "asset" | "driver" | "dealer" | "page";
+export type SearchScope = "all" | "job" | "contract" | "asset" | "driver" | "dealer" | "service" | "page";
 
 export type ListingSearchRow = {
   id: string;
@@ -25,7 +25,7 @@ export type DealerSearchRow = { id: string; slug?: string | null; name?: string 
 export type SearchResult = { id: string; label: string; meta: string; href: string; searchable: string; scope: SearchScope; priority: number; location?: string; price?:number; year?:number; mileage?:number };
 
 export const searchScopes: { label: string; value: SearchScope }[] = [
-  { label: "All", value: "all" }, { label: "Jobs", value: "job" }, { label: "Contracts", value: "contract" }, { label: "Vehicles", value: "asset" }, { label: "Drivers", value: "driver" }, { label: "Dealerships", value: "dealer" },
+  { label: "All", value: "all" }, { label: "Jobs", value: "job" }, { label: "Contracts", value: "contract" }, { label: "Vehicles", value: "asset" }, { label: "Drivers", value: "driver" }, { label: "Dealerships", value: "dealer" }, { label: "Services", value: "service" },
 ];
 
 export const loadLinkSitePages: SearchResult[] = [
@@ -41,6 +41,7 @@ export const loadLinkSitePages: SearchResult[] = [
   { id: "page-notifications", label: "Notifications", meta: "Approvals, messages and account updates", href: "/notifications", searchable: "notifications alerts approval rejected messages updates", scope: "page", priority: 80 },
   { id: "page-liked-posts", label: "Liked posts", meta: "Saved marketplace listings", href: "/account/liked-posts", searchable: "liked posts saved favourites favorite heart listings", scope: "page", priority: 80 },
   { id: "page-my-posts", label: "My posts", meta: "Manage your listings", href: "/my-posts", searchable: "my posts listings edit delete manage status analytics", scope: "page", priority: 82 },
+  { id: "page-services", label: "Service providers", meta: "Browse services or list your business", href: "/services", searchable: "services providers repairs mechanic workshop tyres fuel insurance tracking storage warehousing roadside towing driver training", scope: "page", priority: 94 },
   { id: "page-dealer", label: "Dealership centre", meta: "Manage dealership profile and stock", href: "/dealer", searchable: "dealer dealership centre inventory stock add post business", scope: "page", priority: 82 },
   { id: "page-packages", label: "Packages", meta: "Manual, Pro and Dealer plans", href: "/packages", searchable: "packages pricing pro premium dealer upgrade subscription", scope: "page", priority: 78 },
   { id: "page-settings", label: "Profile settings", meta: "Account, profile and alerts", href: "/account/settings", searchable: "settings account profile picture notifications privacy theme", scope: "page", priority: 78 },
@@ -62,6 +63,7 @@ const INTENT_TERMS: Record<Exclude<SearchScope, "all" | "page">, Array<[string, 
   driver: [
     ["driver", 10], ["drivers", 10], ["code 14", 10], ["code 10", 9], ["prdp", 10], ["pdp", 8], ["licence", 5], ["license", 5], ["truck driver", 11], ["hire driver", 11],
   ],
+  service: [["service provider", 12], ["fleet services", 12]],
   dealer: [
     ["dealership", 10], ["dealerships", 10], ["dealer", 9], ["dealers", 9], ["showroom", 7], ["dealer stock", 8],
   ],
@@ -86,16 +88,22 @@ function equipmentAliases(query: string): string[] {
   return [];
 }
 
+export function serviceIntent(query:string) {
+  const text=normaliseSearch(query);
+  return /\b(service providers?|services|repair[s]?|workshops?|mechanics?|tyres?|tires?|puncture|fuel suppliers?|diesel suppliers?|insurance|insurers?|tracking|telematics|warehouses?|warehousing|storage|tow|towing|roadside|driving schools?|driver training|driving lessons?)\b/.test(text);
+}
+
 export function inferSearchScope(query: string): SearchScope {
   const clean = normaliseSearch(query);
   if (!clean) return "all";
   if (/\b(contracts?|tenders?|subcontracts?)\b/.test(clean)) return "contract";
   if (/\b(jobs?|work|loads?|opportunities)\b/.test(clean)) return "job";
+  if (serviceIntent(clean)) return "service";
   if (/\b(drivers?|owner drivers?|prdp|pdp)\b/.test(clean)) return "driver";
   if (/\b(dealers?|dealerships?|showrooms?)\b/.test(clean)) return "dealer";
   if (equipmentAliases(clean).length) return "asset";
 
-  const scores: Record<Exclude<SearchScope, "all" | "page">, number> = { job: 0, contract: 0, asset: 0, driver: 0, dealer: 0 };
+  const scores: Record<Exclude<SearchScope, "all" | "page">, number> = { job: 0, contract: 0, asset: 0, driver: 0, dealer: 0, service: 0 };
   for (const [scope, terms] of Object.entries(INTENT_TERMS) as Array<[keyof typeof scores, Array<[string, number]>]>) {
     for (const [term, weight] of terms) if (clean.includes(normaliseSearch(term))) scores[scope] += weight;
   }
@@ -232,6 +240,7 @@ export function routeForScope(scope: SearchScope, query: string, location: strin
   const cleanQuery = query.trim();
   const cleanLocation = location.trim();
 
+  if (effective === "service") return withSearchParams("/services", {q: cleanQuery, location: cleanLocation});
   if (effective === "job") return withSearchParams("/jobs", { portal: "job", search: cleanQuery, city: cleanLocation });
   if (effective === "contract") return withSearchParams("/contracts", { search: cleanQuery, city: cleanLocation });
   if (effective === "asset") {
@@ -255,6 +264,7 @@ export function scopeLabel(scope: SearchScope) {
   if (scope === "asset") return "Vehicles";
   if (scope === "driver") return "Drivers";
   if (scope === "dealer") return "Dealerships";
+  if (scope === "service") return "Services";
   if (scope === "page") return "Pages";
   return "Jobs";
 }
@@ -265,5 +275,6 @@ export function placeholderForScope(scope: SearchScope) {
   if (scope === "asset") return "Search commercial vehicles or mobile units";
   if (scope === "driver") return "Search approved drivers";
   if (scope === "dealer") return "Search approved dealerships";
+  if (scope === "service") return "Search services or businesses";
   return "Search logistics jobs";
 }

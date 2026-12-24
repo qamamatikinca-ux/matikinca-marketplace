@@ -89,6 +89,7 @@ function HomeFallback() {
     ["View drivers", "/driver-portal"],
     ["Find contracts", "/contracts"],
     ["Browse vehicles", "/list-your-vehicle?view=marketplace#vehicle-marketplace"],
+    ["Service providers", "/services"],
     ["Help Centre", "/help"],
   ] as const;
 

@@ -290,6 +290,7 @@ export default function MyPostsPage() {
             <div>
               <h1 className="text-4xl font-black tracking-[-0.055em] md:text-5xl">My posts</h1>
               <p className={`mt-2 max-w-xl text-sm leading-6 ${muted}`}>Manage the listings owned by this signed-in account, follow review status and keep live opportunities up to date.</p>
+              <Link className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold underline underline-offset-4" href="/services/manage">My service profile</Link>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:flex">
               <Link href="/jobs/list" className="flex h-11 items-center justify-center rounded-xl border border-[#f6b800] px-4 text-xs font-black text-[#b88900]">Post opportunity</Link>

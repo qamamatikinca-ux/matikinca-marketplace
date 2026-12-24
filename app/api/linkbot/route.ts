@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     : browseAction ? [browseAction] : best ? [best.action] : [];
   let answer = published.length
     ? `I found ${published.length} relevant published listing${published.length === 1 ? "" : "s"}. Open a result to check its current details and contact the poster securely through LoadLink.`
-    : wantsDiscovery ? `I couldn't confirm an exact published match. Browse the current ${scope === "asset" ? "vehicles and mobile units" : scope === "job" ? "jobs" : scope === "contract" ? "contracts" : scope === "driver" ? "drivers" : "dealerships"} below, and narrow your location if needed.`
+    : wantsDiscovery ? `I couldn't confirm an exact published match. Browse the current ${scope === "asset" ? "vehicles and mobile units" : scope === "job" ? "jobs" : scope === "contract" ? "contracts" : scope === "driver" ? "drivers" : scope === "service" ? "service providers" : "dealerships"} below, and narrow your location if needed.`
     : best ? repeated ? `That sounds like the same issue. ${best.answer} If you've already tried those steps, choose Talk to an agent and include the page, error and approximate time.` : best.answer
     : "Tell me what you want to find or what went wrong on LoadLink. I can help with listings, work, drivers, payments, account issues and reports.";
   let responseMode:"model"|"guide"="guide";

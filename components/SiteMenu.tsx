@@ -22,6 +22,7 @@ const marketplaceLinks: MenuLink[] = [
   { label: "Find jobs", href: "/jobs", description: "Available logistics work", icon: "briefcase" },
   { label: "Find contracts", href: "/contracts", description: "Recurring and project work", icon: "contract" },
   { label: "Driver profiles", href: "/drivers", description: "Approved drivers for hire", icon: "drivers" },
+  { label: "Service providers", href: "/services", description: "Find services or list your business", icon: "dealer" },
   { label: "Tools", href: "/tools", description: "Quotes and logistics helpers", icon: "tools" },
   { label: "Calculator", href: "/tools/truck-finance", description: "Vehicle budget and approved stock matches", icon: "tools" },
   { label: "Help centre", href: "/help", description: "Support and safety guidance", icon: "help" },
@@ -249,7 +250,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
               <span className="min-w-0 flex-1"><strong className="block text-sm font-black">Simple mode</strong><span className={`mt-1 block text-[10px] font-semibold leading-4 ${simpleMode ? "text-black/60" : muted}`}>Same LoadLink layout with larger type, calmer motion and simpler controls.</span></span>
               <span className={`rounded-full px-2.5 py-1 text-[9px] font-black uppercase ${simpleMode ? "bg-black text-[#f6b800]" : darkMode ? "bg-white/[.08]" : "bg-black/[.06]"}`}>{simpleMode ? "On" : "Off"}</span>
             </button>
-            <MenuSection title={simpleMode ? "Essentials" : "Marketplace"} links={simpleMode ? [...marketplaceLinks.filter((item) => ["/", "/jobs", "/contracts", "/drivers", "/help"].includes(item.href)), { label: "Buy or sell vehicles", href: "/list-your-vehicle", description: "Browse and list vehicles", icon: "posts" as const }] : marketplaceLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} />
+            <MenuSection title={simpleMode ? "Essentials" : "Marketplace"} links={simpleMode ? [...marketplaceLinks.filter((item) => ["/", "/jobs", "/contracts", "/drivers", "/services", "/help"].includes(item.href)), { label: "Buy or sell vehicles", href: "/list-your-vehicle", description: "Browse and list vehicles", icon: "posts" as const }] : marketplaceLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} />
             {signedIn ? <MenuSection title={simpleMode ? "Your account" : "Account and security"} links={accountLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} /> : <div className={`rounded-2xl border p-4 ${border}`}><p className="text-sm font-black">Browsing as guest</p><p className={`mt-1 text-xs leading-5 ${muted}`}>Sign in when you want to post, follow, message or save account activity.</p><Link href="/login" className="mt-4 flex h-11 items-center justify-center rounded-xl bg-[#f6b800] text-xs font-black uppercase text-black">Sign in</Link></div>}
           </div>
         )}

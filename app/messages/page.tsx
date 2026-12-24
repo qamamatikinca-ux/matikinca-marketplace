@@ -31,6 +31,9 @@ import LoadLinkThemeToggle from "@/components/LoadLinkThemeToggle";
 import LogisticsMessageTools, { type QuoteAutofillDefaults, type QuoteVehicleOption, type StructuredQuote } from "@/components/LogisticsMessageTools";
 import JobConversationStatusDialog from "@/components/JobConversationStatusDialog";
 import DriverMessagesInbox from "@/components/DriverMessagesInbox";
+import ServiceConversation from "@/components/ServiceConversation";
+import type { ServiceInboxRow } from "@/lib/serviceProviders";
+import { useLoadLinkAccount } from "@/lib/loadLinkAccountStore";
 import RecruitmentConversation from "@/components/RecruitmentConversation";
 import {loadRecruitmentInbox,type RecruitmentInboxRow} from "@/lib/recruitmentInbox";
 import LoadLinkApplicationCard from "@/components/LoadLinkApplicationCard";
@@ -417,23 +420,28 @@ function listingRouteSummary(description: string | null | undefined) {
   return from && to ? `${from} → ${to}` : "";
 }
 
+type SecondaryRoute = {profile:string;thread:string;application?:string;service?:string;provider?:string};
+
 export default function MessagesPage(){
-  const [driverRoute,setDriverRoute]=useState<{profile:string;thread:string;application?:string}|null>(null);
+  const [driverRoute,setDriverRoute]=useState<SecondaryRoute|null>(null);
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const profile=params.get("driver")||"";
     const thread=params.get("driverThread")||"";
     const application=params.get("applicationThread")||"";
-    setDriverRoute(application?{profile:"",thread:"",application}:profile||thread?{profile,thread}:null);
+    const service=params.get("serviceThread")||"";
+    const provider=params.get("provider")||"";
+    setDriverRoute(service||provider?{profile:"",thread:"",service,provider}:application?{profile:"",thread:"",application}:profile||thread?{profile,thread}:null);
   },[]);
   function openDriverThread(id:string){setDriverRoute({profile:"",thread:id});window.history.replaceState({},"",`/messages?driverThread=${encodeURIComponent(id)}`)}
   function openRecruitmentThread(id:string){setDriverRoute({profile:"",thread:"",application:id});window.history.replaceState({},"",`/messages?applicationThread=${encodeURIComponent(id)}`)}
+  function openServiceThread(id:string){setDriverRoute({profile:"",thread:"",service:id});window.history.replaceState({},"","/messages?serviceThread="+encodeURIComponent(id))}
   function closeDriverThread(){setDriverRoute(null);window.history.replaceState({},"","/messages")}
-  return <ListingMessagesPage driverRoute={driverRoute} onOpenDriverThread={openDriverThread} onOpenRecruitmentThread={openRecruitmentThread} onCloseDriverThread={closeDriverThread}/>;
+  return <ListingMessagesPage driverRoute={driverRoute} onOpenServiceThread={openServiceThread} onOpenDriverThread={openDriverThread} onOpenRecruitmentThread={openRecruitmentThread} onCloseDriverThread={closeDriverThread}/>;
 }
 
 type DriverInboxRow={id:string;driver_profile_id:string;driver_user_id:string;enquirer_user_id:string;driver_name:string;enquirer_name:string;updated_at:string;blocked:boolean};
-function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentThread,onCloseDriverThread}:{driverRoute:{profile:string;thread:string;application?:string}|null;onOpenDriverThread:(id:string)=>void;onOpenRecruitmentThread:(id:string)=>void;onCloseDriverThread:()=>void}) {
+function ListingMessagesPage({driverRoute,onOpenServiceThread,onOpenDriverThread,onOpenRecruitmentThread,onCloseDriverThread}:{driverRoute:SecondaryRoute|null;onOpenServiceThread:(id:string)=>void;onOpenDriverThread:(id:string)=>void;onOpenRecruitmentThread:(id:string)=>void;onCloseDriverThread:()=>void}) {
   // LOADLINK V2.5.4 SESSION WALLPAPER
   useEffect(() => {
     const count = 10;
@@ -469,6 +477,23 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentTh
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [starterPost, setStarterPost] = useState<(PostContext & { id: string }) | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const serviceAccount=useLoadLinkAccount();
+  const serviceUser=isAuthenticatedUser(serviceAccount.user)?serviceAccount.user.id:"";
+  const [serviceInbox,setServiceInbox]=useState<{uid:string;rows:ServiceInboxRow[]}|null>(null);
+  useEffect(()=>{
+    if(!serviceUser)return;
+    let current=0;
+    const refresh=async()=>{
+      if(document.hidden)return;
+      const call=++current;
+      const {data,error}=await supabase.rpc("loadlink_service_inbox");
+      if(current===call&&!error&&Array.isArray(data))setServiceInbox({uid:serviceUser,rows:data});
+    };
+    void refresh();
+    const timer=window.setInterval(refresh,30000);
+    window.addEventListener("loadlink-service-inbox",refresh);
+    return ()=>{current++;window.clearInterval(timer);window.removeEventListener("loadlink-service-inbox",refresh)};
+  },[serviceUser]);
   const [driverThreads,setDriverThreads]=useState<DriverInboxRow[]>([]);
   const [recruitmentThreads,setRecruitmentThreads]=useState<RecruitmentInboxRow[]>([]);
   const [currentUserId,setCurrentUserId]=useState("");
@@ -892,8 +917,11 @@ function ListingMessagesPage({driverRoute,onOpenDriverThread,onOpenRecruitmentTh
       !search||[t.driver_name,t.enquirer_name,"driver"].join(" ").toLowerCase().includes(search))
       .map(thread=>({kind:"driver" as const,thread,time:Date.parse(thread.updated_at||"")||0})):[];
     const recruitmentItems=folder==="inbox"?recruitmentThreads.filter(t=>!search||[t.name,t.title,t.status,"driver"].join(" ").toLowerCase().includes(search)).map(thread=>({kind:"recruitment" as const,thread,time:Date.parse(thread.updated_at)||0})):[];
-    return [...listingItems,...driverItems,...recruitmentItems].sort((a,b)=>b.time-a.time);
-  },[visibleConversations,driverThreads,recruitmentThreads,folder,query]);
+    const enquiries=folder==="inbox"&&serviceInbox?.uid===serviceUser?serviceInbox.rows.filter(t=>
+      !search||[t.name,t.business,"service"].join(" ").toLowerCase().includes(search))
+      .map(thread=>({kind:"service" as const,thread,time:Date.parse(thread.updated_at)||0})):[];
+    return [...listingItems,...driverItems,...recruitmentItems,...enquiries].sort((a,b)=>b.time-a.time);
+  },[visibleConversations,driverThreads,recruitmentThreads,serviceInbox,serviceUser,folder,query]);
   useEffect(()=>{
     let active=true;
     setWorkCompleted(false);
@@ -1997,6 +2025,19 @@ ${message}` : message)}
           <div className="min-h-0 flex-1 overflow-y-auto">
             {unifiedInboxItems.length ? (
               unifiedInboxItems.map((item)=>{
+                if(item.kind==="service"){
+                  const t=item.thread;
+                  return <button key={"service-"+t.id} type="button" onClick={()=>{selectedIdRef.current="";setSelectedId("");setMessages([]);onOpenServiceThread(t.id)}}
+                    className={styles.conversationRow+" flex w-full items-center gap-3 border-b p-4 text-left "+(darkMode?"border-white/10 bg-[#111]":"border-black/5 bg-white")}>
+                    <Avatar name={t.name} photo={null} size="h-12 w-12"/>
+                    <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2">
+                      <strong className="truncate text-sm font-semibold">{t.name}</strong>
+                      <span className="text-[10px] opacity-60">{formatConversationDate(t.updated_at)}</span></span>
+                      <span className="mt-1 block truncate text-xs opacity-75">Service enquiry · {t.business}</span>
+                    </span>
+                    {t.unread>0?<span className="rounded-full bg-[#f6b800] px-2 text-xs font-bold text-black">{t.unread}</span>:null}
+                  </button>;
+                }
                 if(item.kind==="recruitment"){
                   const t=item.thread;
                   return <button key={`recruitment-${t.id}`} type="button" onClick={()=>{selectedIdRef.current="";setSelectedId("");setMessages([]);onOpenRecruitmentThread(t.id)}} className={`${styles.conversationRow} flex w-full items-center gap-3 border-b p-4 text-left ${darkMode?"border-white/10 bg-[#111]":"border-black/5 bg-white"}`}><Avatar name={t.name} photo={null} size="h-12 w-12"/><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><strong className="truncate text-sm font-semibold">{t.name}</strong><span className="text-[10px] opacity-60">{formatConversationDate(t.updated_at)}</span></span><span className="mt-1 block truncate text-xs opacity-75">{t.title}</span><span className="mt-1 block text-xs opacity-60">{t.status.replaceAll("_"," ")}</span></span></button>
@@ -2097,7 +2138,7 @@ ${message}` : message)}
         <section
           className={`${selectedId||driverRoute ? "flex" : "hidden md:flex"} loadlink-chat-panel min-h-0 flex-col bg-[#f3f0e8]`}
          data-loadlink-mobile-chat-fit="true" data-loadlink-unified-thread={driverRoute?"driver":selectedConversation?"listing":"none"}>
-          {driverRoute?.application ? <RecruitmentConversation key={driverRoute.application} applicationId={driverRoute.application} onBack={onCloseDriverThread}/> : driverRoute ? <DriverMessagesInbox key={driverRoute.thread||driverRoute.profile} profileId={driverRoute.profile} threadId={driverRoute.thread} onBack={onCloseDriverThread}/> : selectedConversation ? (
+          {driverRoute?.service||driverRoute?.provider ? (serviceUser?<ServiceConversation key={serviceUser+(driverRoute.service||driverRoute.provider)} provider={driverRoute.provider} thread={driverRoute.service} onBack={onCloseDriverThread}/>:null) : driverRoute?.application ? <RecruitmentConversation key={driverRoute.application} applicationId={driverRoute.application} onBack={onCloseDriverThread}/> : driverRoute ? <DriverMessagesInbox key={driverRoute.thread||driverRoute.profile} profileId={driverRoute.profile} threadId={driverRoute.thread} onBack={onCloseDriverThread}/> : selectedConversation ? (
             <>
               <header className="loadlink-chat-header flex min-h-[78px] items-center gap-3 border-b border-black/10 bg-white px-3 py-3 md:px-5">
                 <button

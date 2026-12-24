@@ -1,5 +1,6 @@
 "use client";
 
+import { services } from "@/lib/serviceProviders";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -47,6 +48,7 @@ const PRESETS: Record<HomeScope, Preset[]> = {
     { title: "Dangerous goods", subtitle: "Drivers with dangerous-goods experience", value: "dangerous goods" },
     { title: "Local distribution", subtitle: "Metro and regional delivery experience", value: "local delivery" },
   ],
+  service: services.map(s=>({title:s.label,subtitle:"Find a service provider",value:s.label})),
   dealer: [
     { title: "Truck dealerships", subtitle: "Approved commercial truck dealerships", value: "truck dealership" },
     { title: "Trailer dealerships", subtitle: "Commercial trailer stock and specialists", value: "trailer dealership" },
@@ -61,6 +63,7 @@ const SCOPES: Array<{ value: HomeScope; label: string }> = [
   { value: "asset", label: "Vehicles" },
   { value: "driver", label: "Drivers" },
   { value: "dealer", label: "Dealerships" },
+  { value: "service", label: "Services" },
 ];
 
 function scopeLabel(scope: HomeScope) {

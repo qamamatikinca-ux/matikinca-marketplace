@@ -1,5 +1,6 @@
 "use client";
 
+import { services } from "@/lib/serviceProviders";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import RequireAuthLink from "@/components/RequireAuthLink";
 import SmartSearchIcon from "@/components/SmartSearchIcon";
@@ -24,9 +25,11 @@ import {
   loadLinkSitePages,
   placeholderForScope,
   searchScopes,
+  routeForScope,
 } from "@/lib/loadlinkSearch";
 
 function searchResultsRoute(scope: SearchScope, query: string, location: string) {
+  if(scope==="service")return routeForScope(scope,query,location);
   const params = new URLSearchParams();
   if (query.trim()) params.set("q", query.trim());
   if (location.trim()) params.set("location", location.trim());
@@ -133,7 +136,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
     [location, marketplaceItems, query, scope],
   );
 
-  const suggestedTerms=useMemo(()=>{const q=query.trim().toLowerCase();if(!q)return [];const terms=[["Trucks","asset"],["Trailers","asset"],["Truck jobs","job"],["Transport contracts","contract"],["Tippers","asset"],["Tautliners","asset"],["Truck drivers","driver"],["Mobile kitchens","asset"],["Mobile units","asset"],["Equipment","asset"],["Mining jobs","job"],["All jobs","job"],["All contracts","contract"] ] as const;return terms.filter(([label,s])=>(scope==="all"||scope===s)&&label.toLowerCase().startsWith(q)).slice(0,4);},[query,scope]);
+  const suggestedTerms=useMemo(()=>{const q=query.trim().toLowerCase();if(!q)return [];const terms=[...services.map(s=>[s.label,"service"] as const),["Trucks","asset"],["Trailers","asset"],["Truck jobs","job"],["Transport contracts","contract"],["Tippers","asset"],["Tautliners","asset"],["Truck drivers","driver"],["Mobile kitchens","asset"],["Mobile units","asset"],["Equipment","asset"],["Mining jobs","job"],["All jobs","job"],["All contracts","contract"] ] as const;return terms.filter(([label,s])=>(scope==="all"||scope===s)&&label.toLowerCase().startsWith(q)).slice(0,4);},[query,scope]);
   const suggestions = useMemo(() => {
     if (!query.trim()) return [];
     const results=filterAndRankResults(allSearchItems, scope, query, location);return results.slice(0,6);
@@ -307,7 +310,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                   onClick={() => launchSearch()}
                   className="h-11 shrink-0 rounded-[12px] bg-[#f6b800] px-4 text-[12px] font-semibold text-black transition active:scale-[.985] sm:px-5"
                 >
-                  Search {resultLabel}
+                  {scope==="service"?"Find providers":"Search "+resultLabel}
                 </button>
               </div>
 
@@ -338,6 +341,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
           <div className={`w-64 max-w-[calc(100vw-40px)] overflow-hidden rounded-[20px] border shadow-xl ${darkMode ? "border-white/13 bg-[#151515] text-white" : "border-black/[.08] bg-white text-black"}`}>
             <RequireAuthLink href="/jobs/list" onAuthenticatedClick={() => setFabOpen(false)} className="block border-b border-black/10 px-4 py-3.5 text-sm font-black">Post a job</RequireAuthLink>
             <RequireAuthLink href="/list-your-vehicle" onAuthenticatedClick={() => setFabOpen(false)} className="block border-b border-black/10 px-4 py-3.5 text-sm font-black">List a vehicle</RequireAuthLink>
+            <RequireAuthLink href="/services/manage" onAuthenticatedClick={() => setFabOpen(false)} className="block border-b border-black/10 px-4 py-3.5 text-sm font-black">List a service</RequireAuthLink>
             <RequireAuthLink href="/jobs/list?type=contract" onAuthenticatedClick={() => setFabOpen(false)} className="block px-4 py-3.5 text-sm font-black">Post a contract</RequireAuthLink>
           </div>
         ) : null}

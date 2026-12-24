@@ -33,7 +33,7 @@ type ProfileOnboardingRow = {
   onboarding_complete: boolean | null;
 };
 
-const ROLES=["Business owner","Transport operator","Truck owner","Fleet manager","Logistics manager","Dispatcher","Driver","Recruiter","Dealership representative","Equipment supplier","Customer","Other"] as const;
+const ROLES=["Business owner","Transport operator","Truck owner","Fleet manager","Logistics manager","Dispatcher","Driver","Recruiter","Dealership representative","Equipment supplier","Service provider","Customer","Other"] as const;
 const EMPTY: Draft = { full_name: "", phone: "", company_name: "", job_title: "", city: "", province: "" };
 
 function draftKey(userId: string) { return `loadlink-profile-onboarding-v1:${userId}`; }

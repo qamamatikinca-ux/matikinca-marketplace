@@ -1,6 +1,9 @@
 "use client";
 
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
+import LoadLinkIcon from "@/components/LoadLinkIcon";
+import {findProviders} from "@/lib/serviceDirectory";
+import {serviceSearchItem,type ServiceProvider} from "@/lib/serviceProviders";
 import SmartSearchIcon from "@/components/SmartSearchIcon";
 import { readSearchInterests, rememberSearchInterest } from "@/lib/searchInterests";
 import { searchTokens } from "@/lib/smartSearch";
@@ -31,6 +34,7 @@ import {
   placeholderForScope,
   scopeLabel,
   searchScopes,
+  routeForScope,
 } from "@/lib/loadlinkSearch";
 
 const RESULTS_PER_PAGE = 7;
@@ -65,7 +69,7 @@ export default function SearchResultsClient() {
   const query = params.get("q") || "";
   const location = params.get("location") || "";
   const requestedScope = params.get("category") as SearchScope | null;
-  const scope: SearchScope = ["job", "contract", "asset", "driver", "dealer", "page"].includes(requestedScope || "")
+  const scope: SearchScope = ["job", "contract", "asset", "driver", "dealer", "service", "page"].includes(requestedScope || "")
     ? requestedScope!
     : "all";
 
@@ -82,6 +86,7 @@ export default function SearchResultsClient() {
   const [listings, setListings] = useState<ListingSearchRow[]>([]);
   const [drivers, setDrivers] = useState<DriverSearchRow[]>([]);
   const [vacancies,setVacancies]=useState<DriverVacancySearchRow[]>([]);
+  const [providers,setProviders]=useState<ServiceProvider[]>([]);
   const [dealers, setDealers] = useState<DealerSearchRow[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [smartInfoOpen, setSmartInfoOpen] = useState(false);
@@ -117,9 +122,10 @@ export default function SearchResultsClient() {
     let active = true;
     const wantListings = ["all", "job", "contract", "asset"].includes(scope);
     const wantDrivers = scope === "all" || scope === "driver";
+    const wantServices = scope==="all"||scope==="service";
     const wantDealers = scope === "all" || scope === "dealer";
     const wantVacancies=["all","job","contract"].includes(scope);
-    let remaining = Number(wantListings) + Number(wantDrivers) + Number(wantDealers)+Number(wantVacancies);
+    let remaining = Number(wantListings) + Number(wantDrivers) + Number(wantServices)+Number(wantDealers)+Number(wantVacancies);
     const done = () => {
       remaining -= 1;
       if (active && remaining <= 0) {
@@ -139,6 +145,7 @@ export default function SearchResultsClient() {
       if (!wantListings) setListings([]);
       if (!wantDrivers) setDrivers([]);
       if (!wantVacancies) setVacancies([]);
+      if (!wantServices) setProviders([]);
       if (!wantDealers) setDealers([]);
     });
 
@@ -171,6 +178,10 @@ export default function SearchResultsClient() {
       }).catch(failed).finally(done);
     }
 
+    if (wantServices) {
+      void cachedPublicSearch(JSON.stringify(["services",query,location]),()=>findProviders({query,location,limit:100}))
+        .then(data=>{if(active)setProviders(data)}).catch(failed).finally(done);
+    }
     if (wantDealers) {
       const dealerTerm = scope === "dealer" ? searchTokens(query).filter(word => !["dealer","dealers","dealership","dealerships"].includes(word)).join(" ").replace(/[%(),]/g, "").slice(0,100) : "";
       const cacheKey = `dealers:${dealerTerm.toLowerCase()}`;
@@ -193,7 +204,7 @@ export default function SearchResultsClient() {
     }
 
     return () => { active = false; };
-  }, [scope, query]);
+  }, [scope, query, location]);
 
   const activeQuery = input;
   const activeLocation = place;
@@ -204,7 +215,7 @@ export default function SearchResultsClient() {
 
   const results = useMemo<SearchResult[]>(() => {
     const inventory=[...listings.map(listingToSearchResult),...drivers.map(driverToSearchResult),...vacancies.map(driverVacancyToSearchResult),
-      ...dealers.map(dealerToSearchResult),...(includeSitePages?loadLinkSitePages:[])];
+      ...dealers.map(dealerToSearchResult),...providers.map(serviceSearchItem),...(includeSitePages?loadLinkSitePages:[])];
     const original=filterAndRankResults(inventory,scope,activeQuery,activeLocation);
     if(interpretation?.source!=="ai" || activeQuery !== query || activeLocation !== location)return original;
     const enhanced=filterAndRankResults(inventory,scope==="all"?interpretation.scope:scope,
@@ -213,7 +224,7 @@ export default function SearchResultsClient() {
     if(!enhanced.length)return original;
     const seen=new Set(enhanced.map(item=>item.id));
     return [...enhanced,...original.filter(item=>!seen.has(item.id))];
-  },[dealers,drivers,vacancies,includeSitePages,listings,activeLocation,activeQuery,location,query,scope,interpretation]);
+  },[providers,dealers,drivers,vacancies,includeSitePages,listings,activeLocation,activeQuery,location,query,scope,interpretation]);
 
   // The global Vehicles tab filters actual published listings, never AI-generated matches.
   const filteredResults = useMemo(() => {
@@ -415,6 +426,7 @@ export default function SearchResultsClient() {
             {interpretation?.source==="ai"?<p role="status" className={`mt-2 text-[11px] font-semibold ${darkMode?"text-[#f6b800]":"text-[#8f6600]"}`}>AI search · {interpretation.summary} · Published listings only</p>:interpreting?<p className={`mt-2 text-[11px] ${muted}`}>Interpreting your search…</p>:null}
           </div>
           <div className="flex flex-wrap gap-1.5">
+            {scope==="service"||(scope==="all"&&inferSearchScope(activeQuery)==="service")?<Link href={routeForScope("service",activeQuery,activeLocation)} className="flex min-h-11 items-center rounded-full bg-[#f6b800] px-4 text-sm font-bold text-black">Service directory</Link>:null}
             {activeQuery ? <FilterChip label={activeQuery} darkMode={darkMode} /> : null}
             {activeLocation ? <FilterChip label={activeLocation} darkMode={darkMode} /> : null}
           </div>
@@ -498,6 +510,7 @@ function ArrowIcon() {
 }
 
 function ResultIcon({ scope }: { scope: SearchScope }) {
+  if (scope === "service") return <LoadLinkIcon name="spanner" size={19}/>;
   if (scope === "driver") return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 20c.7-4 3-6 6.5-6s5.8 2 6.5 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
   if (scope === "dealer") return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16v10H4V10Zm2-6h12l2 6H4l2-6Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M8 20v-5h4v5" stroke="currentColor" strokeWidth="1.8"/></svg>;
   if (scope === "contract") return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8"/><path d="M15 3v5h4M10 12h6M10 16h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
