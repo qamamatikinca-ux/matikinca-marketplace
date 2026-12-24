@@ -7,7 +7,11 @@ import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
-import { SOUTH_AFRICAN_PROVINCES, provinceForSouthAfricanLocation } from "@/lib/southAfricaLocations";
+import {
+  SOUTH_AFRICAN_PROVINCES,
+  provinceForSouthAfricanLocation,
+  resolveSouthAfricanLocation,
+} from "@/lib/southAfricaLocations";
 import { useLoadLinkAccount } from "@/lib/loadLinkAccountStore";
 import { isAuthenticatedUser, loginHref } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
@@ -139,14 +143,19 @@ function ProfileEditor({
       setError("Enter a town or city and choose its province.");
       return;
     }
-    const known = provinceForSouthAfricanLocation(city);
+    const place = resolveSouthAfricanLocation(city);
+    if (place && place.kind !== "place") {
+      setError("Enter the town or city where the business is based.");
+      return;
+    }
+    const known = place?.province;
     if (known && known !== province) {
       setError("Check that the town and province match.");
       return;
     }
     void save({
       business: form.get("business"),
-      city,
+      city: place?.name || city.trim(),
       province,
       description: form.get("description"),
       hours: form.get("hours"),

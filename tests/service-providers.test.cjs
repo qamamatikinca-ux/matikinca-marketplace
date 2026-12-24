@@ -54,6 +54,7 @@ test("Every service category works in the directory and global search", () => {
     assert.equal(search.inferSearchScope(label), "service", label);
     assert.deepEqual(search.filterAndRankResults([item], "all", label, "Gauteng"), [item], label);
     assert.deepEqual(search.filterAndRankResults([item], "service", label, "Durban"), [], label);
+    assert.deepEqual(search.filterAndRankResults([item], "service", label, "JHB"), [item], label);
     assert.equal(item.href, "/services?provider=sample");
   }
 });

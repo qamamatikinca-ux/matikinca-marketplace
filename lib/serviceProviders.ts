@@ -44,7 +44,7 @@ export const services = [
     key: "training",
     label: "Driver training",
     icon: "training",
-    terms: "training school schools lessons k53",
+    terms: "training driving school schools lessons k53",
   },
 ] as const;
 export type ServiceKey = (typeof services)[number]["key"];
@@ -74,7 +74,7 @@ export function categoryLabel(key: ServiceKey) {
   return services.find((s) => s.key === key)?.label || key;
 }
 export function serviceFilters(query: string, location: string) {
-  const place = resolveSouthAfricanLocation(/^jhb$/i.test(location.trim()) ? "Johannesburg" : location);
+  const place = resolveSouthAfricanLocation(location);
   const words = searchTokens(query).filter(
     (t) =>
       ![
@@ -135,6 +135,9 @@ export function serviceSearchItem(item: ServiceProvider): SearchResult {
     searchable: [
       labels,
       aliases,
+      item.categories.includes("insurance") ? "goods in transit" : "",
+      item.categories.includes("fuel") ? "bulk" : "",
+      "truck fleet commercial vehicle",
       item.business,
       locationSearchTerms(item.city),
       item.province,

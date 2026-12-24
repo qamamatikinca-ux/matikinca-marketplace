@@ -45,7 +45,7 @@ const LOCATION_GROUPS: Record<SouthAfricanProvince, string[]> = {
   Gauteng: [
     "Alberton", "Alexandra", "Atteridgeville", "Benoni", "Boksburg", "Brakpan", "Bronkhorstspruit", "Carletonville",
     "Centurion|Verwoerdburg", "Cullinan", "Daveyton", "Diepsloot", "Edenvale", "Ennerdale", "Ga-Rankuwa|Ga Rankuwa",
-    "Germiston", "Hammanskraal", "Heidelberg Gauteng", "Johannesburg|Joburg|eGoli", "Kagiso", "Katlehong",
+    "Germiston", "Hammanskraal", "Heidelberg Gauteng", "Johannesburg|Joburg|eGoli|JHB|Jozi", "Kagiso", "Katlehong",
     "Kempton Park", "Krugersdorp", "Lenasia", "Magaliesburg", "Mamelodi", "Meyerton", "Midrand", "Nigel",
     "Orange Farm", "Pretoria|Tshwane", "Randburg", "Randfontein", "Roodepoort", "Sandton", "Sebokeng",
     "Sharpeville", "Soshanguve", "Soweto", "Springs", "Tembisa|Thembisa", "Thokoza", "Tsakane", "Vanderbijlpark",

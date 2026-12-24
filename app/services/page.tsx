@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Directory from "./Directory";
 
 export const metadata = {
-  title: "Service providers | LoadLink",
+  title: "Service providers",
   description: "Find transport services in South Africa or list your business on LoadLink.",
 };
 

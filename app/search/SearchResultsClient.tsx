@@ -179,7 +179,7 @@ export default function SearchResultsClient() {
     }
 
     if (wantServices) {
-      void cachedPublicSearch(JSON.stringify(["services",query,location]),()=>findProviders({query,location,limit:100}))
+      void findProviders({query,location,limit:100})
         .then(data=>{if(active)setProviders(data)}).catch(failed).finally(done);
     }
     if (wantDealers) {
