@@ -2,11 +2,24 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
+  SOUTH_AFRICAN_PROVINCES,
   formatSouthAfricanLocation,
   resolveSouthAfricanLocation,
   searchSouthAfricanLocations,
   type SouthAfricanLocation,
 } from "@/lib/southAfricaLocations";
+
+type RemoteSearch = {
+  query: string;
+  status: "loading" | "ready" | "unavailable";
+  rows: SouthAfricanLocation[];
+};
+
+function canSearchMore(value: string) {
+  const query = value.trim();
+  return query.length >= 3 && query.length <= 80 &&
+    /^[\p{L}\p{M}][\p{L}\p{M} .,'’\-]*$/u.test(query);
+}
 
 type Props = {
   value: string;
@@ -45,12 +58,45 @@ export default function SouthAfricaLocationInput({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [remoteSearch, setRemoteSearch] = useState<RemoteSearch | null>(null);
+  const remoteRequest = useRef<AbortController | null>(null);
 
-  const suggestions = useMemo(() => {
+  const localSuggestions = useMemo(() => {
     const rows = searchSouthAfricanLocations(value, 14);
     if (placesOnly) return rows.filter((row) => row.kind === "place");
     return allowAllSouthAfrica ? rows : rows.filter((row) => row.kind !== "country");
   }, [allowAllSouthAfrica, placesOnly, value]);
+  const remote = remoteSearch?.query === value.trim() ? remoteSearch : null;
+  const suggestions = localSuggestions.length ? localSuggestions : remote?.rows || [];
+
+  useEffect(() => () => remoteRequest.current?.abort(), [value]);
+
+  async function searchMore() {
+    const query = value.trim();
+    if (!canSearchMore(query) || localSuggestions.length || remote?.status === "loading") return;
+    remoteRequest.current?.abort();
+    const controller = new AbortController();
+    remoteRequest.current = controller;
+    setRemoteSearch({ query, status: "loading", rows: [] });
+    setActiveIndex(-1);
+    try {
+      const params = new URLSearchParams({ mode: "localities", place: query });
+      const response = await fetch(`/api/location-coordinates?${params}`, { signal: controller.signal });
+      if (!response.ok) throw new Error("Location search unavailable.");
+      const data = await response.json();
+      if (!Array.isArray(data.locations)) throw new Error("Invalid location response.");
+      const rows: SouthAfricanLocation[] = [];
+      for (const item of data.locations.slice(0, 6)) {
+        if (typeof item?.name !== "string" || !canSearchMore(item.name)) continue;
+        const province = SOUTH_AFRICAN_PROVINCES.find((entry) => entry === item.province);
+        if (!province) continue;
+        rows.push({ name: item.name, province, kind: "place", aliases: [], searchText: `${item.name} ${province}`.toLowerCase() });
+      }
+      if (!controller.signal.aborted) setRemoteSearch({ query, status: "ready", rows });
+    } catch {
+      if (!controller.signal.aborted) setRemoteSearch({ query, status: "unavailable", rows: [] });
+    }
+  }
 
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -64,6 +110,8 @@ export default function SouthAfricaLocationInput({
   }, []);
 
   function choose(location: SouthAfricanLocation) {
+    remoteRequest.current?.abort();
+    setRemoteSearch(null);
     const next = location.kind === "country" ? "All South Africa" : location.name;
     onChange(next, location);
     setOpen(false);
@@ -100,6 +148,8 @@ export default function SouthAfricaLocationInput({
           setOpen(true);
         }}
         onChange={(event) => {
+          remoteRequest.current?.abort();
+          setRemoteSearch(null);
           onChange(event.target.value, resolveSouthAfricanLocation(event.target.value));
           setOpen(true);
           setActiveIndex(-1);
@@ -125,14 +175,13 @@ export default function SouthAfricaLocationInput({
 
       {open && !disabled ? (
         <div
-          id={listId}
-          role="listbox"
           className={`absolute left-0 right-0 top-[calc(100%+8px)] z-[130] max-h-[230px] overflow-y-auto rounded-[16px] border p-2 shadow-[0_18px_44px_rgba(0,0,0,.24)] backdrop-blur-xl backdrop-saturate-125 ${
             darkMode
               ? "border-[#f6b800]/18 bg-[#090909]/84 text-white"
               : "border-black/[.08] bg-white/84 text-black"
           }`}
         >
+          <div id={listId} role="listbox">
           {suggestions.length ? (
             suggestions.map((location, index) => (
               <button
@@ -159,11 +208,24 @@ export default function SouthAfricaLocationInput({
             ))
           ) : (
             <p className="px-3 py-4 text-sm font-semibold opacity-60">
-              No matching South African place was found. You can still type the location manually.
+              {remote?.status === "loading" ? "Searching more South African towns…" : remote?.status === "unavailable" ? "Extended search is temporarily unavailable. You can still enter the town manually." : "No matching South African place was found. You can still type the location manually."}
             </p>
           )}
+          </div>
+          {!localSuggestions.length && canSearchMore(value) && !suggestions.length && remote?.status !== "loading" ? (
+            <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={searchMore}
+              className="mx-3 mb-2 rounded-full border border-current/20 px-3 py-2 text-xs font-bold">
+              Search more towns
+            </button>
+          ) : null}
+          {!localSuggestions.length && remote?.status === "ready" ? (
+            <p className="px-3 py-2 text-[10px] font-medium opacity-70">
+              Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>
   );
 }
+

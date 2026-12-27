@@ -1,13 +1,50 @@
 import { NextResponse } from "next/server";
 import { serverRateLimit } from "@/lib/serverRateLimit";
+import { isLocalityQuery, searchGeoapifyLocalities } from "@/lib/geoapify";
+import { SOUTH_AFRICAN_PROVINCES } from "@/lib/southAfricaLocations";
+
+const SUGGESTION_CACHE = "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400";
+const COORDINATE_CACHE = "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800";
 
 export async function GET(request: Request) {
-  const limited = serverRateLimit(request, "location-coordinates", 30, 60_000);
+  const { searchParams } = new URL(request.url);
+  const suggestionsOnly = searchParams.get("mode") === "localities";
+  const limited = serverRateLimit(request, suggestionsOnly ? "location-suggestions" : "location-coordinates", suggestionsOnly ? 8 : 30, 60_000);
   if (limited) return limited;
 
-  const { searchParams } = new URL(request.url);
   const place = String(searchParams.get("place") || "").trim().slice(0, 120);
   if (!place) return NextResponse.json({ error: "A location is required." }, { status: 400 });
+  const apiKey = process.env.GEOAPIFY_API_KEY?.trim() || "";
+
+  if (suggestionsOnly) {
+    if (!isLocalityQuery(place)) return NextResponse.json({ error: "Enter a South African town or city." }, { status: 400 });
+    if (!apiKey) return NextResponse.json({ error: "Extended location search is not available." }, { status: 503 });
+    try {
+      const matches = await searchGeoapifyLocalities(place, apiKey, SOUTH_AFRICAN_PROVINCES);
+      return NextResponse.json({
+        // Do not expose exact address, source payload, coordinates or provider credentials.
+        locations: matches.filter((match) => match.kind === "place").map(({ name, province }) => ({ name, province })),
+      }, { headers: { "Cache-Control": SUGGESTION_CACHE, "X-LoadLink-Location-Provider": "geoapify" } });
+    } catch {
+      return NextResponse.json({ error: "Extended location search is temporarily unavailable." }, { status: 503 });
+    }
+  }
+
+  // The current product allows general city/town/province lookup, not GPS capture.
+  // Retain the existing Nominatim response contract and fallback if Geoapify is unavailable.
+  if (apiKey && isLocalityQuery(place)) {
+    try {
+      const match = (await searchGeoapifyLocalities(place, apiKey, SOUTH_AFRICAN_PROVINCES))[0];
+      if (match) {
+        const displayName = [match.name, match.kind === "place" ? match.province : "", "South Africa"].filter(Boolean).join(", ");
+        return NextResponse.json({ lat: match.lat, lon: match.lon, displayName }, {
+          headers: { "Cache-Control": SUGGESTION_CACHE, "X-LoadLink-Location-Provider": "geoapify" },
+        });
+      }
+    } catch {
+      // Keep the pre-existing location fallback usable if the new provider fails.
+    }
+  }
 
   const endpoint = new URL("https://nominatim.openstreetmap.org/search");
   endpoint.searchParams.set("q", `${place}, South Africa`);
@@ -23,6 +60,7 @@ export async function GET(request: Request) {
         "User-Agent": "LoadLink marketplace distance helper/1.0 (loadlinksouthafrica@gmail.com)",
       },
       next: { revalidate: 60 * 60 * 24 * 30 },
+      signal: AbortSignal.timeout(3500),
     });
     if (!response.ok) throw new Error(`Location service returned ${response.status}`);
     const result = (await response.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
@@ -32,9 +70,10 @@ export async function GET(request: Request) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return NextResponse.json({ error: "Location not found." }, { status: 404 });
     return NextResponse.json(
       { lat, lon, displayName: match?.display_name || place },
-      { headers: { "Cache-Control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800" } },
+      { headers: { "Cache-Control": COORDINATE_CACHE, "X-LoadLink-Location-Provider": "nominatim" } },
     );
   } catch {
     return NextResponse.json({ error: "Distance location lookup is temporarily unavailable." }, { status: 503 });
   }
 }
+
