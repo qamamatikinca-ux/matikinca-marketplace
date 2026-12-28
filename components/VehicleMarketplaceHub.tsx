@@ -19,6 +19,8 @@ import { flexibleMatch, normaliseSearch } from "@/lib/smartSearch";
 import { matchesSouthAfricanLocation, locationSearchTerms } from "@/lib/southAfricaLocations";
 import { truckCatalog } from "@/lib/truckCatalog";
 import { lightCommercialCatalog } from "@/lib/southAfricanLightCommercialCatalog";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
+import { listingToSearchResult, parseMarketplaceQuery } from "@/lib/loadlinkSearch";
 import VehicleMakeModelPicker, { type MarketBrand } from "@/components/VehicleMakeModelPicker";
 
 type VehicleRow = {
@@ -41,6 +43,7 @@ type VehicleRow = {
   dealership_name?: string | null;
   dealership_slug?: string | null;
   dealership_logo?: string | null;
+  brand?: string|null; model?: string|null; vehicle_year?:number|null; odometer_km?:number|null; price_amount?:number|null; province?:string|null;
 };
 
 type ViewMode = "all" | "vehicles" | "trucks" | "trailers_units";
@@ -318,17 +321,19 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
     }).sort((a,b) => a.name.localeCompare(b.name));
   }, [mode, rows]);
 
+  const vehicleInventory=useMemo(()=>rows.map(row=>listingToSearchResult({...row,listing_kind:"asset"})),[rows]);
   const visible=useMemo(()=>{
+    const parsed=parseMarketplaceQuery(keyword,placeQuery,"asset");
     const filtered=rows.filter(row => {
       if (!equipmentMatches(equipmentKind(row), mode) || !intentMatch(row, intent)) return false;
-      if (keyword.trim() && !flexibleMatch(
-        [row.title, row.description, row.vehicle_group, row.city, locationSearchTerms(row.city || "")].filter(Boolean).join(" "),
-        keyword,
+      if (parsed.tokens.length && !flexibleMatch(
+        [row.title, row.description, row.vehicle_group, row.city,row.brand,row.model,row.province, locationSearchTerms(row.city || "")].filter(Boolean).join(" "),
+        parsed.tokens.join(" "),
       )) return false;
-      const year = Number(readMeta(row.description, "Year"));
+      const year = row.vehicle_year||Number(readMeta(row.description, "Year"));
       const mileageText = readMeta(row.description, "Mileage");
-      const mileage = mileageText ? Number(mileageText.replace(/[^0-9.]/g, "")) : NaN;
-      const price = numericPrice(row, intent);
+      const mileage = row.odometer_km??(mileageText ? Number(mileageText.replace(/[^0-9.]/g, "")) : NaN);
+      const price = row.price_amount??numericPrice(row, intent);
       const numericFilter = (value: string) =>
         value.trim() && Number.isFinite(Number(value)) ? Number(value) : null;
       const from = numericFilter(yearFrom), to = numericFilter(yearTo);
@@ -338,7 +343,10 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
       if (lower !== null && (!Number.isFinite(price) || price < lower)) return false;
       if (upper !== null && (!Number.isFinite(price) || price > upper)) return false;
       if (km !== null && (!Number.isFinite(mileage) || mileage > km)) return false;
-      if (placeQuery.trim() && !matchesSouthAfricanLocation(row.city || "", placeQuery)) return false;
+      if(parsed.maxPrice!==undefined&&(!Number.isFinite(price)||price>parsed.maxPrice))return false;
+      if(parsed.maxMileage!==undefined&&(!Number.isFinite(mileage)||mileage>parsed.maxMileage))return false;
+      if(parsed.minYear!==undefined&&(!Number.isFinite(year)||year<parsed.minYear))return false;
+      if (parsed.location && !matchesSouthAfricanLocation([row.city,row.province].filter(Boolean).join(", "), parsed.location)) return false;
       if (mode === "trailers_units") return matchedSubtype(row, unitType);
       if (mode === "trucks" || mode === "vehicles") {
         return (!makeQuery || rowHasMake(row, makeQuery)) && (!modelQuery || rowHasModel(row, modelQuery));
@@ -433,6 +441,11 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
  />
         </div>
 
+        <div className="mt-4 max-w-3xl">
+          <MarketplaceSearchInput value={keyword} onChange={setKeyword} onSubmit={()=>document.getElementById("loadlink-vehicle-results")?.scrollIntoView({behavior:"smooth",block:"start"})}
+            scope="asset" darkMode={darkMode} placeholder="Make, model, equipment or price..." ariaLabel="Search vehicles"
+            location={placeQuery} inventory={vehicleInventory} onOpenResult={href=>{window.location.href=href;}} />
+        </div>
         {makeModelVisible ? (
           <section data-loadlink-vehicle-make-search="category-only"
             className={"loadlink-glass mt-6 rounded-[24px] border p-4 shadow-[0_20px_60px_rgba(0,0,0,.12)] backdrop-blur-xl md:p-5 " +
@@ -576,7 +589,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
           <div className={`loadlink-glass mt-6 rounded-[24px] border p-8 text-center ${surface}`}>
             <h3 className="text-xl font-black">No approved listings in this category yet</h3>
             <p className={`mx-auto mt-2 max-w-md text-sm font-semibold leading-6 ${muted}`}>Try All equipment and All listings, or change your filters.</p>
-            {(mode !== "all" || intent !== "all" || makeQuery || modelQuery || unitType !== "all" || yearFrom || yearTo || priceMin || priceMax || mileageMax || placeQuery || keyword) ? <button type="button" onClick={() => {onModeChange("all");setIntent("all");setUnitType("all");setYearFrom("");setYearTo("");setPriceMin("");setPriceMax("");setMileageMax("");setPlaceQuery("");}} className="mt-4 min-h-10 rounded-full bg-[#f6b800] px-5 text-xs font-black text-black">Clear filters</button> : null}
+            {(mode !== "all" || intent !== "all" || makeQuery || modelQuery || unitType !== "all" || yearFrom || yearTo || priceMin || priceMax || mileageMax || placeQuery || keyword) ? <button type="button" onClick={() => {onModeChange("all");setIntent("all");setUnitType("all");setYearFrom("");setYearTo("");setPriceMin("");setPriceMax("");setMileageMax("");setPlaceQuery("");setKeyword("");}} className="mt-4 min-h-10 rounded-full bg-[#f6b800] px-5 text-xs font-black text-black">Clear filters</button> : null}
           </div>
         )}
       </div>

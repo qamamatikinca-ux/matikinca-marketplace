@@ -50,7 +50,9 @@ test("place precision, route wording and titles",()=>{
  assert.ok(!item.meta.includes("20000"));
 });
 test("every main entry uses the shared neutral search field",()=>{
- for(const path of ["components/MarketplaceDiscovery.tsx","app/search/SearchResultsClient.tsx","app/jobs/JobsPortalClient.tsx","app/contracts/page.tsx","app/quick-links/[scope]/page.tsx"]) assert.match(fs.readFileSync(path,"utf8"),/<MarketplaceSearchInput/);
+ for(const path of ["components/MarketplaceDiscovery.tsx","app/search/SearchResultsClient.tsx","app/jobs/JobsPortalClient.tsx","app/contracts/page.tsx","app/quick-links/[scope]/page.tsx","components/phase2/DriversAvailableForWork.tsx","components/VehicleMarketplaceHub.tsx","app/services/Directory.tsx"]) assert.match(fs.readFileSync(path,"utf8"),/<MarketplaceSearchInput/);
  assert.match(fs.readFileSync("components/SouthAfricaLocationInput.tsx","utf8"),/<SearchPopup/);
  assert.match(fs.readFileSync("app/loadlink-search-system-dec29.css","utf8"),/background: transparent !important/);
 });
+
+test("empty location menu preserves all nine provinces",()=>{const rows=locations.locationInputSuggestions("");assert.equal(rows.filter(x=>x.kind==="province").length,9);});

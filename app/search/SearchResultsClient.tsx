@@ -122,11 +122,15 @@ export default function SearchResultsClient() {
   useEffect(() => {
     let active = true;
     const parsed = parseMarketplaceQuery(query,location,scope);
-    const wantListings = ["all", "job", "contract", "asset"].includes(scope);
-    const wantDrivers = scope === "all" || scope === "driver";
-    const wantServices = scope==="all"||scope==="service";
-    const wantDealers = scope === "all" || scope === "dealer";
-    const wantVacancies=["all","job","contract"].includes(scope);
+    // An explicit query intent narrows the fetched sources as well as ranking.
+    // This saves unrelated directory calls and prevents their errors from
+    // interrupting a successful, specifically requested search.
+    const requested = scope==="all" && parsed.explicitIntent!=="all" ? parsed.explicitIntent : scope;
+    const wantListings = ["all", "job", "contract", "asset"].includes(requested);
+    const wantDrivers = requested === "all" || requested === "driver";
+    const wantServices = requested==="all"||requested==="service";
+    const wantDealers = requested === "all" || requested === "dealer";
+    const wantVacancies=["all","job","contract"].includes(requested);
     let remaining = Number(wantListings) + Number(wantDrivers) + Number(wantServices)+Number(wantDealers)+Number(wantVacancies);
     const done = () => {
       remaining -= 1;
@@ -165,7 +169,7 @@ export default function SearchResultsClient() {
 
     if(wantVacancies){void cachedPublicSearch("driver-vacancies:"+scope,async()=>{if(!isSupabaseConfigured)return [] as DriverVacancySearchRow[];let request=supabase.from("driver_vacancies").select("id,listing_term,title,company_name,city,province,employment_type,licence_code,requires_prdp,vehicle_type,pay_terms,description").eq("status","open");if(scope==="job"||scope==="contract")request=request.eq("listing_term",scope);const {data,error}=await request.order("created_at",{ascending:false}).limit(200);if(error)throw error;return (data||[]) as DriverVacancySearchRow[];}).then(data=>{if(active)setVacancies(data);}).catch(failed).finally(done);}
     if (wantDrivers) {
-      const search = scope==="driver" ? parseMarketplaceQuery(query,location,"driver").tokens.join(" ") : "";
+      const search = requested==="driver" ? parseMarketplaceQuery(query,location,"driver").tokens.join(" ") : "";
       const params = new URLSearchParams({ limit: "50", offset: "0" });
       if (search) params.set("search", search);
       const cacheKey = `drivers:${search.toLowerCase()}`;
@@ -181,11 +185,11 @@ export default function SearchResultsClient() {
     }
 
     if (wantServices) {
-      void findProviders({query:scope==="service"?parsed.terms:"",location:parsed.location,limit:100})
+      void findProviders({query:requested==="service"?parsed.terms:"",location:parsed.location,limit:100})
         .then(data=>{if(active)setProviders(data)}).catch(failed).finally(done);
     }
     if (wantDealers) {
-      const dealerTerm = scope === "dealer" ? parsed.tokens.join(" ").replace(/[%(),]/g, "").slice(0,100) : "";
+      const dealerTerm = requested === "dealer" ? parsed.tokens.join(" ").replace(/[%(),]/g, "").slice(0,100) : "";
       const cacheKey = `dealers:${dealerTerm.toLowerCase()}`;
       void cachedPublicSearch(cacheKey, async () => {
         if (!isSupabaseConfigured) return [] as DealerSearchRow[];

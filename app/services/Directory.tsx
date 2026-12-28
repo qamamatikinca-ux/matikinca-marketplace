@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import LoadLinkImage from "@/components/LoadLinkImage";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import RequireAuthLink from "@/components/RequireAuthLink";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
+import { parseMarketplaceQuery } from "@/lib/loadlinkSearch";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { useLoadLinkAccount } from "@/lib/loadLinkAccountStore";
 import { isAuthenticatedUser } from "@/lib/auth";
-import { services, categoryLabel, type ServiceProvider } from "@/lib/serviceProviders";
+import { services, categoryLabel, serviceSearchItem, type ServiceProvider } from "@/lib/serviceProviders";
 import { findProviders } from "@/lib/serviceDirectory";
 import { supabase } from "@/lib/supabaseClient";
 import styles from "./services.module.css";
@@ -73,10 +75,11 @@ export default function Directory() {
       setLoading(true);
       setFailed(false);
       try {
+        const parsed=parseMarketplaceQuery(query,location,"service");
         const data = await findProviders({
           category: category?.key,
-          query,
-          location,
+          query:parsed.terms,
+          location:parsed.location,
           id,
           offset: (current - 1) * pageSize,
           limit: pageSize + 1,
@@ -96,6 +99,8 @@ export default function Directory() {
     return () => controller.abort();
   }, [query, location, id, category, current, retry]);
 
+  const inventory=useMemo(()=>rows.map(serviceSearchItem),[rows]);
+  function submitSearch(){const parsed=parseMarketplaceQuery(term,place,"service");setTerm(parsed.terms);setPlace(parsed.location);navigate(link(category?.key,1,parsed.terms,parsed.location));}
   const manage = "/services/manage" + (!myProfile && category ? "?category=" + category.key : "");
   const filtered = Boolean(category || query || location || id || current > 1);
   function clear() {
@@ -132,18 +137,12 @@ export default function Directory() {
             className={styles.find}
             onSubmit={(event) => {
               event.preventDefault();
-              navigate(link(category?.key, 1, term, place));
+              submitSearch();
             }}
           >
-            <input
-              className={styles.field}
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-              maxLength={100}
-              type="search"
-              aria-label="Service or business name"
-              placeholder="Service or business name"
-            />
+            <MarketplaceSearchInput value={term} onChange={setTerm} onSubmit={submitSearch} scope="service" darkMode={darkMode}
+              placeholder="Service or business name" ariaLabel="Service or business name" maxLength={100}
+              inventory={inventory} location={place} extraTerms={services.map(s=>s.label)} onOpenResult={navigate} />
             <SouthAfricaLocationInput
               value={place}
               onChange={setPlace}
@@ -279,3 +278,4 @@ export default function Directory() {
     </main>
   );
 }
+

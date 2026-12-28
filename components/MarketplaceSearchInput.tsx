@@ -3,10 +3,10 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import SearchPopup from "@/components/SearchPopup";
 import { marketplaceSuggestions, type SearchScope, type SearchResult, type SearchSuggestion } from "@/lib/loadlinkSearch";
 
-export default function MarketplaceSearchInput({id,value,onChange,onSubmit,scope,darkMode,placeholder,ariaLabel="Search LoadLink",inventory,location="",extraTerms,onFocus,onOpenResult}: {
+export default function MarketplaceSearchInput({id,value,onChange,onSubmit,scope,darkMode,placeholder,ariaLabel="Search LoadLink",inventory,location="",extraTerms,onFocus,onOpenResult,maxLength=200}: {
   id?:string; value:string; onChange:(value:string)=>void; onSubmit:()=>void; scope:SearchScope; darkMode:boolean;
   placeholder:string; ariaLabel?:string; inventory?:SearchResult[]; location?:string; extraTerms?:string[];
-  onFocus?:()=>void; onOpenResult?:(href:string)=>void;
+  onFocus?:()=>void; onOpenResult?:(href:string)=>void; maxLength?:number;
 }) {
   const unique=useId(), listId=unique+"-options";
   const field=useRef<HTMLDivElement>(null), input=useRef<HTMLInputElement>(null), panel=useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export default function MarketplaceSearchInput({id,value,onChange,onSubmit,scope
       <svg aria-hidden="true" className="ll-search-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
       <input ref={input} id={id||unique} type="search" inputMode="search" enterKeyHint="search" aria-label={ariaLabel}
         role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={show?listId:undefined} aria-activedescendant={show&&focused>=0?listId+"-"+focused:undefined}
-        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+        maxLength={maxLength} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
         value={value} placeholder={placeholder}
         onFocus={()=>{onFocus?.();setOpen(true);}}
         onBlur={event=>{if(event.relatedTarget&&!panel.current?.contains(event.relatedTarget as Node)&&!field.current?.contains(event.relatedTarget as Node))close();}}
@@ -49,7 +49,7 @@ export default function MarketplaceSearchInput({id,value,onChange,onSubmit,scope
     </div>
     {show?<SearchPopup anchorRef={field} panelRef={panel} darkMode={darkMode}>
       <div role="listbox" id={listId} aria-label="Search suggestions">
-        {suggestions.map((item,index)=><button type="button" key={item.id} id={listId+"-"+index} role="option" aria-selected={index===focused} data-ll-search-option
+        {suggestions.map((item,index)=><button type="button" key={item.id} id={listId+"-"+index} role="option" tabIndex={-1} aria-selected={index===focused} data-ll-search-option
           onMouseDown={event=>event.preventDefault()} onClick={()=>pick(item)}>
           <svg aria-hidden="true" className="ll-search-option-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{item.href?<><path d="M5 12h14m-6-6 6 6-6 6"/></>:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>}</svg>
           <span className="ll-search-option-copy"><span className="ll-search-option-label">{item.label}</span><span className="ll-search-option-meta">{item.meta}</span></span>

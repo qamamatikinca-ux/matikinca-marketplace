@@ -82,7 +82,7 @@ export default function SouthAfricaLocationInput({
   const needsRemote = open && !disabled && canSearchMore(query) &&
     canSearchMore(lookupQuery) && !hasDirectLocationMatch(query, localSuggestions);
   const remote = remoteSearch?.query === remoteKey ? remoteSearch : null;
-  const suggestions = useMemo(() => mergeLocationSuggestions(localSuggestions, remote?.rows || []), [localSuggestions, remote]);
+  const suggestions = useMemo(() => query ? mergeLocationSuggestions(localSuggestions, remote?.rows || []) : localSuggestions, [localSuggestions, remote, query]);
   const showRemote = remote?.status === "ready" && remote.rows.length > 0;
   const isSearching = needsRemote && (!remote || remote.status === "loading");
 

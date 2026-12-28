@@ -3,6 +3,8 @@
 import DriverContactDialog from "@/components/DriverContactDialog";
 import LoadLinkImage from "@/components/LoadLinkImage";
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
+import { driverToSearchResult, parseMarketplaceQuery } from "@/lib/loadlinkSearch";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 
 import LoadLinkIcon from "@/components/LoadLinkIcon";
@@ -10,7 +12,7 @@ import LoadLinkIcon from "@/components/LoadLinkIcon";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { browserSupabase } from "@/lib/phase2/supabase";
-import { flexibleMatch, searchTokens } from "@/lib/smartSearch";
+import { flexibleMatch } from "@/lib/smartSearch";
 import { matchesSouthAfricanLocation } from "@/lib/southAfricaLocations";
 import styles from "./DriversAvailableForWork.module.css";
 import LoadLinkPagination from "@/components/LoadLinkPagination";
@@ -69,7 +71,6 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortOption>("recommended");
   const [search,setSearch]=useState("");
-  const [showMatches,setShowMatches]=useState(false);
   const [filtersOpen,setFiltersOpen]=useState(false);
   const [need,setNeed]=useState<DriverNeed>("");
   const [location,setLocation]=useState("");
@@ -133,25 +134,26 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
 
   useEffect(()=>{
     const term=search.trim();
-    if(!fullPage||!term){setSearchedDrivers(null);return}
+    if(!fullPage||term.length<3){setSearchedDrivers(null);return}
     let active=true;
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>{
-      const terms = searchTokens(term).filter(word => word !== "driver" && word !== "drivers").join(" ");
+      const terms = parseMarketplaceQuery(term,location,"driver").tokens.join(" ");
       const params=new URLSearchParams({limit:"50",offset:"0"});
       if (terms) params.set("search", terms);
       void fetch(`/api/phase2/public-drivers?${params}`,{cache:"default",signal:controller.signal})
        .then(async response=>{if(!response.ok)throw new Error("Search unavailable");return response.json()})
        .then(payload=>{if(active)setSearchedDrivers((payload.drivers||[]) as Driver[])})
        .catch(()=>{if(active)setSearchedDrivers(null)});
-    },180);
+    },350);
     return()=>{active=false;window.clearTimeout(timeout);controller.abort()};
-  },[fullPage,search]);
+  },[fullPage,search,location]);
   const sortedDrivers=useMemo(()=>{
-    const rows=(search.trim()&&searchedDrivers!==null?searchedDrivers:allDrivers).filter(row=>{
-      const term=search.trim().toLowerCase();
-      if(term && !flexibleMatch([row.full_name,row.headline,row.bio,row.city,row.province,row.licence_code,...(row.vehicle_types||[])].join(" "),term))return false;
-      if(location.trim()&&!matchesSouthAfricanLocation([row.city,row.province].filter(Boolean).join(", "),location))return false;
+    const parsed=parseMarketplaceQuery(search,location,"driver");
+    const term=parsed.tokens.join(" ");
+    const rows=Array.from(new Map([...allDrivers,...(searchedDrivers||[])].map(row=>[row.id,row])).values()).filter(row=>{
+      if(term && !flexibleMatch(driverToSearchResult(row).searchable+" "+(row.bio||""),term))return false;
+      if(parsed.location&&!matchesSouthAfricanLocation([row.city,row.province].filter(Boolean).join(", "),parsed.location))return false;
       if(licence && !String(row.licence_code||"").toUpperCase().includes(licence))return false;
       if(Number(row.years_experience||0)<minExperience)return false;
       if(availableOnly && availabilityScore(row.availability)<2)return false;
@@ -171,14 +173,8 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
   },[allDrivers,searchedDrivers,search,need,location,licence,minExperience,availableOnly,sort]);
   useEffect(()=>{setPage(1)},[search,need,location,licence,minExperience,availableOnly,sort]);
 
-  const nameMatches=useMemo(()=>{
-    const query=search.trim().toLowerCase();
-    if(!query)return [];
-    const source=searchedDrivers!==null?searchedDrivers:allDrivers;
-    const starts=source.filter(row=>row.full_name.toLowerCase().split(/\s+/).some(word=>word.startsWith(query)));
-    const contains=source.filter(row=>!starts.includes(row)&&row.full_name.toLowerCase().includes(query));
-    return [...starts,...contains].slice(0,5);
-  },[allDrivers,searchedDrivers,search]);
+  const driverInventory=useMemo(()=>Array.from(new Map([...allDrivers,...(searchedDrivers||[])].map(row=>[row.id,row])).values()).map(row=>{const item=driverToSearchResult(row);return {...item,searchable:item.searchable+" "+(row.bio||"")};}),[allDrivers,searchedDrivers]);
+  function submitSearch(){document.activeElement instanceof HTMLElement&&document.activeElement.blur();document.getElementById("loadlink-driver-results")?.scrollIntoView({behavior:"smooth",block:"start"});}
   const drivers = fullPage ? sortedDrivers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : sortedDrivers.slice(0, 4);
   const pageCount = Math.max(1, Math.ceil(sortedDrivers.length / PAGE_SIZE));
 
@@ -193,20 +189,10 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
           <h2 className={styles.embeddedHeading}>{showHero?"Available drivers":"Approved drivers"}</h2>
         </div>
         {fullPage?<div data-loadlink-autotrader-search="true" className={styles.searchShell}>
-          <form onSubmit={e=>{e.preventDefault();setShowMatches(false);document.activeElement instanceof HTMLElement&&document.activeElement.blur();document.getElementById("loadlink-driver-results")?.scrollIntoView({behavior:"smooth",block:"start"})}}>
-            <div className={styles.searchRow}>
-              <span className={styles.searchSymbol}><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.9"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.1 4.1" strokeLinecap="round"/></svg></span>
-              <input type="search" aria-label="Search professional drivers" value={search} onChange={e=>{setSearch(e.target.value);setShowMatches(true)}} onFocus={()=>setShowMatches(true)} autoComplete="off"
-                placeholder="Search drivers, routes or vehicles" className={styles.searchInput} />
-            </div>
-            {showMatches&&search.trim()&&nameMatches.length>0?<div role="listbox" aria-label="Matching drivers" className={styles.liveMatches}>
-              {nameMatches.map(match=><button role="option" aria-selected={false} type="button" key={match.id}
-                onClick={()=>{setSearch(match.full_name);setShowMatches(false);document.activeElement instanceof HTMLElement&&document.activeElement.blur();document.getElementById("loadlink-driver-results")?.scrollIntoView({behavior:"smooth",block:"start"})}}
-                className={styles.liveMatch}>
-                <span className={styles.matchAvatarFrame}><span className={styles.matchInitials}>{initials(match.full_name)}</span>{match.profile_image_url ? <LoadLinkImage src={match.profile_image_url} alt="" sizes="48px" className={styles.matchAvatar} loading="eager" /> : null}</span>
-                <span className="min-w-0"><strong className="block truncate">{match.full_name}</strong><span className="block truncate text-[11px] opacity-60">{match.headline||match.licence_code}</span></span>
-              </button>)}
-            </div>:null}
+          <form onSubmit={e=>{e.preventDefault();submitSearch();}}>
+            <MarketplaceSearchInput value={search} onChange={setSearch} onSubmit={submitSearch} scope="driver"
+              darkMode={darkMode} placeholder="Search drivers, licences or vehicles" ariaLabel="Search professional drivers" inventory={driverInventory}
+              location={location} onOpenResult={href=>{const name=new URL(href,window.location.origin).searchParams.get("search");if(name)setSearch(name);submitSearch();}} />
             <div className={styles.searchControls}>
               <button type="button" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)} className={styles.filtersButton}>
                 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6"/></svg>
@@ -298,3 +284,4 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
 
 function initials(name: string) { return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase() || "LL"; }
 function availabilityScore(value: string) { const clean=String(value||"").toLowerCase(); if(/unavailable|not available|not seeking|employed|busy/.test(clean))return 0;if(clean.includes("immediate")||clean.includes("available now"))return 3;if(clean.includes("available"))return 2;if(clean.includes("notice"))return 1;return 0; }
+
