@@ -1,5 +1,5 @@
 export const SEARCH_STOP_WORDS = new Set([
-  "all", "every", "anything", "a", "an", "and", "any", "are", "available", "around", "at", "for", "find", "from", "i", "im", "in", "inside", "is", "looking", "me", "near", "need", "of", "on", "within", "please", "show", "the", "to", "want", "with",
+  "all", "every", "anything", "can", "could", "would", "should", "some", "someone", "something", "who", "where", "that", "which", "a", "an", "and", "any", "are", "available", "around", "at", "for", "find", "from", "i", "im", "in", "inside", "is", "looking", "me", "near", "need", "of", "on", "within", "please", "show", "the", "to", "want", "with",
 ]);
 
 const synonymGroups: string[][] = [
@@ -19,12 +19,13 @@ const synonymGroups: string[][] = [
 ];
 
 export function normaliseSearch(value: string) {
-  return value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").replace(/\bsuper\s+links?\b/g,"superlink").replace(/\binter\s+links?\b/g,"interlink").replace(/\blow\s+beds?\b/g,"lowbed").replace(/\bcode\s*14\b/g,"ec").trim();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").replace(/\bsuper\s+links?\b/g,"superlink").replace(/\binter\s+links?\b/g,"interlink").replace(/\blow\s+beds?\b/g,"lowbed").replace(/\bcode\s*14\b/g,"ec").replace(/\b(curtain\s*siders?|curtain\s*side|curtain\s*sided)\b/g,"tautliner").replace(/\bfood\s+trucks?\b/g,"mobile kitchen").replace(/\bmobile kitchens\b/g,"mobile kitchen").trim();
 }
 
 // Only correct established high-confidence logistics misspellings; preserve other terms.
 const SEARCH_TERM_CORRECTIONS: Record<string, string> = {
   mercedez: "mercedes",
+  merc: "mercedes", mercs: "mercedes", tipppper: "tipper", tippar: "tipper", superlinks: "superlink", interlinks: "interlink", lowbeds: "lowbed", tautliners: "tautliner", bakkies: "bakkie", truckss: "truck", trak: "truck", trakcs: "truck", warehosue: "warehouse", mecanic: "mechanic", mecanics: "mechanic", mechanik: "mechanic", tyre: "tyres", tire: "tyres", tires: "tyres",
   mobille: "mobile",
   tiper: "tipper",
   superlnk: "superlink",
@@ -52,15 +53,18 @@ export function expandToken(token: string) {
 }
 
 export function tokenMatches(searchable: string, token: string) {
-  const clean = normaliseSearch(searchable);
-  return expandToken(token).some((candidate) => candidate.length<=2 ? clean.split(/\s+/).includes(candidate) : clean.includes(candidate));
+  const words = searchTokens(searchable);
+  return expandToken(token).some(candidate => words.some(word => {
+    if (word === candidate) return true;
+    // Model numbers and licence codes must match exactly; do not match R5000
+    // for R500, or a random word with the same embedded letters.
+    return candidate.length >= 3 && !/\d/.test(candidate) && word.startsWith(candidate);
+  }));
 }
 
 export function flexibleMatch(searchable: string, query: string) {
-  const tokens = searchTokens(query);
-  if (!tokens.length) return true;
-  const matched = tokens.filter((token) => tokenMatches(searchable, token)).length;
-  return matched === tokens.length || (tokens.length >= 3 && matched >= Math.ceil(tokens.length * 0.67));
+  const tokens = [...new Set(searchTokens(query))];
+  return tokens.every(token => tokenMatches(searchable, token));
 }
 
 export function detectIntent(query: string): "job" | "contract" | "asset" | "driver" | "dealer" | null {

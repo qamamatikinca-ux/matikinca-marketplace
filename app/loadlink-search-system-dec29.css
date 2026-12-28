@@ -1,0 +1,79 @@
+/* Unified search-only surface. Popups are isolated from legacy hero button rules. */
+html body [data-ll-search-popup] {
+  position: fixed !important;
+  z-index: 2147483100 !important;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 4px;
+  border: 1px solid #dedede;
+  border-radius: 12px;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 10px 30px rgba(0,0,0,.15);
+  font-family: inherit;
+  text-align: left;
+  backdrop-filter: none;
+}
+html body [data-ll-search-popup][data-theme="dark"] {
+  background: #191919;
+  color: #f5f5f5;
+  border-color: #393939;
+  box-shadow: 0 10px 30px rgba(0,0,0,.42);
+}
+html body [data-ll-search-popup] button[data-ll-search-option] {
+  appearance: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  height: auto !important;
+  padding: 7px 10px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font: inherit !important;
+  touch-action: pan-y !important;
+}
+html body [data-ll-search-popup] button[data-ll-search-option][aria-selected="true"],
+html body [data-ll-search-popup] button[data-ll-search-option]:active {
+  background: #f9ecc8 !important;
+  color: #171717 !important;
+}
+html body [data-ll-search-popup][data-theme="dark"] button[data-ll-search-option][aria-selected="true"],
+html body [data-ll-search-popup][data-theme="dark"] button[data-ll-search-option]:active {
+  background: #39301c !important;
+  color: #ffda72 !important;
+}
+@media (hover:hover) and (pointer:fine) {
+  html body [data-ll-search-popup] button[data-ll-search-option]:hover { background: #f5f4f1 !important; }
+  html body [data-ll-search-popup][data-theme="dark"] button[data-ll-search-option]:hover { background: #272727 !important; }
+}
+.ll-search-option-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.ll-search-option-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.ll-search-option-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 400; opacity: .64; line-height: 1.25; }
+.ll-search-option-icon { width: 17px; height: 17px; flex: 0 0 17px; opacity: .55; }
+.ll-search-popup-status { padding: 9px 10px; font-size: 12px; line-height: 1.4; opacity: .72; }
+.ll-search-popup-credit { border-top: 1px solid #8883; margin: 3px 5px 0; padding: 6px 5px 3px; font-size: 10px; opacity: .65; line-height: 1.3; }
+html body [data-ll-query-field] { position: relative; display: flex; align-items: center; min-width: 0; width: 100%; height: 48px; border: 1px solid #dedede; border-radius: 12px; background: #fff; color: #171717; }
+html body [data-ll-query-field][data-theme="dark"] { background: #202020; color: #fafafa; border-color: #3d3d3d; }
+html body [data-ll-query-field]:focus-within { border-color: #dda600; box-shadow: 0 0 0 2px rgba(246,184,0,.12); }
+html body [data-ll-query-field] > input { appearance: none !important; -webkit-appearance: none !important; flex: 1; min-width: 0 !important; width: 100% !important; height: 44px !important; min-height: 0 !important; padding: 0 6px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; color: inherit !important; font-size: 16px !important; font-weight: 500 !important; outline: 0 !important; box-shadow: none !important; }
+html body [data-ll-query-field] > input::-webkit-search-cancel-button { display: none; }
+html body [data-ll-query-field] > input::placeholder { color: #777 !important; }
+html body [data-ll-query-field][data-theme="dark"] > input::placeholder { color: #a0a0a0 !important; }
+html body [data-ll-query-field] > .ll-search-field-icon { width: 20px; height: 20px; flex: 0 0 20px; margin: 0 8px 0 13px; opacity: .6; }
+html body [data-ll-query-field] > button[data-ll-search-clear] { appearance: none !important; display: grid !important; place-items: center; width: 40px !important; min-width: 40px !important; height: 44px !important; min-height: 44px !important; border: 0 !important; background: transparent !important; color: inherit !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; opacity: .66; }
+html body [data-ll-query-field] > button[data-ll-search-clear]:hover { opacity: 1; }
+html body [data-ll-location-field] { min-width: 0; }
+html body [data-ll-location-field] > input { font-size: 16px !important; }
+html body [data-ll-location-field] > input:focus { border-color: #dda600 !important; box-shadow: 0 0 0 2px rgba(246,184,0,.12) !important; }

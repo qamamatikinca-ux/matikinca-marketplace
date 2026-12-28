@@ -1,5 +1,6 @@
 "use client";
 
+import SearchPopup from "@/components/SearchPopup";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   SOUTH_AFRICAN_PROVINCES,
@@ -70,7 +71,6 @@ export default function SouthAfricaLocationInput({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [remoteSearch, setRemoteSearch] = useState<RemoteSearch | null>(null);
   const [retry, setRetry] = useState(0);
-  const [layout, setLayout] = useState({ above: false, maxHeight: 250 });
   const remoteRequest = useRef<AbortController | null>(null);
 
   const localSuggestions = useMemo(() => locationInputSuggestions(value, {
@@ -141,7 +141,7 @@ export default function SouthAfricaLocationInput({
   useEffect(() => {
     if (!open || disabled) return;
     const close = (event: PointerEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) {
+      if (!wrapperRef.current?.contains(event.target as Node) && !panelRef.current?.contains(event.target as Node)) {
         remoteRequest.current?.abort();
         setOpen(false);
         setActiveIndex(-1);
@@ -149,41 +149,6 @@ export default function SouthAfricaLocationInput({
     };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
-  }, [disabled, open]);
-
-  // Match the visible viewport rather than the page height on iOS/Android.
-  // Fit the list above or below the focused input without moving other controls.
-  useEffect(() => {
-    if (!open || disabled) return;
-    let frame = 0;
-    const measure = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        const rect = inputRef.current?.getBoundingClientRect();
-        if (!rect) return;
-        const viewport = window.visualViewport;
-        const top = viewport?.offsetTop ?? 0;
-        const bottom = top + (viewport?.height ?? window.innerHeight);
-        const below = bottom - rect.bottom - 14;
-        const above = rect.top - top - 14;
-        const preferAbove = below < 178 && above > below;
-        const maxHeight = Math.max(84, Math.min(260, Math.floor(preferAbove ? above : below)));
-        setLayout(current => current.above === preferAbove && current.maxHeight === maxHeight
-          ? current : { above: preferAbove, maxHeight });
-      });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    window.visualViewport?.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("scroll", measure);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-      window.visualViewport?.removeEventListener("resize", measure);
-      window.visualViewport?.removeEventListener("scroll", measure);
-    };
   }, [disabled, open]);
 
   useEffect(() => {
@@ -207,9 +172,9 @@ export default function SouthAfricaLocationInput({
   }
 
   return (
-    <div ref={wrapperRef} className={`relative min-w-0 ${open && !disabled ? "z-[121]" : ""}`}
+    <div ref={wrapperRef} data-ll-location-field className="relative min-w-0"
       onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) closeMenu();
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node) && !panelRef.current?.contains(event.relatedTarget as Node)) closeMenu();
       }}>
       <input
         ref={inputRef}
@@ -232,7 +197,7 @@ export default function SouthAfricaLocationInput({
         aria-controls={open && !disabled ? listId : undefined}
         aria-activedescendant={open && activeIndex >= 0 && suggestions[activeIndex] ? `${inputId}-option-${activeIndex}` : undefined}
         placeholder={placeholder}
-        className={`relative z-[121] ${className}`}
+        className={className}
         onFocus={() => {
           onInputFocus?.();
           setOpen(true);
@@ -274,13 +239,7 @@ export default function SouthAfricaLocationInput({
       />
 
       {open && !disabled ? (
-        <div
-          ref={panelRef}
-          style={{ maxHeight: layout.maxHeight }}
-          className={`absolute left-0 right-0 ${layout.above ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"} z-[130] overscroll-contain overflow-y-auto rounded-[14px] border p-1.5 shadow-[0_10px_28px_rgba(0,0,0,.20)] ${
-            darkMode ? "border-white/15 bg-[#171717] text-white" : "border-black/10 bg-white text-black"
-          }`}
-        >
+        <SearchPopup anchorRef={inputRef} panelRef={panelRef} darkMode={darkMode} kind="location">
           <div id={listId} role="listbox" aria-busy={isSearching}>
             {suggestions.map((location, index) => (
               <button
@@ -293,28 +252,24 @@ export default function SouthAfricaLocationInput({
                 aria-selected={index === activeIndex}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(location)}
-                className={`flex min-h-[47px] w-full flex-col justify-center rounded-[9px] px-3 py-1.5 text-left transition-colors ${
-                  index === activeIndex
-                    ? darkMode ? "bg-[#f6b800]/20 text-[#f6b800]" : "bg-[#f6b800]/18 text-black"
-                    : darkMode ? "hover:bg-white/[.08] active:bg-[#f6b800]/20" : "hover:bg-black/[.04] active:bg-[#f6b800]/18"
-                }`}
+                data-ll-search-option
               >
-                <span className="max-w-full break-words text-sm font-semibold leading-tight">{location.name}</span>
-                {location.kind === "place" ? (
-                  <span className="mt-0.5 text-xs font-medium leading-tight opacity-60">{location.province}</span>
-                ) : location.kind === "province" ? (
-                  <span className="mt-0.5 text-xs font-medium leading-tight opacity-60">Province</span>
-                ) : null}
+                <svg className="ll-search-option-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <span className="ll-search-option-copy">
+                  <span className="ll-search-option-label">{location.name}</span>
+                  {location.kind === "place" ? <span className="ll-search-option-meta">{location.province}</span> :
+                    location.kind === "province" ? <span className="ll-search-option-meta">Province</span> : null}
+                </span>
               </button>
             ))}
           </div>
           {isSearching ? (
-            <div role="status" className="flex items-center gap-2 px-3 py-2 text-xs font-medium opacity-70">
+            <div role="status" className="ll-search-popup-status flex items-center gap-2">
               <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current/20 border-t-[#f6b800]" />
               Searching South African places…
             </div>
           ) : !suggestions.length ? (
-            <p role="status" className="px-3 py-2 text-xs font-medium leading-relaxed opacity-70">
+            <p role="status" className="ll-search-popup-status">
               {remote?.status === "unavailable"
                 ? "Location search is temporarily unavailable. Try again or enter the location."
                 : query.length < 3 ? "Type at least 3 letters to search." : "No matching place. Try another spelling or add the province."}
@@ -325,11 +280,11 @@ export default function SouthAfricaLocationInput({
               className="mx-2 mb-1 rounded-lg px-2 py-1.5 text-xs font-semibold underline underline-offset-2">Try again</button>
           ) : null}
           {showRemote ? (
-            <p className="border-t border-current/10 px-3 pt-1.5 pb-1 text-[10px] font-normal leading-tight opacity-65">
+            <p className="ll-search-popup-credit">
               Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
             </p>
           ) : null}
-        </div>
+        </SearchPopup>
       ) : null}
     </div>
   );

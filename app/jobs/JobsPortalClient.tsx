@@ -25,6 +25,8 @@ import SiteMenu from "@/components/SiteMenu";
 import LoadLinkLoading from "@/components/LoadLinkLoading";
 import RecentActivityPanel from "@/components/RecentActivityPanel";
 import { VerifiedBadge } from "@/components/MarketplaceDiscovery";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
+import { parseMarketplaceQuery } from "@/lib/loadlinkSearch";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import { formatListingRate } from "@/lib/formatCurrency";
@@ -35,8 +37,8 @@ import LoadLinkThemeToggle from "@/components/LoadLinkThemeToggle";
 import VehicleFullDetails from "@/components/VehicleFullDetails";
 import { isAuthenticatedUser } from "@/lib/auth";
 import { recordUserActivity, syncAccountState } from "@/lib/accountState";
-import { detectIntent, detectRegion, flexibleMatch, normaliseSearch, searchTokens } from "@/lib/smartSearch";
-import { matchesSouthAfricanLocation, SOUTH_AFRICA_LOCATIONS } from "@/lib/southAfricaLocations";
+import { detectIntent, flexibleMatch } from "@/lib/smartSearch";
+import { matchesSouthAfricanLocation, extractSearchLocation } from "@/lib/southAfricaLocations";
 
 type VehicleGroup = "Catering / Event" | "Trucks / Trailers" | "Farming / Mining";
 type QuickCategory = "truck" | "event-catering" | "logistics" | "mining-farming" | "";
@@ -426,11 +428,11 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
     const requestedCity = params.get("city") || "";
     if (homeSearch) {
       const lower = homeSearch.toLowerCase();
-      const cityMatch = SOUTH_AFRICA_LOCATIONS.find((item) => item.kind === "place" && [item.name, ...item.aliases].some((name) => lower.includes(name.toLowerCase())));
+      const cityMatch = extractSearchLocation(homeSearch).location;
       const inferredIntent = detectIntent(homeSearch);
       setKeyword(homeSearch);
       if (requestedCity) setCity(requestedCity);
-      else if (cityMatch) setCity(cityMatch.name);
+      else if (cityMatch) setCity(cityMatch);
       if (!portal && (inferredIntent === "job" || inferredIntent === "contract" || inferredIntent === "asset")) setPortalFilter(inferredIntent);
       if (lower.includes("truck") || lower.includes("superlink") || lower.includes("tipper") || lower.includes("flat deck") || lower.includes("lowbed") || lower.includes("tautliner") || lower.includes("bakkie")) setGroup("Trucks / Trailers");
       if (lower.includes("mining") || lower.includes("farming")) setGroup("Farming / Mining");
@@ -484,18 +486,14 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const allJobs = useMemo(() => sharedJobs, [sharedJobs]);
 
   function filterJobs(keyword:string,city:string,group:string,quickCategory:QuickCategory,sortMode:JobSortMode,vehicleFilter:string) {
-    const region = detectRegion(keyword);
-    const regionWords = new Set(region ? searchTokens(region[0]) : []);
-    const intent = detectIntent(keyword);
-    const intentWords = new Set(["job", "jobs", "work", "opportunity", "opportunities", "contract", "contracts", "tender", "truck", "trucks", "vehicle", "vehicles"]);
-    const meaningfulTokens = searchTokens(keyword).filter((token) => !regionWords.has(token) && !intentWords.has(token));
-    const meaningfulQuery = meaningfulTokens.join(" ");
+    const parsed = parseMarketplaceQuery(keyword,city,portalFilter||"job");
+    const meaningfulQuery=parsed.tokens.join(" ");
+    const intent=detectIntent(keyword);
 
     const filtered = allJobs.filter((job) => {
       const searchable = `${job.title} ${job.city} ${job.group} ${job.vehicleNeeded || ""} ${job.rate} ${job.postedBy} ${job.description} ${job.packageType || "standard"} ${job.sponsored ? "premium sponsored pro" : "standard"} ${job.verified ? "verified" : ""}`;
       const keywordMatch = !meaningfulQuery || flexibleMatch(searchable, meaningfulQuery);
-      const selectedCityMatch = matchesSouthAfricanLocation(job.city, city);
-      const regionMatch = !region || matchesSouthAfricanLocation(job.city,region[0]);
+      const selectedCityMatch = matchesSouthAfricanLocation(job.city, parsed.location);
       const groupMatch = !group || job.group === group;
       const categoryMatch = !quickCategory || (
         quickCategory === "truck" ? /truck|trailer|tipper|superlink|lowbed|tautliner|bakkie|mobile unit/i.test(searchable) :
@@ -506,7 +504,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
       // An explicit Jobs/Contracts tab always wins over query wording such as "truck".
       const inferredPortalMatch = Boolean(portalFilter) || !intent || intent === "driver" || intent === "dealer" || intent === "asset" || job.listingType === intent;
       const explicitPortalMatch = !portalFilter || job.listingType === portalFilter;
-      return (!vehicleFilter||flexibleMatch(`${job.vehicleNeeded||""} ${job.title} ${job.description}`,vehicleFilter)) && keywordMatch && selectedCityMatch && regionMatch && groupMatch && categoryMatch && inferredPortalMatch && explicitPortalMatch;
+      return (!vehicleFilter||flexibleMatch(`${job.vehicleNeeded||""} ${job.title} ${job.description}`,vehicleFilter)) && keywordMatch && selectedCityMatch && groupMatch && categoryMatch && inferredPortalMatch && explicitPortalMatch;
     });
 
     return [...filtered].sort((a, b) => {
@@ -636,17 +634,9 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
             <div className="grid gap-3 md:grid-cols-2">
               <label className="block min-w-0">
                 <span className={`mb-2 block text-[10px] font-black uppercase tracking-[.15em] ${darkMode ? "text-white/70" : "text-[#70716f]"}`}>Job or truck type</span>
-                <input
-                  list="loadlink-job-search-terms"
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") searchJobs(); }}
-                  placeholder="Side tipper, delivery, mining..."
-                  className="h-12 w-full min-w-0 rounded-xl border border-[#dedede] bg-white px-4 text-base font-semibold text-[#171717] outline-none placeholder:text-[#929292] focus:border-[#f6b800]"
-                />
-                <datalist id="loadlink-job-search-terms">
-                  {jobSearchTerms.map((item) => <option key={item} value={item} />)}
-                </datalist>
+                <MarketplaceSearchInput value={keyword} onChange={setKeyword} onSubmit={searchJobs}
+                  scope={portalFilter||"job"} darkMode={darkMode} placeholder="Side tipper, delivery, mining..." ariaLabel="Job or truck type"
+                  extraTerms={jobSearchTerms} location={city} />
               </label>
 
               <label className="relative block min-w-0">
@@ -677,6 +667,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 
             <button
               type="button"
+              data-ll-primary-search
               onClick={searchJobs}
               className="mt-4 min-h-12 w-full rounded-xl border border-[#f6b800] bg-[#f6b800] px-7 text-sm font-black uppercase tracking-wide text-black transition active:scale-[.99]"
             >

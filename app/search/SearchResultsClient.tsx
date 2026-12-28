@@ -4,9 +4,9 @@ import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import {findProviders} from "@/lib/serviceDirectory";
 import {serviceSearchItem,type ServiceProvider} from "@/lib/serviceProviders";
-import SmartSearchIcon from "@/components/SmartSearchIcon";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
 import { readSearchInterests, rememberSearchInterest } from "@/lib/searchInterests";
-import { searchTokens } from "@/lib/smartSearch";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
@@ -26,6 +26,8 @@ import {
   dealerToSearchResult,
   driverToSearchResult,
   filterAndRankResults,
+  parseMarketplaceQuery,
+  isSiteNavigationSearch,
   inferSearchScope,
   isCurrentListing,
   listingScope,
@@ -89,7 +91,6 @@ export default function SearchResultsClient() {
   const [providers,setProviders]=useState<ServiceProvider[]>([]);
   const [dealers, setDealers] = useState<DealerSearchRow[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [smartInfoOpen, setSmartInfoOpen] = useState(false);
   const [interests, setInterests] = useState<string[]>([]);
   const [interpretation, setInterpretation] = useState<{source:"ai"|"local";query:string;scope:SearchScope;location:string;summary:string}|null>(null);
   const [interpreting, setInterpreting] = useState(false);
@@ -120,6 +121,7 @@ export default function SearchResultsClient() {
 
   useEffect(() => {
     let active = true;
+    const parsed = parseMarketplaceQuery(query,location,scope);
     const wantListings = ["all", "job", "contract", "asset"].includes(scope);
     const wantDrivers = scope === "all" || scope === "driver";
     const wantServices = scope==="all"||scope==="service";
@@ -163,7 +165,7 @@ export default function SearchResultsClient() {
 
     if(wantVacancies){void cachedPublicSearch("driver-vacancies:"+scope,async()=>{if(!isSupabaseConfigured)return [] as DriverVacancySearchRow[];let request=supabase.from("driver_vacancies").select("id,listing_term,title,company_name,city,province,employment_type,licence_code,requires_prdp,vehicle_type,pay_terms,description").eq("status","open");if(scope==="job"||scope==="contract")request=request.eq("listing_term",scope);const {data,error}=await request.order("created_at",{ascending:false}).limit(200);if(error)throw error;return (data||[]) as DriverVacancySearchRow[];}).then(data=>{if(active)setVacancies(data);}).catch(failed).finally(done);}
     if (wantDrivers) {
-      const search = searchTokens(query).filter(word => word !== "driver" && word !== "drivers").join(" ");
+      const search = scope==="driver" ? parseMarketplaceQuery(query,location,"driver").tokens.join(" ") : "";
       const params = new URLSearchParams({ limit: "50", offset: "0" });
       if (search) params.set("search", search);
       const cacheKey = `drivers:${search.toLowerCase()}`;
@@ -179,11 +181,11 @@ export default function SearchResultsClient() {
     }
 
     if (wantServices) {
-      void findProviders({query,location,limit:100})
+      void findProviders({query:scope==="service"?parsed.terms:"",location:parsed.location,limit:100})
         .then(data=>{if(active)setProviders(data)}).catch(failed).finally(done);
     }
     if (wantDealers) {
-      const dealerTerm = scope === "dealer" ? searchTokens(query).filter(word => !["dealer","dealers","dealership","dealerships"].includes(word)).join(" ").replace(/[%(),]/g, "").slice(0,100) : "";
+      const dealerTerm = scope === "dealer" ? parsed.tokens.join(" ").replace(/[%(),]/g, "").slice(0,100) : "";
       const cacheKey = `dealers:${dealerTerm.toLowerCase()}`;
       void cachedPublicSearch(cacheKey, async () => {
         if (!isSupabaseConfigured) return [] as DealerSearchRow[];
@@ -208,23 +210,19 @@ export default function SearchResultsClient() {
 
   const activeQuery = input;
   const activeLocation = place;
-  const includeSitePages = useMemo(
-    () => scope === "all" && /\b(help|support|settings|packages|messages|notifications|verify|verification|account|profile)\b/i.test(activeQuery),
-    [activeQuery, scope],
-  );
-
+  const includeSitePages = scope==="page" || (scope==="all" && isSiteNavigationSearch(activeQuery));
+  const inventory = useMemo<SearchResult[]>(()=>[...listings.map(listingToSearchResult),...drivers.map(driverToSearchResult),...vacancies.map(driverVacancyToSearchResult),
+    ...dealers.map(dealerToSearchResult),...providers.map(serviceSearchItem),...(includeSitePages?loadLinkSitePages:[])],
+    [listings,drivers,vacancies,dealers,providers,includeSitePages]);
   const results = useMemo<SearchResult[]>(() => {
-    const inventory=[...listings.map(listingToSearchResult),...drivers.map(driverToSearchResult),...vacancies.map(driverVacancyToSearchResult),
-      ...dealers.map(dealerToSearchResult),...providers.map(serviceSearchItem),...(includeSitePages?loadLinkSitePages:[])];
     const original=filterAndRankResults(inventory,scope,activeQuery,activeLocation);
-    if(interpretation?.source!=="ai" || activeQuery !== query || activeLocation !== location)return original;
-    const enhanced=filterAndRankResults(inventory,scope==="all"?interpretation.scope:scope,
-      interpretation.query,activeLocation||interpretation.location);
-    // Keep exact matches rather than silently discarding them because AI rephrased a search.
-    if(!enhanced.length)return original;
-    const seen=new Set(enhanced.map(item=>item.id));
-    return [...enhanced,...original.filter(item=>!seen.has(item.id))];
-  },[providers,dealers,drivers,vacancies,includeSitePages,listings,activeLocation,activeQuery,location,query,scope,interpretation]);
+    if(interpretation?.source!=="ai" || activeQuery!==query || activeLocation!==location)return original;
+    const ranked=filterAndRankResults(original,scope,interpretation.query,activeLocation||interpretation.location);
+    // AI may reorder existing valid matches, but never add a listing that fails
+    // the original request's locality, category, price or other requirements.
+    const seen=new Set(ranked.map(item=>item.id));
+    return [...ranked,...original.filter(item=>!seen.has(item.id))];
+  },[inventory,activeQuery,activeLocation,scope,query,location,interpretation]);
 
   // The global Vehicles tab filters actual published listings, never AI-generated matches.
   const filteredResults = useMemo(() => {
@@ -283,11 +281,12 @@ export default function SearchResultsClient() {
     [],
   );
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function submitSearch() {
     rememberSearchInterest(input);
     router.push(searchResultsRoute(scope, input, place));
   }
+
+  function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); submitSearch(); }
 
   function chooseScope(nextScope: SearchScope) {
     router.push(searchResultsRoute(nextScope, input, place));
@@ -345,29 +344,9 @@ export default function SearchResultsClient() {
           </div>
 
           <form onSubmit={submit} className={`mt-3 rounded-[16px] border p-3 sm:p-4 ${surface}`}>
-            <div className={`grid h-[52px] grid-cols-[44px_minmax(0,1fr)_44px] items-center overflow-hidden rounded-[13px] border ${darkMode ? "border-white/10 bg-[#171717]" : "border-black/10 bg-[#fafafa]"}`}>
-              <span className={`flex h-full items-center justify-center ${darkMode ? "text-[#f6b800]" : "text-black/45"}`}><SearchIcon /></span>
-              <label htmlFor="loadlink-results-search" className="sr-only">Search LoadLink</label>
-              <input
-                id="loadlink-results-search"
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                placeholder={placeholderForScope(scope)}
-                autoComplete="off"
-                className={`h-full min-w-0 border-0 bg-transparent px-1 pr-3 text-[15px] font-medium outline-none ${darkMode ? "text-white placeholder:text-white/38" : "text-black placeholder:text-black/38"}`}
-              />
-              <button type="button" aria-label="About LoadLink Smart Search" aria-expanded={smartInfoOpen}
-                onClick={() => setSmartInfoOpen(value => !value)}
-                className="flex h-full items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f6b800]">
-                <SmartSearchIcon />
-              </button>
-            </div>
-            {smartInfoOpen ? (
-              <div role="note" className={`mt-2 rounded-xl border px-4 py-3 ${darkMode ? "border-white/15 bg-[#161719] text-white" : "border-black/10 bg-[#f8f8f8] text-black"}`}>
-                <strong className="text-sm font-semibold">Smart Search</strong>
-                <p className={`mt-1 text-xs leading-5 ${muted}`}>LoadLink uses AI to interpret natural-language searches when available and matches them to real published listings. No generated or fictional search results.</p>
-              </div>
-            ) : null}
+            <MarketplaceSearchInput id="loadlink-results-search" value={input} onChange={setInput} onSubmit={submitSearch}
+              scope={scope} darkMode={darkMode} placeholder={placeholderForScope(scope)} inventory={inventory} location={place}
+              onOpenResult={href=>router.push(href)} />
 
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <button
@@ -423,7 +402,7 @@ export default function SearchResultsClient() {
           <div>
             <h2 className="text-xl font-black tracking-[-.03em] sm:text-2xl">{scopeLabel(scope)} results</h2>
             <p className={`mt-1 text-[12px] font-semibold ${muted}`}>{resultCountLabel}</p>
-            {interpretation?.source==="ai"?<p role="status" className={`mt-2 text-[11px] font-semibold ${darkMode?"text-[#f6b800]":"text-[#8f6600]"}`}>AI search · {interpretation.summary} · Published listings only</p>:interpreting?<p className={`mt-2 text-[11px] ${muted}`}>Interpreting your search…</p>:null}
+            {interpretation?.source==="ai"?<p role="status" className={`mt-2 text-[11px] font-semibold ${darkMode?"text-[#f6b800]":"text-[#8f6600]"}`}>Smart search · Published listings only</p>:interpreting?<p className={`mt-2 text-[11px] ${muted}`}>Interpreting your search…</p>:null}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {scope==="service"||(scope==="all"&&inferSearchScope(activeQuery)==="service")?<Link href={routeForScope("service",activeQuery,activeLocation)} className="flex min-h-11 items-center rounded-full bg-[#f6b800] px-4 text-sm font-bold text-black">Service directory</Link>:null}

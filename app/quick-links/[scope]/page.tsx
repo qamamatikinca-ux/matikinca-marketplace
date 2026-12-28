@@ -6,6 +6,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { CONTRACT_TYPES, type ContractType } from "@/lib/contractTypes";
@@ -160,17 +161,15 @@ export default function QuickLinkPicturePage() {
                   ? "border-[#f6b800] bg-[#f6b800] text-black"
                   : darkMode ? "border-white/15 bg-[#151615] text-white/85" : "border-black/10 bg-white text-black/75"}`}
               >
-                {item.value === "asset" && !darkMode ? "Bakkies" : item.label}
+                {item.label}
               </button>
             ))}
           </div>
         </nav>
 
         <form onSubmit={submit} className={`mt-4 overflow-visible rounded-[20px] border p-3 shadow-[0_18px_50px_rgba(0,0,0,.08)] ${darkMode ? "border-white/12 bg-[#0d0d0d]" : "border-black/10 bg-white"}`}>
-          <label className="block">
-            <span className="sr-only">Search {config.label}</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={config.placeholder} autoComplete="off" className={`h-14 w-full rounded-[15px] border px-4 text-base font-semibold outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/10 bg-[#171717] text-white placeholder:text-white/35" : "border-black/10 bg-[#fafafa] text-black placeholder:text-black/38"}`} />
-          </label>
+          <MarketplaceSearchInput value={query} onChange={setQuery} onSubmit={()=>router.push(searchHref)} scope={scope}
+            darkMode={darkMode} placeholder={config.placeholder} ariaLabel={`Search ${config.label}`} location={location} />
           <div className="mt-2">
             <SouthAfricaLocationInput id="loadlink-quick-link-location" value={location} onChange={setLocation} darkMode={darkMode} placeholder="City, town or province" ariaLabel={`${config.label} location`} className={`h-14 w-full rounded-[15px] border px-4 text-base font-semibold outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/10 bg-[#171717] text-white placeholder:text-white/35" : "border-black/10 bg-[#fafafa] text-black placeholder:text-black/38"}`} />
           </div>

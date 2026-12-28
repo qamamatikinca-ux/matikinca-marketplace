@@ -205,6 +205,7 @@ export function matchesSouthAfricanLocation(candidate: string | null | undefined
   if (selectedLocation?.kind === "country") return true;
 
   const candidateText = String(candidate || "").trim();
+  if (!candidateText) return false;
   const candidateLocation = resolveSouthAfricanLocation(candidateText);
 
   if (selectedLocation?.kind === "province") {
@@ -213,10 +214,13 @@ export function matchesSouthAfricanLocation(candidate: string | null | undefined
 
   if (selectedLocation?.kind === "place") {
     if (candidateLocation) return candidateLocation.name === selectedLocation.name;
-    return selectedLocation.searchText.includes(normalise(candidateText)) || normalise(candidateText).includes(normalise(selectedLocation.name));
+    return [selectedLocation.name, ...selectedLocation.aliases].some(name => {
+      const clean = normalise(name);
+      return clean && (` ${normalise(candidateText)} `).includes(` ${clean} `);
+    });
   }
 
-  return normalise(candidateText).includes(normalise(selectedText));
+  return (` ${normalise(candidateText)} `).includes(` ${normalise(selectedText)} `);
 }
 
 // Input-specific ranking keeps the broader marketplace matching contract intact.
@@ -237,15 +241,18 @@ export function locationInputSuggestions(query: string, options: {
 } = {}) {
   const { placesOnly, allowAllSouthAfrica = true, provinceFilter } = options;
   const clean = normalise(query);
-  const rows = (!clean && provinceFilter
-    ? SOUTH_AFRICA_LOCATIONS
+  const preferred = ["Johannesburg", "Pretoria", "Cape Town", "Durban"];
+  const rows = (!clean
+    ? provinceFilter
+      ? SOUTH_AFRICA_LOCATIONS
+      : [ALL_SOUTH_AFRICA_LOCATION, ...preferred.map(name => resolveSouthAfricanLocation(name)).filter((row): row is SouthAfricanLocation => Boolean(row)), ...PROVINCE_LOCATIONS]
     : searchSouthAfricanLocations(query, SOUTH_AFRICA_LOCATIONS.length))
     .filter(row => (!placesOnly || row.kind === "place") &&
       (allowAllSouthAfrica || row.kind !== "country") &&
       (!provinceFilter || row.province === provinceFilter));
   // The province name may be used as part of a locality query, but province-only
   // token matches should not hide a more precise remote place.
-  return rows.slice(0, 8);
+  return rows.slice(0, clean ? 8 : 14);
 }
 
 export function mergeLocationSuggestions(local: SouthAfricanLocation[], remote: SouthAfricanLocation[]) {
@@ -275,4 +282,25 @@ export function resolveSelectedSouthAfricanPlace(
       selected.name.trim().length >= 3 && selected.name.length <= 80 &&
       /^[\p{L}\p{M}][\p{L}\p{M} .,'’\-]*$/u.test(selected.name)) return selected;
   return null;
+}
+
+const queryLocationAliases = SOUTH_AFRICA_LOCATIONS.filter(row => row.kind !== "country")
+  .flatMap(row => [row.name, ...row.aliases].map(alias => ({alias: normalise(alias), row})))
+  .filter(({alias}) => alias.length >= 3)
+  .sort((a,b) => b.alias.length - a.alias.length);
+
+export function extractSearchLocation(query: string) {
+  const clean = normalise(query);
+  if (!clean || /\bfrom\b.+\bto\b/.test(clean)) return { location: "", query };
+  for (const {alias, row} of queryLocationAliases) {
+    if (clean === alias) return { location: row.name, query: "" };
+    const suffix = " " + alias;
+    if (clean.endsWith(suffix)) {
+      const prefix = clean.slice(0,-suffix.length).replace(/\b(in|near|around|within|at)\s*$/, "").trim();
+      return { location: row.name, query: prefix };
+    }
+    const marked = new RegExp(`\\b(in|near|around|within|at) ${alias}\\b`);
+    if (marked.test(clean)) return {location:row.name, query:clean.replace(marked," ").replace(/\s+/g," ").trim()};
+  }
+  return {location:"",query};
 }

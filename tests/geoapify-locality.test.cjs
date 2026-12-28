@@ -140,7 +140,8 @@ test("known towns and aliases remain local with controlled automatic extended se
   assert.match(ui, /recentResults/);
   assert.match(ui, /controller\.signal/);
   assert.match(ui, /mergeLocationSuggestions/);
-  assert.match(ui, /visualViewport/);
+  assert.match(ui, /SearchPopup/);
+  assert.match(fs.readFileSync("components/SearchPopup.tsx", "utf8"), /visualViewport/);
   assert.match(ui, /Powered by/);
   assert.doesNotMatch(ui, /GEOAPIFY_API_KEY|navigator\.geolocation|api\.geoapify\.com/);
 });

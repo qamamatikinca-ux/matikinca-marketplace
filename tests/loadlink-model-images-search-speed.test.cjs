@@ -39,10 +39,12 @@ test("quick search category switch is local, preloads heroes and avoids page nav
 
 test("home search suggestions remain compact and accessible", () => {
   const search = read("components/MarketplaceDiscovery.tsx");
-  assert.match(search, /slice\(0,\s*4\)/);
-  assert.match(search, /results\.slice\(0,\s*6\)/);
-  assert.match(search, /suggestedTerms\.map/);
-  assert.match(search, /suggestions\.map/);
-  assert.match(search, /data-loadlink-home-search-suggestions/);
-  assert.match(search, /max-h-\[280px\]/);
+  assert.match(search, /MarketplaceSearchInput/);
+  const field = read("components/MarketplaceSearchInput.tsx");
+  const popup = read("components/SearchPopup.tsx");
+  assert.match(field, /role="combobox"/);
+  assert.match(field, /suggestions\.map/);
+  assert.match(popup, /visualViewport/);
+  assert.match(popup, /Math\.min\(238, room\)/);
+  assert.match(read("lib/loadlinkSearch.ts"), /suggestions\.slice\(0,6\)/);
 });

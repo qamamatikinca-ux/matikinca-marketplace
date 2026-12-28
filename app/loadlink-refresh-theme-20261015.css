@@ -128,7 +128,7 @@ html[data-loadlink-theme] body main[data-loadlink-jobs-page="true"] [data-loadli
   line-height: 1.6 !important;
 }
 html[data-loadlink-theme="dark"] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] label > span { color: #c7ab68 !important; }
-html[data-loadlink-theme] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] :is(input,select) {
+html[data-loadlink-theme] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] :is(input,select):not([data-ll-query-field] input) {
   background: white !important;
   color: #171717 !important;
   height: 48px !important;
@@ -138,7 +138,7 @@ html[data-loadlink-theme] body main[data-loadlink-jobs-page="true"] [data-loadli
   border-radius: 12px !important;
   color-scheme: light;
 }
-html[data-loadlink-theme] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] button {
+html[data-loadlink-theme] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] > button[data-ll-primary-search] {
   height: 48px !important;
   min-height: 48px !important;
   border-radius: 12px !important;
@@ -188,7 +188,7 @@ html[data-loadlink-theme-fallback="true"] [data-loadlink-page-loading] * {
 }
 
 /* Match the dark-mode search fields across Jobs and Contracts without changing light mode. */
-html[data-loadlink-theme="dark"] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] :is(input,select),html[data-loadlink-theme="dark"] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] :is(input,select) {background:#303030!important;color:#fff!important;border:1px solid rgba(255,255,255,.15)!important; color-scheme:dark!important;}
+html[data-loadlink-theme="dark"] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] :is(input,select):not([data-ll-query-field] input),html[data-loadlink-theme="dark"] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] :is(input,select):not([data-ll-query-field] input) {background:#303030!important;color:#fff!important;border:1px solid rgba(255,255,255,.15)!important; color-scheme:dark!important;}
 html[data-loadlink-theme="dark"] body main[data-loadlink-jobs-page="true"] [data-loadlink-jobs-search-shell] input::placeholder,html[data-loadlink-theme="dark"] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] input::placeholder{color:rgba(255,255,255,.43)!important;}
 
 /* Canonical View Jobs sort control: one compact shape on every page. */
@@ -335,7 +335,7 @@ html[data-loadlink-theme] body main[data-loadlink-contracts-marketplace] [data-l
   line-height:1.6!important;
 }
 html[data-loadlink-theme="dark"] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] label > span { color:#9d9d9d!important; }
-html[data-loadlink-theme] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] :is(input,select) {
+html[data-loadlink-theme] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] :is(input,select):not([data-ll-query-field] input) {
   background:#fff!important;
   color:#171717!important;
   min-height:48px!important;
@@ -344,13 +344,13 @@ html[data-loadlink-theme] body main[data-loadlink-contracts-marketplace] [data-l
   border-radius:12px!important;
   color-scheme:light;
 }
-html[data-loadlink-theme="dark"] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] :is(input,select) {
+html[data-loadlink-theme="dark"] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] :is(input,select):not([data-ll-query-field] input) {
   background:#303030!important;
   color:#fff!important;
   border-color:rgba(255,255,255,.15)!important;
   color-scheme:dark!important;
 }
-html[data-loadlink-theme] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] button:not([aria-label]) {
+html[data-loadlink-theme] body main[data-loadlink-contracts-marketplace] [data-loadlink-contracts-search-shell] > button[data-ll-primary-search] {
   min-height:48px!important;
   border-radius:12px!important;
   background:#f6b800!important;

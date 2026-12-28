@@ -15,6 +15,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import LoadLinkPagination from "@/components/LoadLinkPagination";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
+import { parseMarketplaceQuery } from "@/lib/loadlinkSearch";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import RequireAuthLink from "@/components/RequireAuthLink";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
@@ -141,13 +143,14 @@ export default function ContractsPage() {
   const categories = useMemo(() => [...CONTRACT_TYPES, ...Array.from(new Set(rows.filter((row) => !contractTypeFromDescription(row.description)).map((row) => String(row.vehicle_group || "").trim()).filter(Boolean))).sort()], [rows]);
 
   function filterContracts(query:string,city:string,group:string,sortMode:SortMode,vehicleFilter:string) {
-    const q = normaliseSearch(query).split(/\s+/).filter(t=>!["all","work","jobs","job","contract","contracts","tender","tenders","opportunities","opportunity"].includes(t)).join(" ");
+    const parsed=parseMarketplaceQuery(query,city,"contract");
+    const q=parsed.tokens.join(" ");
     const next = rows.filter((row) => {
       const requested = vehicleNeeded(row);
       const searchable = `${row.title || ""} ${row.city || ""} ${row.vehicle_group || ""} ${requested} ${row.rate || ""} ${row.posted_by || ""} ${cleanDescription(row.description)}`;
       const type = contractTypeFromDescription(row.description);
       const groupMatches = group === ALL || normaliseSearch(type || row.vehicle_group || "") === normaliseSearch(group);
-      return (!vehicleFilter||flexibleMatch(requested+" "+row.title+" "+row.description,vehicleFilter)) && (!q || flexibleMatch(searchable, q)) && groupMatches && (!city.trim() || matchesSouthAfricanLocation(row.city || searchable, city));
+      return (!vehicleFilter||flexibleMatch(requested+" "+row.title+" "+row.description,vehicleFilter)) && (!q || flexibleMatch(searchable, q)) && groupMatches && matchesSouthAfricanLocation(row.city, parsed.location);
     });
     return next.sort((a, b) => {
       if (sortMode === "starting") return startTime(a) - startTime(b);
@@ -202,9 +205,8 @@ export default function ContractsPage() {
             <div className="grid gap-3 md:grid-cols-2">
               <label className="block min-w-0">
                 <span className={`mb-2 block text-[10px] font-black uppercase tracking-[.15em] ${darkMode ? "text-white/70" : "text-[#70716f]"}`}>Contract or scope</span>
-                <input type="search" inputMode="search" value={query} onChange={event => setQuery(event.target.value)}
-                  onKeyDown={event => { if (event.key === "Enter") searchContracts(); }}
-                  placeholder="Mining, transport, recurring delivery..." className={field} />
+                <MarketplaceSearchInput value={query} onChange={setQuery} onSubmit={searchContracts} scope="contract"
+                  darkMode={darkMode} placeholder="Mining, transport, recurring delivery..." ariaLabel="Contract or scope" location={city} />
               </label>
               <label className="relative block min-w-0">
                 <span className={`mb-2 block text-[10px] font-black uppercase tracking-[.15em] ${darkMode ? "text-white/70" : "text-[#70716f]"}`}>Location</span>
@@ -221,7 +223,7 @@ export default function ContractsPage() {
                 </select>
               </label>
             </div>
-            <button type="button" onClick={searchContracts}
+            <button type="button" data-ll-primary-search onClick={searchContracts}
               className="mt-4 min-h-12 w-full rounded-xl border border-[#f6b800] bg-[#f6b800] px-7 text-sm font-black uppercase tracking-wide text-black transition active:scale-[.99]">Search contracts</button>
             {hasFilters ? <button type="button" onClick={clearFilters}
               className={`mt-2 min-h-10 rounded-xl border px-4 text-xs font-semibold ${darkMode ? "border-white/15 text-white" : "border-black/15 text-black"}`}>Clear search</button> : null}

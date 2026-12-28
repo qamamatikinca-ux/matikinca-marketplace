@@ -1,5 +1,5 @@
 import { flexibleMatch, normaliseSearch, searchTokens, tokenMatches } from "@/lib/smartSearch";
-import { locationSearchTerms, matchesSouthAfricanLocation } from "@/lib/southAfricaLocations";
+import { extractSearchLocation, locationSearchTerms, matchesSouthAfricanLocation } from "@/lib/southAfricaLocations";
 
 export type SearchScope = "all" | "job" | "contract" | "asset" | "driver" | "dealer" | "service" | "page";
 
@@ -19,7 +19,7 @@ export type ListingSearchRow = {
 };
 
 export type DriverVacancySearchRow={id:string;listing_term:string;title:string;company_name:string;city:string;province:string;employment_type:string;licence_code:string;requires_prdp:boolean;vehicle_type:string;pay_terms:string;description:string};
-export function driverVacancyToSearchResult(v:DriverVacancySearchRow):SearchResult{const scope=v.listing_term==="contract"?"contract":"job";const aliases=v.licence_code==="EC"?"Code 14":v.licence_code==="C"||v.licence_code==="C1"?"Code 10":"";return {id:`driver-vacancy-${v.id}`,label:v.title,meta:[v.company_name,v.city,v.province,v.pay_terms].filter(Boolean).join(" · "),href:`/jobs/driver/${v.id}`,searchable:`driver vacancy ${v.title} ${v.company_name} ${v.city} ${v.province} ${v.employment_type} ${v.licence_code} ${aliases} ${v.requires_prdp?"PrDP":""} ${v.vehicle_type} ${v.description}`,scope,priority:125,location:v.city||v.province};}
+export function driverVacancyToSearchResult(v:DriverVacancySearchRow):SearchResult{const scope=v.listing_term==="contract"?"contract":"job";const aliases=v.licence_code==="EC"?"Code 14":v.licence_code==="C"||v.licence_code==="C1"?"Code 10":"";return {id:`driver-vacancy-${v.id}`,label:v.title,meta:[v.company_name,v.city,v.province,v.pay_terms].filter(Boolean).join(" · "),href:`/jobs/driver/${v.id}`,searchable:`driver vacancy ${v.title} ${v.company_name} ${v.city} ${v.province} ${v.employment_type} ${v.licence_code} ${aliases} ${v.requires_prdp?"PrDP":""} ${v.vehicle_type} ${v.description}`,scope,priority:125,location:[v.city,v.province].filter(Boolean).join(", ")};}
 export type DriverSearchRow = { id: string; full_name?: string | null; headline?: string | null; city?: string | null; province?: string | null; licence_code?: string | null; vehicle_types?: string[] | null; years_experience?: number | null; availability?: string | null };
 export type DealerSearchRow = { id: string; slug?: string | null; name?: string | null; short_bio?: string | null; business_description?: string | null; physical_location?: string | null; province?: string | null; verification_status?: string | null; is_public?: boolean | null };
 export type SearchResult = { id: string; label: string; meta: string; href: string; searchable: string; scope: SearchScope; priority: number; location?: string; price?:number; year?:number; mileage?:number };
@@ -89,23 +89,23 @@ function equipmentAliases(query: string): string[] {
 }
 
 export function serviceIntent(query:string) {
-  const text=normaliseSearch(query);
+  const text=searchTokens(query).join(" ");
   return /\b(service providers?|services|repair[s]?|workshops?|mechanics?|tyres?|tires?|puncture|fuel suppliers?|diesel suppliers?|insurance|insurers?|tracking|telematics|warehouses?|warehousing|storage|tow|towing|roadside|driving schools?|driver training|driving lessons?)\b/.test(text);
 }
 
 export function inferSearchScope(query: string): SearchScope {
-  const clean = normaliseSearch(query);
+  const clean = searchTokens(query).join(" ");
   if (!clean) return "all";
   if (/\b(contracts?|tenders?|subcontracts?)\b/.test(clean)) return "contract";
-  if (/\b(jobs?|work|loads?|opportunities)\b/.test(clean)) return "job";
+  if (/\b(jobs?|work|loads?|opportunities|vacanc(?:y|ies))\b/.test(clean)) return "job";
   if (serviceIntent(clean)) return "service";
-  if (/\b(drivers?|owner drivers?|prdp|pdp)\b/.test(clean)) return "driver";
+  if (/\b(drivers?|owner drivers?|prdp|pdp|ec|ec1|c1)\b/.test(clean)) return "driver";
   if (/\b(dealers?|dealerships?|showrooms?)\b/.test(clean)) return "dealer";
-  if (equipmentAliases(clean).length) return "asset";
+  if (equipmentAliases(clean).length || /\b(scania|volvo|mercedes|actros|isuzu|hino|faw|freightliner|daf|iveco|kenworth|man tgs|man tgx)\b/.test(clean)) return "asset";
 
   const scores: Record<Exclude<SearchScope, "all" | "page">, number> = { job: 0, contract: 0, asset: 0, driver: 0, dealer: 0, service: 0 };
   for (const [scope, terms] of Object.entries(INTENT_TERMS) as Array<[keyof typeof scores, Array<[string, number]>]>) {
-    for (const [term, weight] of terms) if (clean.includes(normaliseSearch(term))) scores[scope] += weight;
+    for (const [term, weight] of terms) if ((` ${normaliseSearch(query)} `).includes(` ${normaliseSearch(term)} `)) scores[scope] += weight;
   }
 
   if (/\bjobs?\b/.test(clean)) scores.job += 18;
@@ -143,7 +143,7 @@ export function isCurrentListing(item: ListingSearchRow) {
 
 export function listingToSearchResult(item: ListingSearchRow): SearchResult {
   const scope = listingScope(item);
-  const title = item.title || "LoadLink listing";
+  const title = (item.title || "").replace(/^\s*(?:Contract|Job|Vehicle|Listing)\s+Title\s*:\s*/i, "").trim() || "LoadLink listing";
   const city = item.city || "South Africa";
   const href = scope === "asset"
     ? `/vehicles/${encodeURIComponent(item.id)}`
@@ -153,11 +153,11 @@ export function listingToSearchResult(item: ListingSearchRow): SearchResult {
   return {
     id: `listing-${item.id}`,
     label: title,
-    meta: [scopeLabel(scope),city,item.brand,item.model,item.vehicle_year,item.rate].filter(Boolean).join(" · "),
+    meta: [scopeLabel(scope),city,item.brand,item.model,item.vehicle_year,typeof item.rate === "string" && !/^\s*[\d,.]+\s*$/.test(item.rate)?item.rate:null].filter(Boolean).join(" · "),
     price:item.price_amount??undefined,year:item.vehicle_year??undefined,mileage:item.odometer_km??undefined,
     href,
     searchable: `${title} ${locationSearchTerms(city)} ${item.vehicle_group || ""} ${item.rate || ""} ${item.posted_by || ""} ${item.description || ""} ${[item.province,item.vehicle_type,item.brand,item.model,item.vehicle_year,item.body_type,item.transmission,item.fuel_type,item.axle_configuration,item.odometer_km,item.gvm_kg,item.payload_kg,item.condition,item.load_type,item.required_equipment,item.rate_amount,item.rate_unit,item.route_start,item.route_end,item.recurrence_type,item.price_type].filter(v=>v!==null&&v!==undefined).join(" ")}`,
-    location: city,
+    location: [city,item.province].filter(Boolean).join(", "),
     scope,
     priority: 150,
   };
@@ -166,7 +166,7 @@ export function listingToSearchResult(item: ListingSearchRow): SearchResult {
 export function driverToSearchResult(driver: DriverSearchRow): SearchResult {
   const name = driver.full_name || "Approved LoadLink driver";
   const place = [driver.city, driver.province].filter(Boolean).join(", ") || "South Africa";
-  return { id: `driver-${driver.id}`, label: name, meta: `${place} · Licence ${driver.licence_code || "on request"}`, href: `/drivers?search=${encodeURIComponent(name)}`, searchable: `${name} ${driver.headline || ""} ${locationSearchTerms(driver.city || driver.province)} ${driver.city || ""} ${driver.province || ""} ${driver.licence_code || ""} ${driver.licence_code==="EC"?"Code 14":driver.licence_code==="C"||driver.licence_code==="C1"?"Code 10":driver.licence_code==="B"?"Code 8":""} ${(driver.vehicle_types || []).join(" ")} ${driver.years_experience || ""} ${driver.availability || ""}`, location: driver.city || driver.province || "", scope: "driver", priority: 148 };
+  return { id: `driver-${driver.id}`, label: name, meta: `${place} · Licence ${driver.licence_code || "on request"}`, href: `/drivers?search=${encodeURIComponent(name)}`, searchable: `${name} ${driver.headline || ""} ${locationSearchTerms(driver.city || driver.province)} ${driver.city || ""} ${driver.province || ""} ${driver.licence_code || ""} ${driver.licence_code==="EC"?"Code 14":driver.licence_code==="C"||driver.licence_code==="C1"?"Code 10":driver.licence_code==="B"?"Code 8":""} ${(driver.vehicle_types || []).join(" ")} ${driver.years_experience || ""} ${driver.availability || ""}`, location: [driver.city,driver.province].filter(Boolean).join(", "), scope: "driver", priority: 148 };
 }
 
 export function dealerToSearchResult(dealer: DealerSearchRow): SearchResult {
@@ -174,58 +174,147 @@ export function dealerToSearchResult(dealer: DealerSearchRow): SearchResult {
   return { id: `dealer-${dealer.id}`, label: name, meta: `${dealer.physical_location || dealer.province || "South Africa"} · Approved dealership`, href: dealer.slug ? `/dealership/${dealer.slug}` : "/dealer", searchable: `${name} ${dealer.short_bio || ""} ${dealer.business_description || ""} ${locationSearchTerms(dealer.physical_location || dealer.province)} ${dealer.physical_location || ""} ${dealer.province || ""} dealership dealer vehicles stock`, location: dealer.physical_location || dealer.province || "", scope: "dealer", priority: 146 };
 }
 
-export function scoreSearchResult(item: SearchResult, query: string, location = "") {
-  const priceCap=query.match(/(?:under|below|less than|max(?:imum)?|up to)\s*(?:R\s*)?([\d ,.]+)\s*(k|m|million|thousand)?\b/i);
-  if(item.scope==="asset"&&priceCap){const n=Number(priceCap[1].replace(/[ ,]/g,""));const mult=/^(m|million)$/i.test(priceCap[2]||"")?1e6:/^(k|thousand)$/i.test(priceCap[2]||"")?1000:1;if(Number.isFinite(n)&&(item.price===undefined||item.price>n*mult))return -1;}
-  if (location.trim() && item.scope !== "page" && !matchesSouthAfricanLocation(item.location || item.meta, location)) return -1;
-  const queryWithoutPrice=priceCap?query.replace(priceCap[0]," "):query;
-  const combined = normaliseSearch(queryWithoutPrice).replace(/\b(please|can you|could you|show me|find me|looking for|i need|i want|search for|near me|browse|available)\b/g, " ").replace(/\s+/g, " ").trim();
-  if (!combined) return item.priority + (location.trim() ? 18 : 0);
-  const tokens = searchTokens(combined);
-  const searchable = normaliseSearch(`${item.label} ${item.meta} ${item.searchable}`);
-  const inferred = inferSearchScope(query);
-  const meaningful = tokens.filter(token => !["job", "jobs", "work", "contract", "contracts", "vehicle", "vehicles", "driver", "drivers", "dealer", "dealership", "dealerships", "any", "me", "a", "an", "for", "the"].includes(token));
-  const matches = meaningful.filter(token => tokenMatches(searchable, token)).length;
-  if(meaningful.length===1&&meaningful[0].length<3){const prefix=meaningful[0];const words=normaliseSearch(item.label).split(/\s+/);return words.some(w=>w.startsWith(prefix))?item.priority+(normaliseSearch(item.label).startsWith(prefix)?100:30):-1;}
-  if(!meaningful.length&&inferred!=="all"&&item.scope!=="page"&&item.scope!==inferred)return -1;
-  const aliases = equipmentAliases(query);
-  const equipmentMatch = aliases.length > 0 && aliases.some(term => searchable.includes(term));
-  if (aliases.length && ["asset", "job", "contract"].includes(item.scope) && !equipmentMatch) return -1;
-  if (/\btrucks?\b/.test(combined) && item.scope === "asset" && /\btrailers?\b/.test(normaliseSearch(item.label)) && !/\btrucks?\b/.test(normaliseSearch(item.label))) return -1;
-  if (meaningful.length && !flexibleMatch(searchable, meaningful.join(" ")) && !equipmentMatch) return -1;
+const GENERIC_TERMS = new Set(["job","jobs","work","opportunity","opportunities","contract","contracts","tender","tenders","subcontract","subcontracts","vehicle","vehicles","listing","listings","available","browse","search","sale","buy","sell","find","show","looking"]);
+const SERVICE_TERMS = new Set(["service","services","provider","providers"]);
+const NAVIGATION_PATTERN = /\b(help|support|settings|packages|messages|notifications|verify|verification|account|profile|my posts|liked posts|post a job|post a contract|list a vehicle)\b/i;
 
-  let score = item.priority + matches * 22 + (equipmentMatch ? 95 : 0);
-  const cleanLabel = normaliseSearch(item.label);
-  if (cleanLabel === combined) score += 90;
-  else if (cleanLabel.startsWith(combined)) score += 48;
-  if (searchable.includes(combined)) score += 30;
-  if (location.trim() && item.scope !== "page") score += 20;
+export function isSiteNavigationSearch(query: string) {
+  return NAVIGATION_PATTERN.test(query);
+}
 
-  if (inferred !== "all") {
-    if (item.scope === inferred) score += 90;
-    else if (item.scope !== "page") score -= 100;
-    if (item.scope === "page" && searchable.includes(normaliseSearch(scopeLabel(inferred)))) score += 38;
+export function parseMarketplaceQuery(query: string, explicitLocation = "", selectedScope: SearchScope = "all") {
+  const raw = query.trim();
+  let terms = raw;
+  let maxPrice: number | undefined;
+  let maxMileage: number | undefined;
+  let minYear: number | undefined;
+  const mileage = terms.match(/\b(?:under|below|less than|max(?:imum)?|up to)\s*(\d[\d, ]*)\s*km\b/i);
+  if (mileage) {
+    const value = Number(mileage[1].replace(/[ ,]/g,""));
+    if (Number.isFinite(value)) maxMileage = value;
+    terms = terms.replace(mileage[0], " ");
   }
+  const year = terms.match(/\b(20\d{2}|19\d{2})\s*(?:or newer|and newer|onwards|or later)\b/i);
+  if (year) {
+    minYear = Number(year[1]);
+    terms = terms.replace(year[0], " ");
+  }
+  const price = terms.match(/\b(?:under|below|less than|max(?:imum)?|up to)\s*(R|ZAR)?\s*(\d[\d, ]*(?:\.\d+)?)\s*(million|thousand|k|m)?\b/i);
+  if (price && (price[1] || price[3] || selectedScope === "asset" || inferSearchScope(raw)==="asset")) {
+    const n=Number(price[2].replace(/[ ,]/g,""));
+    const mult=/^(m|million)$/i.test(price[3]||"")?1e6:/^(k|thousand)$/i.test(price[3]||"")?1000:1;
+    if (Number.isFinite(n) && n > 0) maxPrice=n*mult;
+    terms=terms.replace(price[0]," ");
+  }
+  const extracted=extractSearchLocation(terms);
+  const location=explicitLocation.trim()||extracted.location;
+  terms=extracted.query;
+  const inferred=inferSearchScope(terms);
+  // Explicit scopes are always chosen by the user. Only unambiguous intent in
+  // All narrows a search; a bare make/equipment search can match jobs AND stock.
+  let explicitIntent:SearchScope="all";
+  if (/\b(contracts?|tenders?|subcontracts?)\b/i.test(terms)) explicitIntent="contract";
+  else if (/\b(jobs?|vacanc(?:y|ies)|work opportunities|looking for work)\b/i.test(terms)) explicitIntent="job";
+  else if (serviceIntent(terms)) explicitIntent="service";
+  else if (/\b(hire (?:a )?drivers?|available drivers?|drivers? for hire|code 14 drivers?|code 10 drivers?|^drivers?$)\b/i.test(terms)) explicitIntent="driver";
+  else if (/\b(for sale|buy|purchase)\b/i.test(terms) || maxPrice!==undefined || maxMileage!==undefined || minYear!==undefined) explicitIntent="asset";
+  else if (/\b(dealerships?|dealers?|showrooms?)\b/i.test(terms)) explicitIntent="dealer";
+  const effective=selectedScope!=="all"?selectedScope:explicitIntent!=="all"?explicitIntent:inferred;
+  const tokens=[...new Set(searchTokens(terms))]
+    .filter(token => !GENERIC_TERMS.has(token) &&
+      !(effective==="driver"&&["driver","drivers","hire","employ"].includes(token)) &&
+      !(effective==="dealer"&&["dealer","dealers","dealership","dealerships","showroom"].includes(token)) &&
+      !(effective==="service"&&SERVICE_TERMS.has(token)));
+  return {raw,terms:terms.trim(),tokens,location,inferred,effective,explicitIntent,maxPrice,maxMileage,minYear};
+}
 
+function scoreParsed(item: SearchResult, parsed: ReturnType<typeof parseMarketplaceQuery>, scope: SearchScope) {
+  const { raw, terms, tokens, location, inferred, explicitIntent,maxPrice,maxMileage,minYear }=parsed;
+  if (scope==="all" && explicitIntent!=="all" && item.scope!=="page" && item.scope!==explicitIntent) return -1;
+  if (location && item.scope!=="page" && !matchesSouthAfricanLocation(item.location || item.meta, location)) return -1;
+  if (maxPrice!==undefined && (item.scope!=="asset" || item.price===undefined || item.price>maxPrice))return -1;
+  if (maxMileage!==undefined && (item.scope!=="asset" || item.mileage===undefined || item.mileage>maxMileage))return -1;
+  if (minYear!==undefined && (item.scope!=="asset" || item.year===undefined || item.year<minYear))return -1;
+  if (!raw.trim()) return item.priority + (location ? 18 : 0);
+  if (item.scope==="page") {
+    if (!isSiteNavigationSearch(raw)) return -1;
+    const navTokens=searchTokens(raw);
+    const label=normaliseSearch(item.label);
+    if (!navTokens.every(token=>tokenMatches(label+" "+item.searchable,token)))return -1;
+    return item.priority+100+navTokens.filter(token=>tokenMatches(label,token)).length*45;
+  }
+  if (!tokens.length) {
+    if(inferred!=="all"&&scope==="all"&&item.scope!==inferred&&explicitIntent==="all")return -1;
+    return item.priority + (location?30:0);
+  }
+  const label=normaliseSearch(item.label);
+  const meta=normaliseSearch(item.meta);
+  const searchable=normaliseSearch(`${item.label} ${item.meta} ${item.searchable}`);
+  // A single partial character must never match random descriptions.
+  if(tokens.length===1&&tokens[0].length<3&&!["ec","c1","c","b","ec1"].includes(tokens[0])&&raw.trim().length<3){
+    const prefix=tokens[0];
+    return label.split(/\s+/).some(word=>word.startsWith(prefix))?item.priority+(label.startsWith(prefix)?70:20):-1;
+  }
+  // Require EVERY distinctive term. Equipment synonyms are handled by
+  // tokenMatches; one matching truck word cannot erase the requested model,
+  // licence, cargo or other terms.
+  if(!tokens.every(token=>tokenMatches(searchable,token)))return -1;
+  if (/\btrucks?\b/.test(terms) && item.scope==="asset" && /\btrailers?\b/.test(label) && !/\btrucks?\b/.test(label))return -1;
+  const labelTokens=searchTokens(label);
+  const metaTokens=searchTokens(meta);
+  let score=item.priority+tokens.length*25;
+  for(const token of tokens){
+    if(labelTokens.includes(token))score+=60;
+    else if(tokenMatches(label,token))score+=34;
+    else if(metaTokens.includes(token))score+=18;
+  }
+  const phrase=tokens.join(" ");
+  if(label===phrase)score+=100;
+  else if(label.startsWith(phrase))score+=65;
+  else if((` ${label} `).includes(` ${phrase} `))score+=45;
+  if(location)score+=25;
+  if(inferred!=="all"&&item.scope===inferred)score+=50;
   return score;
 }
 
+export function scoreSearchResult(item:SearchResult, query:string, location=""){
+  return scoreParsed(item,parseMarketplaceQuery(query,location),"all");
+}
+
 export function filterAndRankResults(items: SearchResult[], scope: SearchScope, query: string, location = "") {
-  const inferred = scope === "all" ? inferSearchScope(query) : scope;
-  return items
-    .filter((item) => {
-      if (scope !== "all") return item.scope === scope;
-      // All search must search all published categories. Intent affects ranking,
-      // never hides a relevant job or contract simply because it mentions a truck.
-      if (item.scope === "page") {
-        return inferred === "all" || normaliseSearch(item.searchable).includes(normaliseSearch(scopeLabel(inferred)));
-      }
-      return true;
-    })
-    .map((item) => ({ item, score: scoreSearchResult(item, query, location) }))
-    .filter(({ score }) => score >= 0)
-    .sort((a, b) => b.score - a.score || a.item.label.localeCompare(b.item.label))
-    .map(({ item }) => item);
+  const parsed=parseMarketplaceQuery(query,location,scope);
+  const seen=new Set<string>();
+  return items.filter(item=>scope==="all"||item.scope===scope)
+    .map(item=>({item,score:scoreParsed(item,parsed,scope)}))
+    .filter(({score})=>score>=0)
+    .sort((a,b)=>b.score-a.score||a.item.label.localeCompare(b.item.label))
+    .filter(({item})=>{if(seen.has(item.id))return false;seen.add(item.id);return true;})
+    .map(({item})=>item);
+}
+
+export type SearchSuggestion = {id:string;label:string;meta:string;scope:SearchScope;href?:string;query?:string};
+const SEARCH_TERMS: Array<[string,SearchScope]> = [
+  ["Transport jobs","job"],["Side tipper jobs","job"],["Mining transport","job"],["Local deliveries","job"],["Code 14 driver jobs","job"],["Cross-border loads","job"],
+  ["Transport contracts","contract"],["Mining contracts","contract"],["Long-term logistics contracts","contract"],["Freight tenders","contract"],
+  ["Trucks for sale","asset"],["Side tipper","asset"],["Superlink","asset"],["Tautliner","asset"],["Flatbed","asset"],["Lowbed","asset"],["Bakkie","asset"],["Mobile kitchen","asset"],["Mobile fridge","asset"],["Refrigerated truck","asset"],["Scania","asset"],["Volvo","asset"],["Mercedes-Benz Actros","asset"],["Isuzu","asset"],
+  ["Available drivers","driver"],["Code 14 drivers","driver"],["Code 10 drivers","driver"],["Truck dealerships","dealer"],
+  ["Truck repairs","service"],["Tyre suppliers","service"],["Roadside assistance","service"],["Towing","service"],["Fuel suppliers","service"],["Fleet tracking","service"],["Warehousing","service"],["Driver training","service"],["Truck insurance","service"],
+];
+export function marketplaceSuggestions(query:string,scope:SearchScope,inventory:SearchResult[]=[],extraTerms:string[]=[],location=""):SearchSuggestion[]{
+  const typed=normaliseSearch(query);
+  if(typed.length<2)return [];
+  const found=query.trim().length>=3?filterAndRankResults(inventory,scope,query,location):[];
+  const candidates: Array<[string, SearchScope]> = [...SEARCH_TERMS,...extraTerms.map(term=>[term,scope] as [string,SearchScope])];
+  const words=searchTokens(query);
+  const terms=candidates.filter(([label,category])=>(scope==="all"||category===scope)&&
+    (normaliseSearch(label).startsWith(typed)||words.length>0&&words.every(word=>searchTokens(label).some(token=>token.startsWith(word)))))
+    .sort((a,b)=>Number(normaliseSearch(b[0]).startsWith(typed))-Number(normaliseSearch(a[0]).startsWith(typed)));
+  const seen=new Set<string>();
+  const suggestions:SearchSuggestion[]=terms.filter(([label])=>{const key=normaliseSearch(label);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,3)
+    .map(([label,category])=>({id:"term-"+label,label,meta:scopeLabel(category),scope:category,query:label}));
+  // No real listing results while only one or two characters have been entered.
+  if(query.trim().length>=3)for(const item of found.slice(0,4))suggestions.push({id:item.id,label:item.label,meta:item.meta,scope:item.scope,href:item.href});
+  return suggestions.slice(0,6);
 }
 
 function withSearchParams(path: string, params: Record<string, string>) {

@@ -1,9 +1,10 @@
 "use client";
 
-import { services } from "@/lib/serviceProviders";
+import { serviceSearchItem, type ServiceProvider } from "@/lib/serviceProviders";
+import {findProviders} from "@/lib/serviceDirectory";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import RequireAuthLink from "@/components/RequireAuthLink";
-import SmartSearchIcon from "@/components/SmartSearchIcon";
+import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
 import { rememberSearchInterest } from "@/lib/searchInterests";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 import LoadLinkDealerUpdateRail20260822 from "@/components/LoadLinkDealerUpdateRail20260822";
@@ -14,12 +15,13 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import {
   type DealerSearchRow,
   type DriverSearchRow,
+  type DriverVacancySearchRow,
+  driverVacancyToSearchResult,
   type ListingSearchRow,
   type SearchResult,
   type SearchScope,
   dealerToSearchResult,
   driverToSearchResult,
-  filterAndRankResults,
   isCurrentListing,
   listingToSearchResult,
   loadLinkSitePages,
@@ -43,19 +45,16 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [smartInfoOpen, setSmartInfoOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const [searchReady, setSearchReady] = useState(false);
   const [searchActivated, setSearchActivated] = useState(false);
   const [liveListings, setLiveListings] = useState<ListingSearchRow[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<DriverSearchRow[]>([]);
   const [liveDealers, setLiveDealers] = useState<DealerSearchRow[]>([]);
-  const searchWrapperRef = useRef<HTMLDivElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [liveProviders,setLiveProviders]=useState<ServiceProvider[]>([]);
+  const [liveVacancies,setLiveVacancies]=useState<DriverVacancySearchRow[]>([]);
   const fabWrapperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -83,12 +82,12 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
         : Promise.resolve({ data: [], error: null }))
         .then((result) => {
           if (active && !result.error) setLiveDealers((result.data || []) as unknown as DealerSearchRow[]);
-        })] : []),
+        }),
+        findProviders({limit:100}).then(data=>{if(active)setLiveProviders(data);}),
+        (isSupabaseConfigured ? supabase.from("driver_vacancies").select("id,listing_term,title,company_name,city,province,employment_type,licence_code,requires_prdp,vehicle_type,pay_terms,description").eq("status","open").order("created_at",{ascending:false}).limit(100) : Promise.resolve({data:[],error:null})).then(result=>{if(active&&!result.error)setLiveVacancies((result.data||[]) as DriverVacancySearchRow[]);})
+        ] : []),
     ];
-    requests.forEach((request) => {
-      void Promise.resolve(request).then(() => { if (active) setSearchReady(true); }).catch(() => undefined);
-    });
-    void Promise.allSettled(requests).then(() => { if (active) setSearchReady(true); });
+    void Promise.allSettled(requests);
 
     return () => {
       active = false;
@@ -99,7 +98,6 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
   useEffect(() => {
     function closeMenus(event: MouseEvent | TouchEvent) {
       const target = event.target as Node;
-      if (!searchWrapperRef.current?.contains(target)) setShowSuggestions(false);
       if (!fabWrapperRef.current?.contains(target)) setFabOpen(false);
     }
 
@@ -116,14 +114,11 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
       ...liveListings.map(listingToSearchResult),
       ...liveDrivers.map(driverToSearchResult),
       ...liveDealers.map(dealerToSearchResult),
+      ...liveProviders.map(serviceSearchItem),
+      ...liveVacancies.map(driverVacancyToSearchResult),
       ...loadLinkSitePages,
     ],
-    [liveDealers, liveDrivers, liveListings],
-  );
-
-  const marketplaceItems = useMemo(
-    () => allSearchItems.filter((item) => item.scope !== "page"),
-    [allSearchItems],
+    [liveDealers, liveDrivers, liveListings, liveProviders, liveVacancies],
   );
 
   const visibleScopes = useMemo(
@@ -131,33 +126,15 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
     [],
   );
 
-  const matchingMarketplaceResults = useMemo(
-    () => filterAndRankResults(marketplaceItems, scope, query, location),
-    [location, marketplaceItems, query, scope],
-  );
-
-  const suggestedTerms=useMemo(()=>{const q=query.trim().toLowerCase();if(!q)return [];const terms=[...services.map(s=>[s.label,"service"] as const),["Trucks","asset"],["Trailers","asset"],["Truck jobs","job"],["Transport contracts","contract"],["Tippers","asset"],["Tautliners","asset"],["Truck drivers","driver"],["Mobile kitchens","asset"],["Mobile units","asset"],["Equipment","asset"],["Mining jobs","job"],["All jobs","job"],["All contracts","contract"] ] as const;return terms.filter(([label,s])=>(scope==="all"||scope===s)&&label.toLowerCase().startsWith(q)).slice(0,4);},[query,scope]);
-  const suggestions = useMemo(() => {
-    if (!query.trim()) return [];
-    const results=filterAndRankResults(allSearchItems, scope, query, location);return results.slice(0,6);
-  }, [allSearchItems, location, query, scope]);
-
   function launchSearch(destination?: string) {
     rememberSearchInterest(query);
-    setShowSuggestions(false);
-    setSmartInfoOpen(false);
     router.push(destination || searchResultsRoute(scope, query, location));
   }
 
   function chooseScope(value: SearchScope) {
     // Category selection should be instant. Navigate only when the user submits a search.
     setScope(value);
-    setShowSuggestions(Boolean(query.trim()));
   }
-
-  const resultLabel = searchReady
-    ? `${matchingMarketplaceResults.length} ${matchingMarketplaceResults.length === 1 ? "result" : "results"}`
-    : "results";
 
   return (
     <>
@@ -186,7 +163,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                           : "border-black/10 bg-white text-black/64"
                     }`}
                   >
-                    {item.value === "asset" && !darkMode ? "Bakkies" : item.label}
+                    {item.label}
                   </button>
                 ))}
               </div>
@@ -200,97 +177,9 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                 darkMode ? "border-white/12 bg-[#0d0d0d]" : "border-black/10 bg-white"
               }`}
             >
-              <div ref={searchWrapperRef} className="relative">
-                <div
-                  className={`grid h-[52px] grid-cols-[44px_minmax(0,1fr)_44px] items-center overflow-hidden rounded-[13px] border ${
-                    darkMode ? "border-white/10 bg-[#171717]" : "border-black/10 bg-[#fafafa]"
-                  }`}
-                >
-                  <span className={`flex h-full items-center justify-center ${darkMode ? "text-white/65" : "text-black/45"}`}>
-                    <SearchIcon />
-                  </span>
-                  <label htmlFor="loadlink-marketplace-search" className="sr-only">Search LoadLink</label>
-                  <input
-                    ref={searchInputRef}
-                    id="loadlink-marketplace-search"
-                    type="search"
-                    inputMode="text"
-                    enterKeyHint="search"
-                    data-loadlink-home-search-input
-                    value={query}
-                    onFocus={() => { setSearchActivated(true); setSmartInfoOpen(false); setShowSuggestions(Boolean(query.trim())); }}
-                    onChange={(event) => {
-                      setSearchActivated(true);
-                      setQuery(event.target.value);
-                      setSmartInfoOpen(false);
-                      setShowSuggestions(Boolean(event.target.value.trim()));
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") launchSearch();
-                      if (event.key === "Escape") setShowSuggestions(false);
-                    }}
-                    autoComplete="off"
-                    placeholder={placeholderForScope(scope)}
-                    className={`h-full min-w-0 border-0 bg-transparent px-1 pr-3 text-base font-medium outline-none ${
-                      darkMode ? "text-white placeholder:text-white/38" : "text-black placeholder:text-black/38"
-                    }`}
-                  />
-                  <button type="button" aria-label="About LoadLink Smart Search" aria-expanded={smartInfoOpen}
-                    onClick={() => { setSmartInfoOpen(value => !value); setShowSuggestions(false); }}
-                    className="flex h-full items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f6b800]">
-                    <SmartSearchIcon />
-                  </button>
-                </div>
-                {smartInfoOpen ? (
-                  <div role="note" className={`absolute inset-x-0 top-[58px] z-50 rounded-[14px] border px-4 py-3 shadow-[0_18px_42px_rgba(0,0,0,.16)] ${darkMode ? "border-white/15 bg-[#171719] text-white" : "border-black/10 bg-white text-black"}`}>
-                    <strong className="text-sm font-semibold">Smart Search</strong>
-                    <p className={`mt-1 text-xs leading-5 ${darkMode ? "text-white/65" : "text-black/65"}`}>Describe what you need naturally. LoadLink uses AI to interpret searches when available, then matches only real published listings. Normal search works even if AI is offline.</p>
-                  </div>
-                ) : null}
-
-                {showSuggestions ? (
-                  <div
-                    data-loadlink-home-search-suggestions
-                    className={`absolute inset-x-0 top-[56px] z-40 max-h-[280px] overflow-y-auto rounded-[16px] border p-1 shadow-[0_16px_38px_rgba(0,0,0,.16)] ${
-                      darkMode ? "border-white/12 bg-[#111] text-white" : "border-black/10 bg-white text-black"
-                    }`}
-                  >
-                    {suggestions.length||suggestedTerms.length ? (
-                      <>
-                        {suggestedTerms.map(([label,s])=><button type="button" key={label} onClick={()=>{setQuery(label);launchSearch(searchResultsRoute(s,label,location));}} className="flex min-h-[44px] w-full items-center justify-between gap-2 border-b border-current/10 px-3 text-left text-sm"><span>{label}<small className="ml-2 opacity-50">Search</small></span><ArrowIcon/></button>)}
-                        {suggestions.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => launchSearch(item.href)}
-                            className={`flex min-h-[54px] w-full items-center justify-between gap-2 rounded-xl border-b px-3 py-2 text-left last:border-b-0 ${
-                              darkMode ? "border-white/[.07] hover:bg-white/[.05]" : "border-black/[.05] hover:bg-black/[.025]"
-                            }`}
-                          >
-                            <span className="min-w-0">
-                              <span className="block truncate text-[13px] font-semibold leading-5">{item.label}</span>
-                              <span className={`mt-0.5 block truncate text-[10px] leading-4 ${darkMode ? "text-white/48" : "text-black/48"}`}>{item.meta}</span>
-                            </span>
-                            <ArrowIcon />
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => launchSearch()}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[11px] font-semibold ${darkMode ? "text-white/80" : "text-black/75"}`}
-                        >
-                          View all {resultLabel}
-                          <ArrowIcon />
-                        </button>
-                      </>
-                    ) : (
-                      <div className={`px-4 py-4 text-sm ${darkMode ? "text-white/50" : "text-black/50"}`}>
-                        No exact matches yet. Keep typing or search all listings.
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-              </div>
+              <MarketplaceSearchInput id="loadlink-marketplace-search" value={query} onChange={setQuery} onSubmit={()=>launchSearch()}
+                scope={scope} darkMode={darkMode} placeholder={placeholderForScope(scope)} inventory={allSearchItems} location={location}
+                onFocus={()=>setSearchActivated(true)} onOpenResult={launchSearch} />
 
               <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                 <button
@@ -310,7 +199,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                   onClick={() => launchSearch()}
                   className="h-11 shrink-0 rounded-[12px] bg-[#f6b800] px-4 text-[12px] font-semibold text-black transition active:scale-[.985] sm:px-5"
                 >
-                  {scope==="service"?"Find providers":"Search "+resultLabel}
+                  {scope==="service"?"Find providers":"Search"}
                 </button>
               </div>
 
