@@ -55,9 +55,12 @@ export async function searchGeoapifyLocalities(
   apiKey: string,
   provinces: readonly string[],
   fetcher: GeoFetch = fetch,
+  mode: "search" | "autocomplete" = "search",
 ) {
   if (!apiKey.trim() || !isLocalityQuery(place)) return [];
-  const endpoint = new URL("https://api.geoapify.com/v1/geocode/search");
+  const endpoint = new URL(mode === "autocomplete"
+    ? "https://api.geoapify.com/v1/geocode/autocomplete"
+    : "https://api.geoapify.com/v1/geocode/search");
   endpoint.searchParams.set("text", place.trim().replace(/\s+/g, " "));
   endpoint.searchParams.set("filter", "countrycode:za");
   endpoint.searchParams.set("bias", "countrycode:za");
@@ -73,4 +76,8 @@ export async function searchGeoapifyLocalities(
   });
   if (!response.ok) throw new Error("Location service unavailable.");
   return parseGeoapifyLocalities(await response.json(), provinces);
+}
+
+export function autocompleteGeoapifyLocalities(place: string, apiKey: string, provinces: readonly string[], fetcher: GeoFetch = fetch) {
+  return searchGeoapifyLocalities(place, apiKey, provinces, fetcher, "autocomplete");
 }

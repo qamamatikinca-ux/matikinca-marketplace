@@ -6,11 +6,12 @@ import SensitiveInformationNotice from "@/components/SensitiveInformationNotice"
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import AuthShell from "@/components/AuthShell";
+import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
 
 import { isAuthenticatedUser, safeNextPath } from "@/lib/auth";
 import { refreshLoadLinkAccount } from "@/lib/loadLinkAccountStore";
 import { syncAccountState } from "@/lib/accountState";
-import { SOUTH_AFRICAN_PROVINCES, SOUTH_AFRICA_LOCATIONS, resolveSouthAfricanLocation } from "@/lib/southAfricaLocations";
+import { SOUTH_AFRICAN_PROVINCES, resolveSelectedSouthAfricanPlace, type SelectedSouthAfricanPlace } from "@/lib/southAfricaLocations";
 import { supabase } from "@/lib/supabaseClient";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 
@@ -21,6 +22,7 @@ type Draft = {
   job_title: string;
   city: string;
   province: string;
+  locationChoice?: SelectedSouthAfricanPlace | null;
 };
 
 type ProfileOnboardingRow = {
@@ -96,6 +98,7 @@ export default function CompleteProfilePage() {
         job_title: ROLES.some(role=>role===(local.job_title || database.job_title))?String(local.job_title || database.job_title):"",
         city: String(local.city || database.city || ""),
         province: String(local.province || database.province || ""),
+        locationChoice: local.locationChoice || null,
       });
       setLoading(false);
     }
@@ -115,15 +118,15 @@ export default function CompleteProfilePage() {
     const phone = normalizePhone(form.phone);
     if (form.full_name.trim().length < 2) { setMessage("Enter your full name."); return; }
     if (!phone) { setMessage("Enter a valid South African cellphone number, such as 0821234567."); return; }
-    const location=resolveSouthAfricanLocation(form.city);
-    if (!location || location.kind!=="place" || location.province!==form.province) { setMessage("Choose a city or town in your selected province."); return; }
+    const location=resolveSelectedSouthAfricanPlace(form.city, form.province, form.locationChoice);
+    if (!location) { setMessage("Choose a city or town in your selected province."); return; }
     if(form.job_title && !ROLES.some(role=>role===form.job_title)){setMessage("Choose a role from the list.");return;}
 
     setSaving(true);
     try {
       await requireVerifiedContacts([phone]);
       const { data, error } = await supabase.rpc("loadlink_complete_my_profile", {
-        p_payload: { ...form, full_name: form.full_name.trim(), phone, city: location.name, province: location.province },
+        p_payload: { full_name: form.full_name.trim(), phone, company_name: form.company_name, job_title: form.job_title, city: location.name, province: location.province },
       });
       if (error) throw error;
       if (!data || data.ok !== true) throw new Error("PROFILE_ONBOARDING_INCOMPLETE");
@@ -148,8 +151,8 @@ export default function CompleteProfilePage() {
           <div className={`rounded-2xl border px-4 py-3 ${darkMode ? "border-white/10 bg-white/[.03]" : "border-black/10 bg-black/[.02]"}`}><p className="text-[10px] font-bold uppercase tracking-[.1em] opacity-45">Verified email</p><p className="mt-1 text-sm font-black">{email}</p></div>
           <label className="grid gap-2"><span className="text-sm font-bold">Full name</span><input className={input} value={form.full_name} onChange={(event) => setForm((current) => ({ ...current, full_name: event.target.value }))} autoComplete="name" maxLength={140} required /></label>
           <label className="grid gap-2"><span className="text-sm font-bold">Cellphone number</span><input className={input} value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="0821234567" maxLength={24} required /></label>
-          <label className="grid gap-2"><span className="text-sm font-bold">Province</span><select className={input} value={form.province} onChange={event=>setForm(current=>({...current,province:event.target.value,city:""}))} required><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map(province=><option key={province} value={province}>{province}</option>)}</select></label>
-          <label className="grid gap-2"><span className="text-sm font-bold">City or town</span><select className={input} value={form.city} disabled={!form.province} onChange={event=>setForm(current=>({...current,city:event.target.value}))} required><option value="">{form.province?"Select city or town":"Choose province first"}</option>{SOUTH_AFRICA_LOCATIONS.filter(location=>location.kind==="place"&&location.province===form.province).map(location=><option key={location.name} value={location.name}>{location.name}</option>)}</select></label>
+          <label className="grid gap-2"><span className="text-sm font-bold">Province</span><select className={input} value={form.province} onChange={event=>setForm(current=>({...current,province:event.target.value,city:"",locationChoice:null}))} required><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map(province=><option key={province} value={province}>{province}</option>)}</select></label>
+          <label className="grid gap-2"><span className="text-sm font-bold">City or town</span><SouthAfricaLocationInput className={input} darkMode={darkMode} placesOnly allowAllSouthAfrica={false} provinceFilter={form.province} value={form.city} disabled={!form.province} placeholder={form.province?"Search city or town":"Choose province first"} onChange={(city, selected)=>setForm(current=>({...current,city,locationChoice:selected?.kind==="place"?{name:selected.name,province:selected.province}:null}))} required /></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2"><span className="text-sm font-bold">Company <span className="font-semibold opacity-45">optional</span></span><input className={input} value={form.company_name} onChange={(event) => setForm((current) => ({ ...current, company_name: event.target.value }))} maxLength={160} /></label>
             <label className="grid gap-2"><span className="text-sm font-bold">Role <span className="font-semibold opacity-45">optional</span></span><select className={input} value={form.job_title} onChange={event=>setForm(current=>({...current,job_title:event.target.value}))}><option value="">Select your role (optional)</option>{ROLES.map(role=><option key={role} value={role}>{role}</option>)}</select></label>

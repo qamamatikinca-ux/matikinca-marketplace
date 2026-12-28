@@ -15,11 +15,11 @@ import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 import { supabase } from "@/lib/supabaseClient";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
-import {SOUTH_AFRICAN_PROVINCES,resolveSouthAfricanLocation} from "@/lib/southAfricaLocations";
+import {SOUTH_AFRICAN_PROVINCES,resolveSelectedSouthAfricanPlace,type SelectedSouthAfricanPlace} from "@/lib/southAfricaLocations";
 import { loginHref } from "@/lib/auth";
 
 type VacancyInput = {
-  title:string; company_name:string; city:string; province:string;
+  title:string; company_name:string; city:string; province:string; locationChoice?:SelectedSouthAfricanPlace|null;
   employment_type:"permanent"|"fixed_term"|"temporary"|"contract";
   licence_code:string; requires_prdp:boolean; min_years_experience:string;
   vehicle_type:string; pay_terms:string; starts_on:string; duration:string; description:string;
@@ -57,7 +57,7 @@ function DriverVacancyForm(){
   useEffect(()=>{if(accountId&&ready&&!published)try{localStorage.setItem(`loadlink-driver-vacancy-draft:${accountId}:${term}`,JSON.stringify({form,step,requestId:requestId.current}));}catch{}},[accountId,term,form,step,ready,published]);
   useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(accountId&&session?.user.id!==accountId)window.location.reload();});return()=>subscription.unsubscribe();},[accountId]);
   function validate(current:number){
-    if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()||!resolveSouthAfricanLocation(form.city)))return "Choose a driver position and a recognised South African city or town.";
+    if(current===1&&(!form.company_name.trim()||!form.title.trim()||form.title.trim().length<5||!form.city.trim()||!form.province.trim()||!resolveSelectedSouthAfricanPlace(form.city,form.province,form.locationChoice)))return "Choose a driver position and a recognised South African city or town.";
     if(current===2&&(!form.licence_code||!Number.isInteger(Number(form.min_years_experience))||Number(form.min_years_experience)<0||Number(form.min_years_experience)>60))return "Confirm the licence and valid experience requirement.";
     if(current===3&&form.description.trim().length<20)return "Describe the duties and employment requirements (at least 20 characters).";
     return "";
@@ -71,8 +71,10 @@ function DriverVacancyForm(){
       await requireVerifiedContacts([party.contact],true);
       const identity=await getMyIdentityAccess();if(!identitySubmissionReady(identity,term==="contract"?"full":"basic")){setIdentityNeeded(identity);return;}setIdentityNeeded(null);
       requestId.current ||= vacancyRequestId();
+      const location=resolveSelectedSouthAfricanPlace(form.city,form.province,form.locationChoice);
+      if(!location)throw Error("Choose a recognised South African city or town.");
       const payload={id:requestId.current,user_id:user.id,poster_kind:party.kind,listing_term:term,title:form.title.trim(),company_name:form.company_name.trim(),
-        city:resolveSouthAfricanLocation(form.city)?.name||form.city.trim(),province:resolveSouthAfricanLocation(form.city)?.province||form.province.trim(),employment_type:form.employment_type,
+        city:location.name,province:location.province,employment_type:form.employment_type,
         licence_code:form.licence_code,requires_prdp:form.requires_prdp,min_years_experience:Number(form.min_years_experience),
         vehicle_type:form.vehicle_type.trim(),pay_terms:form.pay_terms.trim(),starts_on:form.starts_on||null,
         duration:form.duration.trim(),description:form.description.trim()};
@@ -102,7 +104,7 @@ function DriverVacancyForm(){
           <label className="block text-xs font-bold">{party?.kind==="organisation"?"Organisation":"Employer"}<input className={input} value={form.company_name} readOnly/></label>
           <button type="button" onClick={()=>{clearPostingPartyChoice();setSetupStage("loading");setParty(null);}} className="text-left text-xs font-semibold">Change posting account</button>
           <label className="block text-xs font-bold">Driver position<PostingSelect required className={input} value={form.title} onChange={value=>update("title",value)} options={DRIVER_ROLES}/></label>
-          <div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-bold">City or operating area<SouthAfricaLocationInput value={form.city} className={input} darkMode={darkMode} allowAllSouthAfrica={false} onChange={(value,selected)=>{setForm(old=>({...old,city:value,province:selected?.province||""}));}}/></label><label className="block text-xs font-bold">Province<PostingSelect required value={form.province} onChange={value=>update("province",value)} options={SOUTH_AFRICAN_PROVINCES} className={input}/></label></div>
+          <div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-bold">City or operating area<SouthAfricaLocationInput value={form.city} className={input} darkMode={darkMode} allowAllSouthAfrica={false} placesOnly onChange={(value,selected)=>{setForm(old=>({...old,city:value,province:selected?.province||"",locationChoice:selected?.kind==="place"?{name:selected.name,province:selected.province}:null}));}}/></label><label className="block text-xs font-bold">Province<PostingSelect required value={form.province} onChange={value=>setForm(old=>({...old,province:value,locationChoice:old.locationChoice?.province===value?old.locationChoice:null}))} options={SOUTH_AFRICAN_PROVINCES} className={input}/></label></div>
           <label className="block text-xs font-bold">Engagement type<select className={input} value={form.employment_type} onChange={e=>update("employment_type",e.target.value as VacancyInput["employment_type"])}>
             <option value="permanent">Permanent employment</option><option value="fixed_term">Fixed-term employment</option>
             <option value="temporary">Temporary work</option><option value="contract">Contract engagement</option>

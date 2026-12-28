@@ -3,8 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const { stripTypeScriptTypes } = require("node:module");
-const { isLocalityQuery, parseGeoapifyLocalities, searchGeoapifyLocalities } = require("../lib/geoapify.ts");
-const { SOUTH_AFRICAN_PROVINCES, searchSouthAfricanLocations } = require("../lib/southAfricaLocations.ts");
+const { isLocalityQuery, parseGeoapifyLocalities, searchGeoapifyLocalities, autocompleteGeoapifyLocalities } = require("../lib/geoapify.ts");
+const { SOUTH_AFRICAN_PROVINCES, searchSouthAfricanLocations, locationInputSuggestions, hasDirectLocationMatch, mergeLocationSuggestions, resolveSelectedSouthAfricanPlace } = require("../lib/southAfricaLocations.ts");
 
 const sa = {
   country_code: "za", state: "Gauteng", result_type: "city",
@@ -83,6 +83,7 @@ function makeRoute(key, provider, limiter = () => null) {
     serverRateLimit: limiter,
     isLocalityQuery,
     searchGeoapifyLocalities: (place, apiKey, provinces) => searchGeoapifyLocalities(place, apiKey, provinces, upstream),
+    autocompleteGeoapifyLocalities: (place, apiKey, provinces) => autocompleteGeoapifyLocalities(place, apiKey, provinces, upstream),
     SOUTH_AFRICAN_PROVINCES, URL, Request, Response, AbortSignal, process: { env: { GEOAPIFY_API_KEY: key } }, fetch: upstream,
   });
   return { GET, calls };
@@ -128,14 +129,57 @@ test("disabled provider, invalid input, throttled requests and provider failures
   assert.deepEqual(failing.calls, ["api.geoapify.com"]);
 });
 
-test("known towns and aliases remain local and the reusable input only requests an explicit extended search", () => {
+test("known towns and aliases remain local with controlled automatic extended search", () => {
   assert.equal(searchSouthAfricanLocations("JHB")[0].name, "Johannesburg");
   assert.equal(searchSouthAfricanLocations("eMonti")[0].name, "East London");
   assert.equal(searchSouthAfricanLocations("KZN")[0].name, "KwaZulu-Natal");
   const ui = fs.readFileSync("components/SouthAfricaLocationInput.tsx", "utf8");
-  assert.match(ui, /onClick=\{searchMore\}/);
+  assert.match(ui, /LOCATION_SEARCH_DELAY = 500/);
+  assert.match(ui, /window\.clearTimeout\(timer\)/);
+  assert.match(ui, /hasDirectLocationMatch/);
+  assert.match(ui, /recentResults/);
   assert.match(ui, /controller\.signal/);
-  assert.match(ui, /localSuggestions\.length/);
+  assert.match(ui, /mergeLocationSuggestions/);
+  assert.match(ui, /visualViewport/);
   assert.match(ui, /Powered by/);
   assert.doesNotMatch(ui, /GEOAPIFY_API_KEY|navigator\.geolocation|api\.geoapify\.com/);
+});
+
+test("autocomplete uses the partial-name endpoint without changing coordinate geocoding", async () => {
+  const rows = await autocompleteGeoapifyLocalities("Clubv", "synthetic", SOUTH_AFRICAN_PROVINCES, async (url, options) => {
+    assert.equal(url.pathname, "/v1/geocode/autocomplete");
+    assert.equal(url.searchParams.get("text"), "Clubv");
+    assert.equal(url.searchParams.get("filter"), "countrycode:za");
+    assert.equal(url.searchParams.get("type"), "locality");
+    assert.equal(options.headers["x-api-key"], "synthetic");
+    return fixture([{ ...sa, result_type: "suburb", suburb: "Clubview" }]);
+  });
+  assert.equal(rows[0].name, "Clubview");
+});
+
+test("instant local results, province restrictions, remote ordering and duplicate removal", () => {
+  const local = locationInputSuggestions("JHB");
+  assert.equal(local[0].name, "Johannesburg");
+  assert.equal(hasDirectLocationMatch("JHB", local), true);
+  assert.equal(hasDirectLocationMatch("Clubv", locationInputSuggestions("Clubv")), false);
+  const choices = locationInputSuggestions("", {placesOnly:true, provinceFilter:"Gauteng"});
+  assert.ok(choices.length);
+  assert.ok(choices.every(row => row.kind === "place" && row.province === "Gauteng"));
+  const club = { name:"Clubview", province:"Gauteng", kind:"place", aliases:[], searchText:"clubview gauteng" };
+  assert.deepEqual(mergeLocationSuggestions(local, [club, local[0]]).slice(0,2), [club,local[0]]);
+  assert.equal(resolveSelectedSouthAfricanPlace("Clubview", "Gauteng", club).name, "Clubview");
+  assert.equal(resolveSelectedSouthAfricanPlace("Clubview", "Western Cape", club), null);
+  assert.equal(resolveSelectedSouthAfricanPlace("Different", "Gauteng", club), null);
+  assert.equal(resolveSelectedSouthAfricanPlace("Clubview", "Gauteng"), null);
+  assert.equal(resolveSelectedSouthAfricanPlace("JHB", "Gauteng").name, "Johannesburg");
+});
+
+test("profile onboarding and driver vacancies accept a confirmed expanded place", () => {
+  for (const file of ["app/complete-profile/page.tsx","app/jobs/driver/post/page.tsx"]) {
+    const ui = fs.readFileSync(file, "utf8");
+    assert.match(ui, /SouthAfricaLocationInput/);
+    assert.match(ui, /resolveSelectedSouthAfricanPlace/);
+    assert.match(ui, /locationChoice:/);
+    assert.match(ui, /placesOnly/);
+  }
 });

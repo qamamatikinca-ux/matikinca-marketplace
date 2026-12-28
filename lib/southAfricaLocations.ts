@@ -218,3 +218,61 @@ export function matchesSouthAfricanLocation(candidate: string | null | undefined
 
   return normalise(candidateText).includes(normalise(selectedText));
 }
+
+// Input-specific ranking keeps the broader marketplace matching contract intact.
+export function locationSuggestionKey(name: string, province = "") {
+  return normalise(name) + "|" + normalise(province);
+}
+
+export function hasDirectLocationMatch(query: string, rows: SouthAfricanLocation[]) {
+  const clean = normalise(query);
+  if (!clean) return false;
+  return rows.some(row => [row.name, ...row.aliases].some(name => normalise(name).startsWith(clean)));
+}
+
+export function locationInputSuggestions(query: string, options: {
+  placesOnly?: boolean;
+  allowAllSouthAfrica?: boolean;
+  provinceFilter?: string;
+} = {}) {
+  const { placesOnly, allowAllSouthAfrica = true, provinceFilter } = options;
+  const clean = normalise(query);
+  const rows = (!clean && provinceFilter
+    ? SOUTH_AFRICA_LOCATIONS
+    : searchSouthAfricanLocations(query, SOUTH_AFRICA_LOCATIONS.length))
+    .filter(row => (!placesOnly || row.kind === "place") &&
+      (allowAllSouthAfrica || row.kind !== "country") &&
+      (!provinceFilter || row.province === provinceFilter));
+  // The province name may be used as part of a locality query, but province-only
+  // token matches should not hide a more precise remote place.
+  return rows.slice(0, 8);
+}
+
+export function mergeLocationSuggestions(local: SouthAfricanLocation[], remote: SouthAfricanLocation[]) {
+  const seen = new Set<string>();
+  // When a remote search is needed, put the provider's more precise names first,
+  // leaving the local catalogue available underneath.
+  return [...remote, ...local].filter(row => {
+    const key = locationSuggestionKey(row.name, row.province);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 8);
+}
+
+export type SelectedSouthAfricanPlace = Pick<SouthAfricanLocation, "name" | "province">;
+
+// Forms that require a recognised place must accept a selected provider result
+// as well as the static catalogue, without accepting a different city/province.
+export function resolveSelectedSouthAfricanPlace(
+  value: string, province: string, selected?: SelectedSouthAfricanPlace | null,
+): SelectedSouthAfricanPlace | null {
+  const region = SOUTH_AFRICAN_PROVINCES.find(item => item === province);
+  if (!region) return null;
+  const local = resolveSouthAfricanLocation(value);
+  if (local?.kind === "place" && local.province === region) return local;
+  if (selected && typeof selected.name === "string" && selected.province === region && normalise(selected.name) === normalise(value) &&
+      selected.name.trim().length >= 3 && selected.name.length <= 80 &&
+      /^[\p{L}\p{M}][\p{L}\p{M} .,'’\-]*$/u.test(selected.name)) return selected;
+  return null;
+}

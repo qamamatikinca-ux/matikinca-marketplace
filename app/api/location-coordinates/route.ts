@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverRateLimit } from "@/lib/serverRateLimit";
-import { isLocalityQuery, searchGeoapifyLocalities } from "@/lib/geoapify";
+import { autocompleteGeoapifyLocalities, isLocalityQuery, searchGeoapifyLocalities } from "@/lib/geoapify";
 import { SOUTH_AFRICAN_PROVINCES } from "@/lib/southAfricaLocations";
 
 const SUGGESTION_CACHE = "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400";
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     if (!isLocalityQuery(place)) return NextResponse.json({ error: "Enter a South African town or city." }, { status: 400 });
     if (!apiKey) return NextResponse.json({ error: "Extended location search is not available." }, { status: 503 });
     try {
-      const matches = await searchGeoapifyLocalities(place, apiKey, SOUTH_AFRICAN_PROVINCES);
+      const matches = await autocompleteGeoapifyLocalities(place, apiKey, SOUTH_AFRICAN_PROVINCES);
       return NextResponse.json({
         // Do not expose exact address, source payload, coordinates or provider credentials.
         locations: matches.filter((match) => match.kind === "place").map(({ name, province }) => ({ name, province })),

@@ -372,7 +372,7 @@ export default function AccountSettingsPage() {
               <p className={`mt-2 text-sm ${muted}`}>Keep your name, contact number and location up to date.</p>
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 <Field label="Full name"><input required value={form.full_name} onChange={(event) => field("full_name", event.target.value)} className={input} /></Field>
-                <Field label="City or town"><SouthAfricaLocationInput value={form.city} onChange={(value, selected) => { field("city", value); if (selected?.province) field("province", selected.province); }} darkMode={darkMode} allowAllSouthAfrica={false} className={input} /></Field>
+                <Field label="City or town"><SouthAfricaLocationInput value={form.city} onChange={(value, selected) => { field("city", value); if (selected?.province) field("province", selected.province); }} darkMode={darkMode} allowAllSouthAfrica={false} placesOnly className={input} /></Field>
                 <Field label="Province"><select value={form.province} onChange={(event) => field("province", event.target.value)} className={input}><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map((province) => <option key={province}>{province}</option>)}</select></Field>
                 <Field label="Cellphone number"><input value={form.phone} onChange={(event) => field("phone", event.target.value)} inputMode="tel" placeholder="0821234567" className={input} /></Field>
               </div>
