@@ -28,7 +28,8 @@ export default function NearbyLocationControl({darkMode,browseHref,className=""}
       {browseHref?<Link className="ll-nearby-primary" href={browseHref}>Explore nearby</Link>:null}
       <button type="button" className="ll-nearby-link" disabled={pending} onClick={origin.source==="device"?enableDevice:()=>{disable();setExpanded(true);setManual(true);}}>{origin.source==="device"?"Refresh location":"Change town"}</button>
     </div>
-    {error?<p role="status" className="ll-nearby-message">{error}</p>:null}
+    {error?<div role="status" className="ll-nearby-message">{error}</div>:null}
+    <small className="ll-nearby-credit">Location data: Geoapify · OpenStreetMap contributors</small>
   </section>;
 
   if(dismissed&&!expanded&&!error)return <div className={className} data-ll-nearby-compact data-theme={theme}>
@@ -40,7 +41,7 @@ export default function NearbyLocationControl({darkMode,browseHref,className=""}
       <span className="ll-nearby-icon"><Pin/></span>
       <div className="ll-nearby-copy"><strong>Find opportunities near you</strong><small>Share your location to estimate distances and find nearby jobs, contracts, vehicles and drivers.</small></div>
     </div>
-    <p className="ll-nearby-privacy">Optional. Your approximate location stays in this tab for up to 2 hours. No background tracking.<span> Distances are to the listed town, not driving distances.</span></p>
+    <div className="ll-nearby-privacy">Optional. Your approximate location stays in this tab for up to 2 hours. No background tracking.<span> Distances are to the listed town, not driving distances.</span></div>
     <div className="ll-nearby-actions">
       <button type="button" className="ll-nearby-primary" onClick={enableDevice} disabled={pending}>{pending&&!manual?"Finding location…":"Use my location"}</button>
       <button type="button" className="ll-nearby-link" onClick={()=>setManual(v=>!v)} aria-expanded={manual}>Choose town instead</button>
@@ -51,7 +52,7 @@ export default function NearbyLocationControl({darkMode,browseHref,className=""}
       <button type="button" className="ll-nearby-primary" disabled={pending||!town.trim()} onClick={()=>void enableTown(selectedTown||town)}>{pending?"Finding town…":"Use town"}</button>
       <small>Only the town you choose is looked up. No device permission needed.</small>
     </div>:null}
-    {error?<p role="status" className="ll-nearby-message">{error}</p>:null}
+    {error?<div role="status" className="ll-nearby-message">{error}</div>:null}
   </section>;
 }
 
