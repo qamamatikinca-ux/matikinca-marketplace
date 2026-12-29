@@ -42,6 +42,8 @@ import "./loadlink-interaction-speed.css";
 import "./loadlink-review-refinement-dec02.css";
 import "./loadlink-simple-dec02.css";
 import "./loadlink-search-system-dec29.css";
+import "./loadlink-nearby.css";
+import NearbyLocationProvider from "@/components/NearbyLocationProvider";
 import VehicleDraftResumeToast from "@/components/VehicleDraftResumeToast";
 import ChatLauncher from "@/components/ChatLauncher";
 import SwipeDotsEnhancer from "@/components/SwipeDotsEnhancer";
@@ -110,8 +112,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeCoordinator /><RecoveryChrome><LoadLinkUiRepairV273 /><SimpleModeCoordinator /><AccountActivityTracker /><AuthMfaGate /><ProfileOnboardingGate /><MarketplaceRestrictionGuard /><LoadLinkSelectLabelFix /><LoadLinkInteractionSystem /><LoadLinkTouchScrollGuard /><LoadLinkShareEnhancer /><DealerPostBenefitsEnhancer /><MarketplaceUxPolishEnhancer /><PhotoGalleryModernizer /><LoadLinkUniversalUiGuard /><LoadLinkAuditUpdateBridge /><LoadLinkCriticalInteractionFixes /><LoadLinkFinalUxRepair20260820 /><LoadLinkFinalReleasePolishBootstrap20260821 /><LoadLinkReleaseCompletion20260821 /><LoadLinkReleaseRecovery20260821 /><LoadLinkProductRepair20260822 /><LoadLinkMobileUxCorrection20260822 /><ListingReportGuard /><LoadLinkMajorUpdate20260823 /><LoadLinkCallBootstrap /><LoadLinkDealerStatusViewer20260823 /><LoadLinkLocationCompletion20260823 /><LoadLinkDistanceLayer20260823 /><LoadLinkDealershipOwnerEdit20260823 /><LoadLinkFinalProductPass20260823 /><LoadLinkFinalMarketplacePolish20260824 /><LoadLinkBrokenImageGuard20260826 /><LoadLinkBoundary name="marketplace enhancements"><LoadLinkSmartUxPass20260826 /></LoadLinkBoundary><LoadLinkCookieConsent20260822 /><RouteScopedEnhancements />
         <SwipeDotsEnhancer /><AuthBootstrap />
       <FirebasePushSessionGuard /><FirebaseNotificationInvite /><NotificationCenter /><Suspense fallback={null}><JobCompletionReminder /></Suspense><ChatLauncher /><LoadLinkToastCenter /><VehicleDraftResumeToast /><LoadLinkDeleteConfirmationLayer /><NetworkRecovery /><Suspense fallback={null}><LoadLinkRuntimeBoundary /></Suspense></RecoveryChrome>
-        {children}
+        <NearbyLocationProvider>{children}</NearbyLocationProvider>
       </body>
     </html>
   );
 }
+

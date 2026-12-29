@@ -1,4 +1,6 @@
 "use client";
+import {NearbyDistanceBadge} from "@/components/NearbyLocationControl";
+import {listingTown} from "@/lib/nearbyDistance";
 import ListingHeart from "@/components/ListingHeart";
 import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
 import {useEffect,useState} from "react";
@@ -8,7 +10,7 @@ import ListingReportDialog from "@/components/ListingReportDialog";
 import ContractApplicationDraft from "@/components/ContractApplicationDraft";
 
 export type ContractListingRow={
- id:string;user_id?:string|null;title?:string|null;city?:string|null;vehicle_group?:string|null;
+ id:string;user_id?:string|null;title?:string|null;city?:string|null;province?:string|null;vehicle_group?:string|null;
  rate?:string|null;posted_by?:string|null;description?:string|null;photos?:string[]|null;
  created_at?:string|null;work_starts_at?:string|null;listing_kind?:string|null;
  contact_number?:string|null;whatsapp_number?:string|null;poster_photo?:string|null;
@@ -81,6 +83,7 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
    </div>
    <h2 className="mt-4 break-words text-2xl font-black leading-tight tracking-[-.03em]">{(row.title||"Transport contract").replace(/^Contract Title:\s*/i,"")}</h2>
    <p className={`mt-2 text-sm font-semibold ${darkMode?"text-white/60":"text-black/60"}`}>{[row.city,row.vehicle_group].filter(Boolean).join(" · ")||"South Africa"}</p>
+   <NearbyDistanceBadge place={listingTown(row)} />
    <p className={`mt-3 text-sm ${darkMode?"text-white/55":"text-black/55"}`}>Posted by <strong className={darkMode?"text-white":"text-black"}>{row.posted_by||"LoadLink user"}</strong> · {relativeCreated(row.created_at)}</p>
    {row.poster_photo?<div className={`mt-4 overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
       <LoadLinkImage src={row.poster_photo} alt={`${row.posted_by||"Contract poster"} business cover`} className="block h-28 w-full object-cover sm:h-36"/>
@@ -106,3 +109,4 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
   {canAct&&reportOpen?<ListingReportDialog listingId={row.id} title={row.title||"Contract"} darkMode={darkMode} onClose={()=>setReportOpen(false)}/>:null}
  </article>;
 }
+

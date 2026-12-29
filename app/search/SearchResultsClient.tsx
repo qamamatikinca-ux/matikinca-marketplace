@@ -1,5 +1,10 @@
 "use client";
 
+import NearbyLocationControl, { NearbyDistanceBadge } from "@/components/NearbyLocationControl";
+import { useNearbyListings } from "@/components/NearbyLocationProvider";
+import { resultTown } from "@/lib/nearbyDistance";
+
+
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import {findProviders} from "@/lib/serviceDirectory";
@@ -229,7 +234,7 @@ export default function SearchResultsClient() {
   },[inventory,activeQuery,activeLocation,scope,query,location,interpretation]);
 
   // The global Vehicles tab filters actual published listings, never AI-generated matches.
-  const filteredResults = useMemo(() => {
+  const relevanceResults = useMemo(() => {
     if (scope !== "asset" ||
       ![vehicleYearFrom, vehicleYearTo, vehicleMaximumPrice, vehicleMaximumKm].some(value => value.trim())) return results;
     const byId = new Map(listings.map(row => [row.id, row]));
@@ -258,6 +263,9 @@ export default function SearchResultsClient() {
       return true;
     });
   }, [scope, results, listings, vehicleYearFrom, vehicleYearTo, vehicleMaximumPrice, vehicleMaximumKm]);
+
+  const {ordered:filteredResults,nearest:nearbyFirst,origin:nearbyOrigin}=useNearbyListings(relevanceResults,resultTown);
+  useEffect(()=>{setCurrentPage(1);},[nearbyFirst,nearbyOrigin]);
 
   // Recommend only actual approved jobs, never generated opportunities.
   const suggestedJobs = useMemo<SearchResult[]>(() => {
@@ -398,6 +406,7 @@ export default function SearchResultsClient() {
               </div>
             ) : null}
           </form>
+          <NearbyLocationControl darkMode={darkMode} className="mt-3" />
         </div>
       </section>
 
@@ -442,6 +451,7 @@ export default function SearchResultsClient() {
                       </span>
                     </span>
                     <span className={`mt-1 block truncate text-[12px] font-semibold ${muted}`}>{item.meta}</span>
+                    <NearbyDistanceBadge place={resultTown(item)} />
                   </span>
                   <span className={`transition group-hover:translate-x-0.5 ${darkMode ? "text-white/35" : "text-black/35"}`}><ArrowIcon /></span>
                 </Link>
@@ -500,3 +510,4 @@ function ResultIcon({ scope }: { scope: SearchScope }) {
   if (scope === "asset") return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h11v8H3V8Zm11 3h4l3 3v2h-7v-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="7" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/><circle cx="18" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/></svg>;
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14v14H5V5Z" stroke="currentColor" strokeWidth="1.8"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
 }
+

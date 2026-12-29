@@ -1,5 +1,8 @@
 "use client";
 
+import NearbyLocationControl from "@/components/NearbyLocationControl";
+
+
 import LoadLinkImage from "@/components/LoadLinkImage";
 
 import Link from "next/link";
@@ -189,7 +192,9 @@ export default function QuickLinkPicturePage() {
             <button type="submit" className="h-12 rounded-full bg-[#f6b800] text-sm font-black text-black">Search {config.label}</button>
           </div>
         </form>
+        <NearbyLocationControl darkMode={darkMode} className="mt-3" browseHref={searchHref} />
       </section>
     </main>
   );
 }
+

@@ -1,4 +1,9 @@
 "use client";
+
+import NearbyLocationControl, { NearbyDistanceBadge } from "@/components/NearbyLocationControl";
+import {useNearbyListings,useNearbyLocation} from "@/components/NearbyLocationProvider";
+import {listingTown} from "@/lib/nearbyDistance";
+
 import ListingHeart from "@/components/ListingHeart";
 import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
 
@@ -49,6 +54,7 @@ type JobListing = {
   id: string;
   title: string;
   city: string;
+  province?: string | null;
   group: VehicleGroup;
   rate: string;
   postedBy: string;
@@ -77,6 +83,7 @@ type JobRow = {
   id: string;
   title: string;
   city: string;
+  province?: string | null;
   vehicle_group: string;
   rate: string;
   posted_by: string;
@@ -155,6 +162,7 @@ function mapJobRow(row: JobRow, verifiedUsers: Set<string> = new Set()): JobList
     id: row.id,
     title: row.title,
     city: row.city,
+    province:row.province,
     group: row.vehicle_group as VehicleGroup,
     rate: formatListingRate(row.rate),
     postedBy: row.posted_by,
@@ -517,8 +525,11 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
       return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
     });
   }
-  const matchingJobs=useMemo(()=>filterJobs(keyword,city,group,quickCategory,sortMode,vehicleFilter),[allJobs,keyword,city,group,quickCategory,portalFilter,sortMode,vehicleFilter]);
+  const matchedByFilters=useMemo(()=>filterJobs(keyword,city,group,quickCategory,sortMode,vehicleFilter),[allJobs,keyword,city,group,quickCategory,portalFilter,sortMode,vehicleFilter]);
 
+  const {ordered:matchingJobs,nearest:nearbyFirst,origin:nearbyOrigin}=useNearbyListings(matchedByFilters,listingTown);
+  const {setNearest}=useNearbyLocation();
+  useEffect(()=>{setCurrentPage(1);},[nearbyFirst,nearbyOrigin]);
   const totalPages = Math.max(1, Math.ceil(matchingJobs.length / LISTINGS_PER_PAGE));
   const paginatedJobs = useMemo(() => {
     const start = (currentPage - 1) * LISTINGS_PER_PAGE;
@@ -675,6 +686,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
             </button>
           </div>
 
+          <NearbyLocationControl darkMode={darkMode} className="mt-3" />
           <div className="mt-5 grid gap-3 sm:grid-cols-2 sm:max-w-xl">
             <RequireAuthLink href={portalCopy.listHref} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#f6b800] px-4 text-center text-xs font-black uppercase tracking-[.08em] text-black transition active:scale-[0.98] whitespace-nowrap">
               {portalCopy.listLabel}
@@ -692,10 +704,10 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
         <div className="mb-6 grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
           <div>
             <h2 className="text-4xl font-black tracking-[-0.05em]">{hasSearched ? `Matching ${portalCopy.results.toLowerCase()}` : portalCopy.results}</h2>
-            <p className={`mt-2 text-xs font-semibold ${darkMode ? "text-white/45" : "text-black/45"}`}>Sort by the date the job was posted or the date the vehicle is needed.</p>
+            <p className={`mt-2 text-xs font-semibold ${darkMode ? "text-white/45" : "text-black/45"}`}>{nearbyFirst?"Nearest matching jobs first, based on town-centre distance.":"Sort by the date the job was posted or the date the vehicle is needed."}</p>
           </div>
           <div className="flex items-center gap-2">
-            <LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as JobSortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "needed_soon", label: "Needed soonest" }, { value: "oldest", label: "Oldest first" }]} />{!driverCategory?<WorkListingFilters darkMode={darkMode} value={{category:group,vehicle:vehicleFilter,city,keyword,sort:sortMode}} categories={vehicleGroups} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"needed_soon",label:"Needed soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterJobs(v.keyword,v.city,v.category,"",v.sort as JobSortMode,v.vehicle).length} onApply={v=>{setGroup(v.category as VehicleGroup|"");setVehicleFilter(v.vehicle);setCity(v.city);setKeyword(v.keyword);setSortMode(v.sort as JobSortMode);setQuickCategory("");setHasSearched(true);setCurrentPage(1)}}/>:null}
+            <LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sortMode} onChange={(value) => {if(value==="nearby"){setNearest(true);}else{setNearest(false);setSortMode(value as JobSortMode);}}} options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{ value: "newest", label: "Newest first" }, { value: "needed_soon", label: "Needed soonest" }, { value: "oldest", label: "Oldest first" }]} />{!driverCategory?<WorkListingFilters darkMode={darkMode} value={{category:group,vehicle:vehicleFilter,city,keyword,sort:sortMode}} categories={vehicleGroups} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"needed_soon",label:"Needed soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterJobs(v.keyword,v.city,v.category,"",v.sort as JobSortMode,v.vehicle).length} onApply={v=>{setNearest(false);setGroup(v.category as VehicleGroup|"");setVehicleFilter(v.vehicle);setCity(v.city);setKeyword(v.keyword);setSortMode(v.sort as JobSortMode);setQuickCategory("");setHasSearched(true);setCurrentPage(1)}}/>:null}
             <RequireAuthLink href={portalCopy.listHref} className={`hidden h-11 items-center border px-4 text-xs font-black uppercase tracking-wide md:inline-flex ${darkMode ? "border-[#f6b800] text-[#f6b800]" : "border-black text-black"}`}>{portalCopy.listLabel}</RequireAuthLink>
           </div>
         </div>
@@ -802,6 +814,7 @@ function JobCard({ job, darkMode, isOwner, ownerReady, onShare, onReport, onOpen
         </div>
         <h3 className="mt-4 text-2xl font-black tracking-[-.03em]">{job.title}</h3>
         <p className={`mt-2 text-sm font-semibold ${darkMode?"text-white/60":"text-black/60"}`}>{job.city} · {job.group}</p>
+        <NearbyDistanceBadge place={listingTown(job)} />
         <p className={`mt-3 text-sm ${darkMode?"text-white/55":"text-black/55"}`}>Posted by <strong className={darkMode?"text-white":"text-black"}>{job.postedBy}</strong> · {formatPostedDate(job.createdAt)}</p>
 
         <div className="mt-4 flex flex-wrap gap-2 text-xs font-black">{job.vehicleNeeded?<span className="rounded-full bg-[#eef2ff] px-3 py-2 text-black">{job.vehicleNeeded}</span>:null}<span className="rounded-full bg-[#eef2ff] px-3 py-2 text-black">{job.city}</span>{isOwner && isPro ? <span className="rounded-full bg-black px-3 py-2 text-white">{job.viewCount||0} views</span> : null}</div>
@@ -1106,3 +1119,4 @@ function HeaderUserPlusIcon() {
     </svg>
   );
 }
+

@@ -1,5 +1,10 @@
 "use client";
 
+import NearbyLocationControl from "@/components/NearbyLocationControl";
+import {useNearbyListings,useNearbyLocation} from "@/components/NearbyLocationProvider";
+import {listingTown} from "@/lib/nearbyDistance";
+
+
 import WorkListingFilters from "@/components/WorkListingFilters";
 import {VEHICLE_OPTIONS} from "@/components/PostingSelect";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
@@ -28,6 +33,7 @@ type ContractRow = {
   id: string;
   title?: string | null;
   city?: string | null;
+  province?: string | null;
   vehicle_group?: string | null;
   rate?: string | null;
   posted_by?: string | null;
@@ -159,9 +165,11 @@ export default function ContractsPage() {
       return sortMode === "oldest" ? left - right : right - left;
     });
   }
-  const filtered=useMemo(()=>filterContracts(query,city,group,sortMode,vehicleFilter),[rows,query,city,group,sortMode,vehicleFilter]);
+  const matchedByFilters=useMemo(()=>filterContracts(query,city,group,sortMode,vehicleFilter),[rows,query,city,group,sortMode,vehicleFilter]);
 
-  useEffect(() => setPage(1), [query, city, group, sortMode,vehicleFilter]);
+  const {ordered:filtered,nearest:nearbyFirst,origin:nearbyOrigin}=useNearbyListings(matchedByFilters,listingTown);
+  const {setNearest}=useNearbyLocation();
+  useEffect(() => setPage(1), [query, city, group, sortMode,vehicleFilter,nearbyFirst,nearbyOrigin]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -229,6 +237,7 @@ export default function ContractsPage() {
               className={`mt-2 min-h-10 rounded-xl border px-4 text-xs font-semibold ${darkMode ? "border-white/15 text-white" : "border-black/15 text-black"}`}>Clear search</button> : null}
           </div>
 
+          <NearbyLocationControl darkMode={darkMode} className="mt-3" />
           <div className="mt-5 grid max-w-xl gap-3 sm:grid-cols-2">
             <RequireAuthLink href="/contracts/post" className="flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] px-4 text-xs font-black uppercase tracking-[.08em] text-black">Post contract</RequireAuthLink>
             <RequireAuthLink href="/my-posts" className="flex min-h-12 items-center justify-center rounded-xl border border-white/35 bg-black/80 px-4 text-xs font-black uppercase tracking-[.08em] text-white">My posts</RequireAuthLink>
@@ -242,7 +251,7 @@ export default function ContractsPage() {
             <h2 className="text-4xl font-black tracking-[-.05em]">Available contracts</h2>
             <p className={`mt-2 text-xs font-semibold ${muted}`}>{group==="Professional Driver" ? "Professional driver contract opportunities" : loading ? "Loading current contracts…" : `${filtered.length} current ${filtered.length === 1 ? "contract" : "contracts"}`}</p>
           </div>
-          <div className="flex items-center gap-2"><LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as SortMode)} options={[{ value: "newest", label: "Newest first" }, { value: "starting", label: "Starting soonest" }, { value: "oldest", label: "Oldest first" }]} />{group!=="Professional Driver"?<WorkListingFilters darkMode={darkMode} value={{category:group===ALL?"":group,vehicle:vehicleFilter,city,keyword:query,sort:sortMode}} categories={categories} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"starting",label:"Starting soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterContracts(v.keyword,v.city,v.category||ALL,v.sort as SortMode,v.vehicle).length} onApply={v=>{setGroup(v.category||ALL);setVehicleFilter(v.vehicle);setCity(v.city);setQuery(v.keyword);setSortMode(v.sort as SortMode);setPage(1)}}/>:null}</div>
+          <div className="flex items-center gap-2"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sortMode} onChange={(value) => {if(value==="nearby"){setNearest(true);}else{setNearest(false);setSortMode(value as SortMode);}}} options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{ value: "newest", label: "Newest first" }, { value: "starting", label: "Starting soonest" }, { value: "oldest", label: "Oldest first" }]} />{group!=="Professional Driver"?<WorkListingFilters darkMode={darkMode} value={{category:group===ALL?"":group,vehicle:vehicleFilter,city,keyword:query,sort:sortMode}} categories={categories} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"starting",label:"Starting soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterContracts(v.keyword,v.city,v.category||ALL,v.sort as SortMode,v.vehicle).length} onApply={v=>{setNearest(false);setGroup(v.category||ALL);setVehicleFilter(v.vehicle);setCity(v.city);setQuery(v.keyword);setSortMode(v.sort as SortMode);setPage(1)}}/>:null}</div>
         </div>
 
         {error ? <div className="mb-5 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm font-bold text-red-600">{error}</div> : null}
@@ -264,3 +273,4 @@ export default function ContractsPage() {
     </main>
   );
 }
+

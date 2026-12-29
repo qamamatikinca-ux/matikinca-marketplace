@@ -1,4 +1,9 @@
 "use client";
+
+import NearbyLocationControl, { NearbyDistanceBadge } from "@/components/NearbyLocationControl";
+import {useNearbyListings,useNearbyLocation} from "@/components/NearbyLocationProvider";
+import {listingTown} from "@/lib/nearbyDistance";
+
 import ListingHeart from "@/components/ListingHeart";
 
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
@@ -322,7 +327,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
   }, [mode, rows]);
 
   const vehicleInventory=useMemo(()=>rows.map(row=>listingToSearchResult({...row,listing_kind:"asset"})),[rows]);
-  const visible=useMemo(()=>{
+  const matchedByFilters=useMemo(()=>{
     const parsed=parseMarketplaceQuery(keyword,placeQuery,"asset");
     const filtered=rows.filter(row => {
       if (!equipmentMatches(equipmentKind(row), mode) || !intentMatch(row, intent)) return false;
@@ -363,6 +368,10 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
       return new Date(second.created_at||0).getTime()-new Date(first.created_at||0).getTime();
     });
   },[mode,rows,sort,intent,makeQuery,modelQuery,unitType,yearFrom,yearTo,priceMin,priceMax,mileageMax,placeQuery,keyword]);
+
+  const {ordered:visible,nearest:nearbyFirst,origin:nearbyOrigin}=useNearbyListings(matchedByFilters,listingTown);
+  const {setNearest}=useNearbyLocation();
+  useEffect(()=>{setCurrentPage(1);},[nearbyFirst,nearbyOrigin]);
 
   const promoted = useMemo(() =>
     rows.filter(isActiveVehiclePromotion).sort((a,b) => Number(b.display_tier || 1) - Number(a.display_tier || 1) ||
@@ -421,6 +430,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                   </div>
                   <div className="p-4">
                     <p className={`text-xs font-semibold ${muted}`}>{equipmentKind(row).replace("_", " ")} · {row.city || "South Africa"}</p>
+                    <NearbyDistanceBadge place={listingTown(row)} />
                     <h3 className="mt-1 line-clamp-2 text-base font-black">{row.title || "Commercial vehicle"}</h3>
                     <p className={`mt-2 text-xl font-black ${darkMode ? "text-white" : "text-black"}`}>{formatListingRate(row.rate)}</p>
                   </div>
@@ -434,8 +444,8 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
             <h2 className="text-4xl font-black tracking-[-.05em] md:text-5xl">{"Vehicles"}, trucks and mobile units available</h2>
             <p className={`mt-3 max-w-2xl text-sm font-semibold leading-6 ${muted}`}>Approved commercial stock, presented with the same clear marketplace pattern as LoadLink jobs.</p>
           </div>
-          <LoadLinkSortControl darkMode={darkMode} value={sort} onChange={value=>setSort(value as SortMode)}
- options={[{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}
+          <LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortMode);}}}
+ options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}
  equipment={{value:mode,onChange:value=>onModeChange(value as ViewMode),options:[{value:"all",label:"All equipment"},{value:"trucks",label:"Trucks"},{value:"vehicles",label:"Vehicles"},{value:"trailers_units",label:"Trailers, mobile units & equipment"}]}}
  filter={{value:intent,onChange:value=>setIntent(value as Intent),resultCount:visible.length,options:[{value:"all",label:"All listings"},{value:"sale",label:"For sale",description:"Available to buy"},{value:"rental",label:"For rent",description:"Available to hire or rent"}]}}
  />
@@ -446,6 +456,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
             scope="asset" darkMode={darkMode} placeholder="Make, model, equipment or price..." ariaLabel="Search vehicles"
             location={placeQuery} inventory={vehicleInventory} onOpenResult={href=>{window.location.href=href;}} />
         </div>
+        <NearbyLocationControl darkMode={darkMode} className="mt-3 max-w-3xl" />
         {makeModelVisible ? (
           <section data-loadlink-vehicle-make-search="category-only"
             className={"loadlink-glass mt-6 rounded-[24px] border p-4 shadow-[0_20px_60px_rgba(0,0,0,.12)] backdrop-blur-xl md:p-5 " +
@@ -556,6 +567,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                       </div>
                       <Link href={href} onClick={() => markSeen(String(row.id))} className="mt-3 block text-xl font-black leading-snug tracking-[-.035em] hover:underline hover:underline-offset-4">{row.title || "Commercial vehicle"}</Link>
                       <p className={`mt-2 text-sm font-semibold ${muted}`}>{row.city || "South Africa"} · {postedLabel(row.created_at)}</p>
+                      <NearbyDistanceBadge place={listingTown(row)} />
                       {cardSpecifications(row, kind).length ? (
                         <dl className={`mt-4 grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border p-3 ${darkMode ? "border-white/10 bg-white/[.035]" : "border-black/10 bg-black/[.025]"}`}>
                           {cardSpecifications(row, kind).map((spec) => (
@@ -596,3 +608,4 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
     </section>
   );
 }
+

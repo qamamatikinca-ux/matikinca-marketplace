@@ -1,5 +1,10 @@
 "use client";
 
+import NearbyLocationControl, { NearbyDistanceBadge } from "@/components/NearbyLocationControl";
+import {useNearbyListings,useNearbyLocation} from "@/components/NearbyLocationProvider";
+import {listingTown} from "@/lib/nearbyDistance";
+
+
 import DriverContactDialog from "@/components/DriverContactDialog";
 import LoadLinkImage from "@/components/LoadLinkImage";
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
@@ -148,7 +153,7 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
     },350);
     return()=>{active=false;window.clearTimeout(timeout);controller.abort()};
   },[fullPage,search,location]);
-  const sortedDrivers=useMemo(()=>{
+  const matchingDrivers=useMemo(()=>{
     const parsed=parseMarketplaceQuery(search,location,"driver");
     const term=parsed.tokens.join(" ");
     const rows=Array.from(new Map([...allDrivers,...(searchedDrivers||[])].map(row=>[row.id,row])).values()).filter(row=>{
@@ -175,6 +180,9 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
 
   const driverInventory=useMemo(()=>Array.from(new Map([...allDrivers,...(searchedDrivers||[])].map(row=>[row.id,row])).values()).map(row=>{const item=driverToSearchResult(row);return {...item,searchable:item.searchable+" "+(row.bio||"")};}),[allDrivers,searchedDrivers]);
   function submitSearch(){document.activeElement instanceof HTMLElement&&document.activeElement.blur();document.getElementById("loadlink-driver-results")?.scrollIntoView({behavior:"smooth",block:"start"});}
+  const {ordered:sortedDrivers,nearest:nearbyFirst,origin:nearbyOrigin}=useNearbyListings(matchingDrivers,listingTown);
+  const {setNearest}=useNearbyLocation();
+  useEffect(()=>{setPage(1);},[nearbyFirst,nearbyOrigin]);
   const drivers = fullPage ? sortedDrivers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : sortedDrivers.slice(0, 4);
   const pageCount = Math.max(1, Math.ceil(sortedDrivers.length / PAGE_SIZE));
 
@@ -226,10 +234,11 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
           </div>:null}
         </div>:null}
 
+        {fullPage?<NearbyLocationControl darkMode={darkMode} className="mb-3" />:null}
         <div id="loadlink-driver-results" className={styles.resultsBar}>
           <span>{loading?"Loading drivers…":`${sortedDrivers.length} driver${sortedDrivers.length===1?"":"s"} found`}</span>
-          <LoadLinkSortControl darkMode={darkMode} value={sort} onChange={value=>setSort(value as SortOption)}
-           options={[{value:"recommended",label:"Recommended"},{value:"available",label:"Available first"},{value:"experience",label:"Most experience"},{value:"name",label:"Name A–Z"},{value:"location",label:"Location A–Z"}]}/>
+          <LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortOption);}}}
+           options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"recommended",label:"Recommended"},{value:"available",label:"Available first"},{value:"experience",label:"Most experience"},{value:"name",label:"Name A–Z"},{value:"location",label:"Location A–Z"}]}/>
         </div>
         {notice?<p role="alert" className={styles.empty}>{notice}</p>:null}
         {loading?<div className={styles.empty}>Loading approved drivers…</div>:!drivers.length?<div className={styles.empty}>No approved drivers match your search.</div>
@@ -252,6 +261,7 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
             </div>
             <div className={styles.cardFacts}>
               <span>{place||"South Africa"}</span>
+              <NearbyDistanceBadge place={listingTown(driver)} />
               <span>{driver.licence_code||"Licence on request"}</span>
               <span>{Number(driver.years_experience||0)} {Number(driver.years_experience||0)===1?"year":"years"}</span>
             </div>
@@ -284,4 +294,5 @@ export default function DriversAvailableForWork({ darkMode = false, fullPage = f
 
 function initials(name: string) { return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase() || "LL"; }
 function availabilityScore(value: string) { const clean=String(value||"").toLowerCase(); if(/unavailable|not available|not seeking|employed|busy/.test(clean))return 0;if(clean.includes("immediate")||clean.includes("available now"))return 3;if(clean.includes("available"))return 2;if(clean.includes("notice"))return 1;return 0; }
+
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { serverRateLimit } from "@/lib/serverRateLimit";
 import { autocompleteGeoapifyLocalities, isLocalityQuery, searchGeoapifyLocalities } from "@/lib/geoapify";
 import { SOUTH_AFRICAN_PROVINCES } from "@/lib/southAfricaLocations";
+import { publicTown, townCoordinateMatch } from "@/lib/nearbyDistance";
 
 const SUGGESTION_CACHE = "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400";
 const COORDINATE_CACHE = "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800";
@@ -9,7 +10,8 @@ const COORDINATE_CACHE = "public, max-age=86400, s-maxage=2592000, stale-while-r
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const suggestionsOnly = searchParams.get("mode") === "localities";
-  const limited = serverRateLimit(request, suggestionsOnly ? "location-suggestions" : "location-coordinates", suggestionsOnly ? 8 : 30, 60_000);
+  const distanceOnly = searchParams.get("mode") === "distance";
+  const limited = serverRateLimit(request, suggestionsOnly ? "location-suggestions" : distanceOnly ? "public-town-distances" : "location-coordinates", suggestionsOnly ? 8 : 40, 60_000);
   if (limited) return limited;
 
   const place = String(searchParams.get("place") || "").trim().slice(0, 120);
@@ -27,6 +29,24 @@ export async function GET(request: Request) {
       }, { headers: { "Cache-Control": SUGGESTION_CACHE, "X-LoadLink-Location-Provider": "geoapify" } });
     } catch {
       return NextResponse.json({ error: "Extended location search is temporarily unavailable." }, { status: 503 });
+    }
+  }
+
+  if (distanceOnly) {
+    // Public listing towns only. No device coordinates, addresses, account IDs
+    // or reverse geocoding are accepted in this mode.
+    const town = publicTown(place);
+    if (!town) return NextResponse.json({error:"A recognised town or city is required."},{status:400});
+    if (!apiKey) return NextResponse.json({error:"Town distance lookup is unavailable."},{status:503});
+    try {
+      const matches = await searchGeoapifyLocalities(town.query,apiKey,SOUTH_AFRICAN_PROVINCES);
+      const match=townCoordinateMatch(town,matches);
+      if (!match) return NextResponse.json({error:"Town location could not be verified."},{status:404,headers:{"Cache-Control":"public, max-age=300"}});
+      // Coarse public town centre, sufficient for estimated distance only.
+      return NextResponse.json({lat:Math.round(match.lat*1000)/1000,lon:Math.round(match.lon*1000)/1000,name:match.name,province:match.province},
+        {headers:{"Cache-Control":COORDINATE_CACHE,"X-LoadLink-Location-Provider":"geoapify"}});
+    } catch {
+      return NextResponse.json({error:"Town distance lookup is temporarily unavailable."},{status:503});
     }
   }
 
@@ -76,4 +96,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Distance location lookup is temporarily unavailable." }, { status: 503 });
   }
 }
+
 

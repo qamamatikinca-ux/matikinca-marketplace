@@ -1,5 +1,8 @@
 "use client";
 
+import NearbyLocationControl from "@/components/NearbyLocationControl";
+
+
 import { serviceSearchItem, type ServiceProvider } from "@/lib/serviceProviders";
 import {findProviders} from "@/lib/serviceDirectory";
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
@@ -221,6 +224,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                 </div>
               ) : null}
             </div>
+            <NearbyLocationControl darkMode={darkMode} className="mt-3" browseHref={searchResultsRoute(scope,query,location)} />
           </div>
         </div>
       </section>
@@ -263,3 +267,4 @@ export function VerifiedBadge() {
 function CheckIcon() {
   return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
+
