@@ -1,0 +1,35 @@
+.llSearchPage{--search-bg:#fff;--search-text:#171717;--search-line:#e5e5e5;--search-muted:#636363;min-height:100vh;background:var(--search-bg);color:var(--search-text)}
+.llSearchPage[data-theme=dark]{--search-bg:#111;--search-text:#f6f6f6;--search-line:#333;--search-muted:#b5b5b5}
+.llSearchWidth{width:100%;max-width:1050px;margin:auto;padding:0 20px}
+.llSearchHeader{border-bottom:1px solid var(--search-line);padding-top:19px}
+.llSearchHeader h1{font-size:24px!important;line-height:1.2;letter-spacing:-.03em;font-weight:750;margin:0 0 16px}
+.llSearchForm{display:flex;align-items:stretch;gap:8px;min-width:0}
+.llSearchField{flex:1;min-width:0}
+html body .llSearchPage button.llSearchSubmit{background:#efb735!important;color:#111!important;border:0!important;border-radius:8px!important;box-shadow:none!important;min-height:44px!important;padding:0 15px!important;font-size:14px!important;text-transform:none!important;font-weight:650!important;width:auto!important;white-space:nowrap}
+.llSearchTabs{display:flex;gap:22px;overflow:auto;scrollbar-width:none;margin-top:10px;border-bottom:1px solid var(--search-line)}
+html body .llSearchTabs button{min-width:0!important;width:auto!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;white-space:nowrap;padding:11px 1px!important;min-height:44px!important;font-size:14px!important;color:var(--search-muted)!important;font-weight:550!important;text-transform:none!important;border-bottom:3px solid transparent!important}
+html body .llSearchTabs button[aria-selected=true]{color:var(--search-text)!important;border-bottom-color:#efb735!important;font-weight:750!important}
+.llSearchTools{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:2px 0}
+html body .llSearchTools>button{display:inline-flex;align-items:center;gap:6px;background:transparent!important;border:0!important;box-shadow:none!important;color:inherit!important;font-size:13px!important;font-weight:600!important;padding:6px 0!important;width:auto!important;text-transform:none!important}
+.llSearchFilters{display:grid;gap:10px;padding:12px 0 18px;border-top:1px solid var(--search-line);font-size:13px}
+.llSearchFilterInput{width:100%;min-height:44px;border:1px solid var(--search-line);border-radius:7px;background:transparent;color:inherit;padding:0 10px;font-size:16px}
+.llSearchVehicleFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.llSearchSort,.llSearchFilterActions{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.llSearchSort{justify-content:flex-start}.llSearchSort input{accent-color:#efb735}
+.llSearchFilterActions a{text-decoration:underline;font-size:13px}
+.llSearchResults{padding-top:18px;padding-bottom:64px;scroll-margin-top:85px}
+.llSearchResultHead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--search-line)}
+.llSearchResultHead h2{font-size:16px!important;font-weight:700;margin:0}
+.llSearchRows{display:grid}
+.llSearchResult{display:grid;grid-template-columns:44px minmax(0,1fr) 16px;align-items:center;gap:12px;padding:17px 0;border-bottom:1px solid var(--search-line);text-decoration:none;color:inherit;min-width:0}
+.llSearchIcon{display:grid;place-items:center;color:#a67a19;background:#eab73514;width:44px;height:44px;border-radius:8px}
+.llSearchResultCopy{display:grid;gap:5px;min-width:0}
+.llSearchResultCopy small{color:var(--search-muted);font-size:11px;font-weight:600}
+.llSearchResultCopy strong{font-size:15px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.llSearchResultCopy>span:not([data-ll-nearby-distance]){color:var(--search-muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.llSearchResult>svg{color:var(--search-muted)}
+.llSearchSkeleton{height:86px;background:var(--search-line);opacity:.4;margin:8px 0;border-radius:6px;animation:pulse 1.8s infinite}
+.llSearchWarning{display:flex;justify-content:space-between;gap:12px;padding:12px 0;color:var(--search-muted);font-size:13px}.llSearchWarning button{text-decoration:underline}
+.llSearchEmpty{padding:38px 0;text-align:center}.llSearchEmpty h3{font-weight:700}.llSearchEmpty p{font-size:14px;color:var(--search-muted);margin-top:7px}
+.llSearchRelated{margin-top:35px}.llSearchRelated h2{font-size:17px;font-weight:700}.llSearchRelated a{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--search-line)}.llSearchRelated small{font-size:12px;color:var(--search-muted)}
+@media(min-width:750px){.llSearchWidth{padding:0 28px}.llSearchHeader{padding-top:25px}.llSearchRows{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:30px}.llSearchHeader h1{font-size:28px!important}.llSearchVehicleFilters{grid-template-columns:repeat(4,minmax(0,1fr))}}

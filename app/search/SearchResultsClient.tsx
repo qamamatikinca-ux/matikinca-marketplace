@@ -1,7 +1,8 @@
 "use client";
 
 import NearbyLocationControl, { NearbyDistanceBadge } from "@/components/NearbyLocationControl";
-import { useNearbyListings } from "@/components/NearbyLocationProvider";
+import { useNearbyListings, useNearbyLocation } from "@/components/NearbyLocationProvider";
+import "./search-refresh.css";
 import { resultTown } from "@/lib/nearbyDistance";
 
 
@@ -89,7 +90,9 @@ export default function SearchResultsClient() {
   const [vehicleMaximumKm, setVehicleMaximumKm] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(true);
-  const [sourceFailures, setSourceFailures] = useState(0);
+  const [sourceFailures, setSourceFailures] = useState<string[]>([]);
+  const [retry,setRetry]=useState(0);
+  const {origin,setNearest}=useNearbyLocation();
   const [listings, setListings] = useState<ListingSearchRow[]>([]);
   const [drivers, setDrivers] = useState<DriverSearchRow[]>([]);
   const [vacancies,setVacancies]=useState<DriverVacancySearchRow[]>([]);
@@ -144,7 +147,7 @@ export default function SearchResultsClient() {
         setLoadingMore(false);
       }
     };
-    const failed = () => { if (active) setSourceFailures(count => count + 1); };
+    const failed = (name:string) => { if (active) setSourceFailures(names => [...names,name]); };
 
     // Only fetch data for the chosen tab. All searches query each public category.
     // Persisted public results use short-lived request deduplication.
@@ -152,7 +155,7 @@ export default function SearchResultsClient() {
       if (!active) return;
       setLoading(remaining > 0);
       setLoadingMore(remaining > 0);
-      setSourceFailures(0);
+      setSourceFailures([]);
       if (!wantListings) setListings([]);
       if (!wantDrivers) setDrivers([]);
       if (!wantVacancies) setVacancies([]);
@@ -169,10 +172,10 @@ export default function SearchResultsClient() {
         if (!active) return;
         setListings((data.rows || []).filter(isCurrentListing));
         setLoading(false);
-      }).catch(failed).finally(done);
+      }).catch(()=>failed("Listings")).finally(done);
     }
 
-    if(wantVacancies){void cachedPublicSearch("driver-vacancies:"+scope,async()=>{if(!isSupabaseConfigured)return [] as DriverVacancySearchRow[];let request=supabase.from("driver_vacancies").select("id,listing_term,title,company_name,city,province,employment_type,licence_code,requires_prdp,vehicle_type,pay_terms,description").eq("status","open");if(scope==="job"||scope==="contract")request=request.eq("listing_term",scope);const {data,error}=await request.order("created_at",{ascending:false}).limit(200);if(error)throw error;return (data||[]) as DriverVacancySearchRow[];}).then(data=>{if(active)setVacancies(data);}).catch(failed).finally(done);}
+    if(wantVacancies){void cachedPublicSearch("driver-vacancies:"+scope,async()=>{if(!isSupabaseConfigured)return [] as DriverVacancySearchRow[];let request=supabase.from("driver_vacancies").select("id,listing_term,title,company_name,city,province,employment_type,licence_code,requires_prdp,vehicle_type,pay_terms,description").eq("status","open");if(scope==="job"||scope==="contract")request=request.eq("listing_term",scope);const {data,error}=await request.order("created_at",{ascending:false}).limit(200);if(error)throw error;return (data||[]) as DriverVacancySearchRow[];}).then(data=>{if(active)setVacancies(data);}).catch(()=>failed("Driver vacancies")).finally(done);}
     if (wantDrivers) {
       const search = requested==="driver" ? parseMarketplaceQuery(query,location,"driver").tokens.join(" ") : "";
       const params = new URLSearchParams({ limit: "50", offset: "0" });
@@ -186,36 +189,36 @@ export default function SearchResultsClient() {
         if (!active) return;
         setDrivers(data.drivers || []);
         setLoading(false);
-      }).catch(failed).finally(done);
+      }).catch(()=>failed("Drivers")).finally(done);
     }
 
     if (wantServices) {
       void findProviders({query:requested==="service"?parsed.terms:"",location:parsed.location,limit:100})
-        .then(data=>{if(active)setProviders(data)}).catch(failed).finally(done);
+        .then(data=>{if(active)setProviders(data)}).catch(()=>failed("Services")).finally(done);
     }
     if (wantDealers) {
       const dealerTerm = requested === "dealer" ? parsed.tokens.join(" ").replace(/[%(),]/g, "").slice(0,100) : "";
       const cacheKey = `dealers:${dealerTerm.toLowerCase()}`;
       void cachedPublicSearch(cacheKey, async () => {
         if (!isSupabaseConfigured) return [] as DealerSearchRow[];
-        let request = supabase.from("dealership_profiles")
-          .select("id,slug,name,short_bio,business_description,physical_location,province,verification_status,is_public")
-          .eq("verification_status", "approved").eq("is_public", true);
+        let request = supabase.from("loadlink_public_dealerships")
+          .select("id,slug,name,short_bio,business_description,physical_location,province,verification_status")
+          .eq("verification_status", "approved");
         if (dealerTerm) request = request.or(
           `name.ilike.%${dealerTerm}%,short_bio.ilike.%${dealerTerm}%,business_description.ilike.%${dealerTerm}%,physical_location.ilike.%${dealerTerm}%,province.ilike.%${dealerTerm}%`
         );
-        const { data, error } = await request.order("updated_at", { ascending: false }).limit(50);
+        const { data, error } = await request.order("created_at", { ascending: false }).limit(50);
         if (error) throw error;
         return (data || []) as DealerSearchRow[];
       }).then(data => {
         if (!active) return;
         setDealers(data);
         setLoading(false);
-      }).catch(failed).finally(done);
+      }).catch(()=>failed("Dealerships")).finally(done);
     }
 
     return () => { active = false; };
-  }, [scope, query, location]);
+  }, [scope, query, location, retry]);
 
   const activeQuery = input;
   const activeLocation = place;
@@ -315,175 +318,30 @@ export default function SearchResultsClient() {
   const surface = darkMode ? "border-white/10 bg-[#0d0d0d]" : "border-black/10 bg-white";
   const muted = darkMode ? "text-[#c7c7c7]" : "text-[#585858]";
 
-  return (
-    <main
-      data-loadlink-search-page="autotrader-results"
-      className={darkMode ? "min-h-screen overflow-x-hidden bg-black text-white" : "min-h-screen overflow-x-hidden bg-[#f7f7f5] text-[#191919]"}
-    >
-      <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
-
-      <section className={`border-b ${darkMode ? "border-white/10 bg-[#050505]" : "border-black/10 bg-white"}`}>
-        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-5 md:px-8 md:py-7">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className={`text-[11px] font-semibold uppercase tracking-[.1em] ${muted}`}>LoadLink marketplace</p>
-              <h1 className="mt-1 text-2xl font-bold tracking-[-.035em] sm:text-3xl">Search LoadLink</h1>
-            </div>
-            <Link href="/" className={`hidden text-[12px] font-semibold sm:inline ${muted}`}>Back home</Link>
-          </div>
-
-          <div className="no-scrollbar mt-4 overflow-x-auto py-1" role="tablist" aria-label="Search LoadLink sections">
-            <div className="flex min-w-max items-center gap-1.5">
-              {visibleScopes.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={scope === item.value}
-                  onClick={() => chooseScope(item.value)}
-                  className={`min-h-11 shrink-0 rounded-xl border px-4 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#f6b800] ${
-                    scope === item.value
-                      ? "border-[#f6b800] bg-[#f6b800] text-black"
-                      : darkMode
-                        ? "border-white/20 bg-[#181818] text-white/90 hover:border-white/35"
-                        : "border-black/10 bg-white text-black/64"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <form onSubmit={submit} className={`mt-3 rounded-[16px] border p-3 sm:p-4 ${surface}`}>
-            <MarketplaceSearchInput id="loadlink-results-search" value={input} onChange={setInput} onSubmit={submitSearch}
-              scope={scope} darkMode={darkMode} placeholder={placeholderForScope(scope)} inventory={inventory} location={place}
-              onOpenResult={href=>router.push(href)} />
-
-            <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-              <button
-                type="button"
-                onClick={() => setFiltersOpen((value) => !value)}
-                aria-expanded={filtersOpen}
-                className={`flex h-11 min-w-0 items-center gap-2 rounded-[12px] border px-3 text-left text-[12px] font-semibold ${darkMode ? "border-white/20 bg-[#202020] text-white/90" : "border-black/10 bg-white text-black/65"}`}
-              >
-                <FilterIcon />
-                <span className="truncate">{place || "Filters"}</span>
-              </button>
-              <button type="submit" className="h-11 shrink-0 rounded-[12px] bg-[#f6b800] px-4 text-[12px] font-semibold text-black transition active:scale-[.985] sm:px-5">
-                Search
-              </button>
-            </div>
-
-            {scope === "asset" ? (
-              <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Vehicle filters">
-                {([
-                  ["Year from", vehicleYearFrom, setVehicleYearFrom],
-                  ["Year to", vehicleYearTo, setVehicleYearTo],
-                  ["Maximum price (R)", vehicleMaximumPrice, setVehicleMaximumPrice],
-                  ["Maximum mileage (km)", vehicleMaximumKm, setVehicleMaximumKm],
-                ] as Array<[string, string, (value: string) => void]>).map(([label, value, setter]) => (
-                  <label key={label} className="block min-w-0 text-xs font-semibold">{label}
-                    <input type="number" min="0" value={value} onChange={event => setter(event.target.value)}
-                      className={"mt-1.5 h-11 w-full min-w-0 rounded-lg border px-2.5 text-base outline-none focus:border-[#f6b800] " +
-                        (darkMode ? "border-white/15 bg-[#171717] text-white" : "border-black/10 bg-white text-[#171717]")} />
-                  </label>
-                ))}
-              </div>
-            ) : null}
-
-            {filtersOpen ? (
-              <div className="mt-2">
-                <SouthAfricaLocationInput
-                  id="loadlink-results-location"
-                  value={place}
-                  onChange={setPlace}
-                  darkMode={darkMode}
-                  placeholder="City, town or province"
-                  ariaLabel="Filter LoadLink search results by South African location"
-                  className={`h-11 w-full rounded-[12px] border px-3 text-[14px] font-medium outline-none transition focus:border-[#f6b800] ${darkMode ? "border-white/10 bg-[#171717] text-white placeholder:text-white/38" : "border-black/10 bg-[#fafafa] text-black placeholder:text-black/38"}`}
-                />
-              </div>
-            ) : null}
-          </form>
-          <NearbyLocationControl darkMode={darkMode} className="mt-3" />
-        </div>
-      </section>
-
-      <section data-loadlink-search-results="true" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-6 sm:px-5 md:px-8 md:py-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-current/10 pb-4">
-          <div>
-            <h2 className="text-xl font-black tracking-[-.03em] sm:text-2xl">{scopeLabel(scope)} results</h2>
-            <p className={`mt-1 text-[12px] font-semibold ${muted}`}>{resultCountLabel}</p>
-            {interpretation?.source==="ai"?<p role="status" className={`mt-2 text-[11px] font-semibold ${darkMode?"text-[#f6b800]":"text-[#8f6600]"}`}>Smart search · Published listings only</p>:interpreting?<p className={`mt-2 text-[11px] ${muted}`}>Interpreting your search…</p>:null}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {scope==="service"||(scope==="all"&&inferSearchScope(activeQuery)==="service")?<Link href={routeForScope("service",activeQuery,activeLocation)} className="flex min-h-11 items-center rounded-full bg-[#f6b800] px-4 text-sm font-bold text-black">Service directory</Link>:null}
-            {activeQuery ? <FilterChip label={activeQuery} darkMode={darkMode} /> : null}
-            {activeLocation ? <FilterChip label={activeLocation} darkMode={darkMode} /> : null}
-          </div>
-        </div>
-
-        {sourceFailures > 0 && !loadingMore ? <p role="status" className={`mt-4 rounded-xl border px-4 py-3 text-xs font-medium ${darkMode ? "border-white/20 bg-[#191919] text-white/80" : "border-black/10 bg-white text-black/75"}`}>Some results could not be loaded. Refresh to try again.</p> : null}
-        {loading || (!filteredResults.length && loadingMore) ? (
-          <div className="mt-5 grid gap-3 md:grid-cols-2">
-            {[0, 1, 2, 3].map((item) => <div key={item} className={`h-28 animate-pulse rounded-[16px] border ${surface}`} />)}
-          </div>
-        ) : filteredResults.length ? (
-          <>
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {paginatedResults.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  className={`group grid min-w-0 grid-cols-[46px_minmax(0,1fr)_22px] items-center gap-3 rounded-[16px] border p-3.5 transition ${
-                    darkMode ? "border-white/10 bg-[#0d0d0d] hover:bg-[#151515]" : "border-black/10 bg-white hover:border-black/20"
-                  }`}
-                >
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-[12px] ${darkMode ? "bg-white/[.06] text-[#f6b800]" : "bg-black/[.045] text-[#8f6900]"}`}>
-                    <ResultIcon scope={item.scope} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-[15px] font-black">{item.label}</span>
-                      <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-[.05em] ${darkMode ? "border-white/12 text-white/45" : "border-black/10 text-black/45"}`}>
-                        {scopeLabel(item.scope)}
-                      </span>
-                    </span>
-                    <span className={`mt-1 block truncate text-[12px] font-semibold ${muted}`}>{item.meta}</span>
-                    <NearbyDistanceBadge place={resultTown(item)} />
-                  </span>
-                  <span className={`transition group-hover:translate-x-0.5 ${darkMode ? "text-white/35" : "text-black/35"}`}><ArrowIcon /></span>
-                </Link>
-              ))}
-            </div>
-            {filteredResults.length > RESULTS_PER_PAGE ? (
-              <LoadLinkPagination current={visiblePage} total={totalPages} onChange={changePage} darkMode={darkMode} label="Search result pages" />
-            ) : null}
-          </>
-        ) : (
-          <div className={`mt-5 rounded-[16px] border p-8 text-center ${surface}`}>
-            <h2 className="text-lg font-black">No matching public results</h2>
-            <p className={`mx-auto mt-2 max-w-md text-sm leading-6 ${muted}`}>Try a broader keyword, remove the location filter, or search All.</p>
-          </div>
-        )}
-        {!loading && suggestedJobs.length > 0 ? (
-          <aside className={`mt-8 rounded-[18px] border p-4 sm:p-5 ${surface}`} aria-labelledby="loadlink-related-jobs">
-            <h2 id="loadlink-related-jobs" className="text-lg font-semibold">Related transport jobs</h2>
-            <p className={`mt-1 text-xs leading-5 ${muted}`}>Based on your vehicle interests and recent searches on this device.</p>
-            <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              {suggestedJobs.map(job => (
-                <Link key={job.id} href={job.href} className={`rounded-xl border p-3 no-underline transition hover:border-[#f6b800] ${darkMode ? "border-white/12 bg-[#171817]" : "border-black/10 bg-[#fafafa]"}`}>
-                  <strong className="block line-clamp-2 text-sm font-semibold">{job.label}</strong>
-                  <span className={`mt-1 block truncate text-xs ${muted}`}>{job.meta}</span>
-                </Link>
-              ))}
-            </div>
-          </aside>
-        ) : null}
-      </section>
-    </main>
-  );
+  return <main className="llSearchPage" data-theme={darkMode?"dark":"light"} data-loadlink-search-page="marketplace">
+    <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/>
+    <section className="llSearchHeader"><div className="llSearchWidth">
+      <h1>Search marketplace</h1>
+      <form onSubmit={submit} className="llSearchForm">
+        <div className="llSearchField"><MarketplaceSearchInput id="loadlink-results-search" value={input} onChange={setInput} onSubmit={submitSearch} scope={scope} darkMode={darkMode} placeholder={placeholderForScope(scope)} inventory={inventory} location={place} onOpenResult={href=>router.push(href)}/></div>
+        <button type="submit" className="llSearchSubmit">Search</button>
+      </form>
+      <div className="llSearchTabs" role="tablist" aria-label="Marketplace categories">{visibleScopes.map(item=><button key={item.value} type="button" role="tab" aria-selected={scope===item.value} onClick={()=>chooseScope(item.value)}>{item.label}</button>)}</div>
+      <div className="llSearchTools"><button type="button" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><FilterIcon/> Filters{place?" · "+place:""}</button><NearbyLocationControl darkMode={darkMode}/></div>
+      {filtersOpen&&<div className="llSearchFilters">
+        <label>Location</label><SouthAfricaLocationInput id="loadlink-results-location" value={place} onChange={setPlace} darkMode={darkMode} placeholder="City, town or province" ariaLabel="Filter by South African location" className="llSearchFilterInput"/>
+        {scope==="asset"&&<div className="llSearchVehicleFilters">{([["Year from",vehicleYearFrom,setVehicleYearFrom],["Year to",vehicleYearTo,setVehicleYearTo],["Maximum price (R)",vehicleMaximumPrice,setVehicleMaximumPrice],["Maximum mileage (km)",vehicleMaximumKm,setVehicleMaximumKm]] as Array<[string,string,(v:string)=>void]>).map(([label,value,setter])=><label key={label}>{label}<input className="llSearchFilterInput" type="number" min="0" value={value} onChange={e=>setter(e.target.value)}/></label>)}</div>}
+        {origin&&<label className="llSearchSort"><input type="checkbox" checked={nearbyFirst} onChange={e=>setNearest(e.target.checked)}/> Sort nearest first</label>}
+        <div className="llSearchFilterActions"><Link href="/location-settings">Location settings</Link><button type="button" className="llSearchSubmit" onClick={()=>{submitSearch();setFiltersOpen(false)}}>Apply filters</button></div>
+      </div>}
+    </div></section>
+    <section data-loadlink-search-results="true" className="llSearchWidth llSearchResults">
+      <div className="llSearchResultHead"><h2>{resultCountLabel}</h2>{scope==="service"&&<Link href={routeForScope("service",activeQuery,activeLocation)}>Service directory</Link>}</div>
+      {sourceFailures.length>0&&!loadingMore&&<div className="llSearchWarning" role="status"><span>{sourceFailures.join(", ")} unavailable.</span><button onClick={()=>setRetry(v=>v+1)}>Retry</button></div>}
+      {loading||(!filteredResults.length&&loadingMore)?<div className="llSearchRows" aria-busy="true">{[0,1,2,3].map(n=><div className="llSearchSkeleton" key={n}/>)}</div>:filteredResults.length?<><div className="llSearchRows">{paginatedResults.map(item=><Link key={item.id} href={item.href} className="llSearchResult"><span className="llSearchIcon"><ResultIcon scope={item.scope}/></span><span className="llSearchResultCopy"><small>{scopeLabel(item.scope)}</small><strong>{item.label}</strong><span>{item.meta}</span><NearbyDistanceBadge place={resultTown(item)}/></span><ArrowIcon/></Link>)}</div>{filteredResults.length>RESULTS_PER_PAGE&&<LoadLinkPagination current={visiblePage} total={totalPages} onChange={changePage} darkMode={darkMode} label="Search result pages"/>}</>:<div className="llSearchEmpty"><h3>No matching results</h3><p>Try a different keyword or change your filters.</p></div>}
+      {!loading&&suggestedJobs.length>0&&<aside className="llSearchRelated"><h2>Related transport jobs</h2>{suggestedJobs.map(job=><Link key={job.id} href={job.href}><strong>{job.label}</strong><small>{job.meta}</small></Link>)}</aside>}
+    </section>
+  </main>;
 }
 
 function FilterChip({ label, darkMode }: { label: string; darkMode: boolean }) {
@@ -510,4 +368,5 @@ function ResultIcon({ scope }: { scope: SearchScope }) {
   if (scope === "asset") return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h11v8H3V8Zm11 3h4l3 3v2h-7v-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="7" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/><circle cx="18" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/></svg>;
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14v14H5V5Z" stroke="currentColor" strokeWidth="1.8"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
 }
+
 

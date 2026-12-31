@@ -54,3 +54,7 @@ html body .ll-nearby-sheet .ll-nearby-sheet-secondary{background:transparent!imp
 .ll-nearby-sheet-error{color:#9b5508}
 .ll-nearby-sheet[data-theme="dark"] .ll-nearby-sheet-error{color:#ffd27a}
 @media(max-width:600px){html body .ll-nearby-sheet{inset:auto 0 0;max-width:100%;margin:0 auto;max-height:85dvh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+
+html body [data-ll-nearby-compact]{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
+html body [data-ll-nearby-compact] .ll-nearby-pill{border:0!important;background:transparent!important;box-shadow:none!important;padding:4px 0!important;color:inherit!important;min-height:34px!important;font-size:13px!important;font-weight:600!important;text-transform:none!important}
+html body [data-ll-nearby-distance]{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;font-weight:500!important}

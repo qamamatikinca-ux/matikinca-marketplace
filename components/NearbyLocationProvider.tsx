@@ -9,7 +9,7 @@ type Origin={point:GeoPoint;source:"device"|"town";label:string;expiresAt:number
 type LookupEntry={point:GeoPoint|null;expiresAt:number};
 type ContextValue={
   origin:Origin|null; nearest:boolean; setNearest:(value:boolean)=>void;
-  dismissed:boolean; dismiss:()=>void; enableDevice:()=>void; enableTown:(place:string)=>Promise<void>; disable:()=>void;
+  dismissed:boolean; dismiss:()=>void; enableDevice:()=>void; enableTown:(place:string)=>Promise<void>; disable:(showPrompt?:boolean)=>void;
   pending:boolean; error:string; loadingTowns:number; lookup:(places:string[])=>void; distanceFor:(place:string|null|undefined)=>number|undefined;
 };
 const Context=createContext<ContextValue|null>(null);
@@ -41,15 +41,15 @@ export default function NearbyLocationProvider({children}:{children:ReactNode}){
   const controllers=useRef(new Set<AbortController>());
   const originController=useRef<AbortController|null>(null);
 
-  const disable=useCallback(()=>{
+  const disable=useCallback((showPrompt=false)=>{
     requestNumber.current++;
     originController.current?.abort();originController.current=null;
     active.current=false;
     queue.current=[];queued.current.clear();
     controllers.current.forEach(controller=>controller.abort());
     setOrigin(null);setPending(false);setNearestState(false);setError("");
-    setDismissed(true);setLoadingTowns(0);
-    try{sessionStorage.removeItem(SESSION_KEY);sessionStorage.setItem(DISMISSED_KEY,"1");}catch{}
+    setDismissed(!showPrompt);setLoadingTowns(0);
+    try{sessionStorage.removeItem(SESSION_KEY);if(showPrompt)sessionStorage.removeItem(DISMISSED_KEY);else sessionStorage.setItem(DISMISSED_KEY,"1");}catch{}
   },[]);
 
   useEffect(()=>{
@@ -60,7 +60,7 @@ export default function NearbyLocationProvider({children}:{children:ReactNode}){
         if(validPoint(previous.point)&&["device","town"].includes(previous.source)&&typeof previous.label==="string"&&
           Number.isFinite(previous.expiresAt)&&previous.expiresAt>Date.now()&&previous.expiresAt<=Date.now()+TTL){
           const point=approximateDevicePoint(previous.point);
-          if(point){active.current=true;setOrigin({point,source:previous.source,label:previous.label.slice(0,100),expiresAt:previous.expiresAt});setNearestState(previous.nearest!==false);}
+          if(point){sessionStorage.setItem(DISMISSED_KEY,"1");active.current=true;setOrigin({point,source:previous.source,label:previous.label.slice(0,100),expiresAt:previous.expiresAt});setNearestState(previous.nearest!==false);}
         }else sessionStorage.removeItem(SESSION_KEY);
       }
       setDismissed(sessionStorage.getItem(DISMISSED_KEY)==="1");
@@ -82,8 +82,8 @@ export default function NearbyLocationProvider({children}:{children:ReactNode}){
   },[origin,disable]);
 
   const remember=useCallback((next:Origin)=>{
-    active.current=true;setOrigin(next);setNearestState(true);setPending(false);setError("");
-    try{sessionStorage.setItem(SESSION_KEY,JSON.stringify({...next,nearest:true}));}catch{}
+    active.current=true;setDismissed(true);setOrigin(next);setNearestState(true);setPending(false);setError("");
+    try{sessionStorage.setItem(SESSION_KEY,JSON.stringify({...next,nearest:true}));sessionStorage.setItem(DISMISSED_KEY,"1");}catch{}
   },[]);
   const setNearest=useCallback((value:boolean)=>{
     setNearestState(value);
@@ -177,3 +177,4 @@ export function useNearbyListings<T>(rows:readonly T[],getPlace:(row:T)=>string|
   const ordered=useMemo(()=>nearest?orderNearest(rows,row=>distanceFor(getPlace(row))):rows,[rows,nearest,distanceFor,getPlace]);
   return {ordered,nearest,origin,distanceFor};
 }
+
