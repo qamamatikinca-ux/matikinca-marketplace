@@ -31,3 +31,26 @@ html[data-loadlink-theme="dark"] body [data-ll-nearby-distance]{color:#ffda70;ba
 /* Existing home search styles hide paragraph copy; keep permission text visible. */
 html body [data-ll-nearby-control] .ll-nearby-privacy,html body [data-ll-nearby-control] .ll-nearby-message{display:block!important;visibility:visible!important;opacity:.76!important;max-height:none!important;overflow:visible!important}
 html body [data-ll-nearby-control] .ll-nearby-credit{display:block!important;font-size:10px;font-weight:450;line-height:1.3;opacity:.65;margin-top:7px;letter-spacing:normal;text-transform:none}
+
+/* Compact search action replaces the permanent permission card. */
+.ll-nearby-bar{display:flex;align-items:center;flex-wrap:wrap;gap:9px;min-height:42px;text-transform:none;letter-spacing:normal}
+html body [data-ll-nearby-compact] .ll-nearby-pill{display:inline-flex!important;align-items:center!important;gap:7px!important;width:auto!important;min-height:38px!important;height:auto!important;padding:7px 11px!important;border:1px solid #c4a652!important;border-radius:8px!important;background:#fff9e7!important;color:#332700!important;font-size:13px!important;font-weight:650!important;line-height:1.4!important;text-transform:none!important;box-shadow:none!important}
+html body [data-ll-nearby-compact][data-theme="dark"] .ll-nearby-pill{background:#242015!important;color:#f6cf63!important;border-color:#66531e!important}
+.ll-nearby-dot{width:6px;height:6px;border-radius:50%;background:#ab8b24}
+html body .ll-nearby-sort{width:auto!important;min-height:36px!important;height:auto!important;padding:6px!important;border:0!important;background:transparent!important;color:inherit!important;font-size:12px!important;text-transform:none!important;box-shadow:none!important;white-space:normal!important}
+.ll-nearby-hint{font-size:12px;opacity:.72;font-weight:450}
+html body .ll-nearby-sheet{position:fixed;inset:0;margin:auto;max-width:min(430px,calc(100vw - 24px));width:100%;max-height:calc(100dvh - 30px);overflow-y:auto;border:1px solid #ddd6c3;border-radius:16px;padding:0;background:white;color:#171717;box-shadow:0 16px 60px #0003;text-align:left;z-index:2147483600;}
+html body .ll-nearby-sheet[data-theme="dark"]{background:#151515;color:white;border-color:#3a352a}
+.ll-nearby-sheet::backdrop{background:#0007}
+.ll-nearby-sheet-inner{padding:20px;display:grid;gap:12px}
+.ll-nearby-sheet-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ll-nearby-sheet-title h2{margin:0;font-size:22px!important;font-weight:700;text-align:left;letter-spacing:-.025em}
+html body .ll-nearby-sheet-title button{background:transparent!important;color:inherit!important;border:0!important;width:38px!important;height:38px!important;min-height:0!important;font-size:26px!important;box-shadow:none!important}
+.ll-nearby-sheet p{margin:0;font-size:14px!important;line-height:1.5;text-transform:none;letter-spacing:normal}
+html body .ll-nearby-sheet button.ll-nearby-sheet-gold,html body .ll-nearby-sheet button.ll-nearby-sheet-secondary{display:flex!important;align-items:center;justify-content:center;gap:8px;width:100%;height:auto!important;min-height:44px!important;padding:10px 14px!important;border-radius:8px!important;font-size:14px!important;text-transform:none!important;box-shadow:none!important;line-height:1.3!important}
+html body .ll-nearby-sheet .ll-nearby-sheet-gold{background:#eeb52d!important;color:#171717!important;border:1px solid #eeb52d!important}
+html body .ll-nearby-sheet .ll-nearby-sheet-secondary{background:transparent!important;color:inherit!important;border:1px solid #a5a5a5!important}
+.ll-nearby-sheet small{font-size:11px!important;opacity:.72;line-height:1.4}
+.ll-nearby-sheet-error{color:#9b5508}
+.ll-nearby-sheet[data-theme="dark"] .ll-nearby-sheet-error{color:#ffd27a}
+@media(max-width:600px){html body .ll-nearby-sheet{inset:auto 0 0;max-width:100%;margin:0 auto;max-height:85dvh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}}

@@ -314,21 +314,11 @@ export default function LegalPage() {
           </PolicySection>
 
           <PolicySection number="13" title="Accidental Payments and Refund Requests">
-            <p>Where a user believes that a payment was unintentionally made directly to LoadLink, the user should submit a refund request within 5 days of the payment.</p>
-            <p>LoadLink may investigate the request before approving a refund. The review may consider:</p>
-            <BulletList
-              items={[
-                "when the payment was made;",
-                "what service was purchased;",
-                "whether the service has already been substantially used;",
-                "whether credits or promotional benefits have been consumed;",
-                "whether a previous refund has already been issued;",
-                "evidence of duplicate payment;",
-                "suspected abuse or fraudulent activity; and",
-                "any applicable consumer-protection requirements.",
-              ]}
-            />
-            <p>Eligible refunds will be returned, where reasonably possible, to the original payment method. The 5-day accidental-payment review process does not remove, reduce or replace any cancellation, cooling-off, refund or other consumer right that applies under South African law. Where applicable law provides the user with a greater right or longer period, the applicable law will prevail.</p>
+            <p>For an accidental purchase or a change of mind, you may request a refund of an eligible payment made directly to LoadLink within seven days of the confirmed payment, provided you have not used the paid package benefits. This is our voluntary change-of-mind policy; it is not a limitation on your legal rights.</p>
+            <p>We check the payment reference and date, actual activation or consumption of paid listing credits, use of paid package privileges, and any existing refund request or completed refund. Ordinary sign-in, viewing a public page or using a free feature is not evidence of paid benefit use.</p>
+            <p>Open Payments &amp; billing in your account to check eligibility, read these terms and submit a request. If the seven-day period has ended or recorded paid benefits were used, a routine change-of-mind request cannot be submitted. If you dispute the record, were charged incorrectly, or believe you have a legal cancellation or refund right, contact a LoadLink support agent for individual review. This route is always available.</p>
+            <p>South African consumer protections may apply independently, including the Electronic Communications and Transactions Act 25 of 2002 (sections 42–44) and the Consumer Protection Act 68 of 2008, including rights concerning cancellation and service quality. In applicable online service transactions, the statutory cooling-off period is measured from conclusion of the agreement, subject to statutory exceptions, including services begun with the consumer's consent. LoadLink will not treat activation or use alone as a waiver of statutory rights. Where the law requires a refund, we will process it within the applicable statutory period and to the original payment method where possible.</p>
+            <p>To ask about duplicate, unauthorised or incorrect charges, non-delivery or poor service, use <a href="/help?agent=refund">Talk to a support agent</a>. There is no automatic financial refund merely because a request was submitted.</p>
           </PolicySection>
 
           <PolicySection number="14" title="Subscription Cancellation">
@@ -510,3 +500,4 @@ export default function LegalPage() {
     </main>
   );
 }
+

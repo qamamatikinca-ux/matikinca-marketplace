@@ -187,6 +187,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
       { label: "My posts", href: "/my-posts", description: "Manage your listings", icon: "posts" },
       { label: "Liked posts", href: "/account/liked-posts", description: "Your saved listings", icon: "liked" },
        { label: "History", href: "/history", description: "Jobs, contracts and driver records", icon: "history" },
+      { label: "Payments & billing", href: "/account/packages", description: "Payments, packages and refunds", icon: "packages" as const },
       ...(account.driverProfile ? [{ label: "My driver profile", href: "/driver-profile", description: "Your profile and documents", icon: "driver" as const }] : []),
       ...(dealerLink ? [dealerLink] : []),
       { label: "Profile settings", href: "/account/settings", description: "Your account", icon: "settings" },
@@ -198,6 +199,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
       { label: "My posts", href: "/my-posts", description: "Manage your listings", icon: "posts" },
       { label: "Liked posts", href: "/account/liked-posts", description: "Your saved listings", icon: "liked" },
        { label: "History", href: "/history", description: "Jobs, contracts and driver records", icon: "history" },
+      { label: "Payments & billing", href: "/account/packages", description: "Payments, packages and refunds", icon: "packages" as const },
       { label: "Packages", href: "/packages", description: "Manual, Pro and Dealer plans", icon: "packages" },
       ...(account.driverProfile ? [{ label: "Driver profile", href: "/driver-profile", description: "Manage your driver profile", icon: "driver" as const }] : []),
       ...(dealerLink ? [dealerLink] : []),
@@ -320,3 +322,4 @@ function MenuItemIcon({ name }: { name: IconName }) {
       return <svg {...common}><path d="M4 7h16v13H4V7Zm4-3h8v3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
   }
 }
+

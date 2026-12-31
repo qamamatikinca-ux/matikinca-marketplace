@@ -40,7 +40,7 @@ export default function LinkBot({hideLauncher=false}:{hideLauncher?:boolean}={})
   function startAgentHandover() {
     setOpen(true);
     setHandover(true);
-    setMessages((current) => [...current, { from: "bot", text: "Describe what happened, including the affected page or listing. Your issue will become a numbered support case. You can choose whether to include recent LinkBot questions." }]);
+    setMessages((current) => [...current, { from: "bot", text: new URLSearchParams(window.location.search).get("agent")==="refund" ? "Tell us which payment you need assistance with and why. Our support team can review a disputed eligibility result, an incorrect or duplicate charge, a service issue, or another cancellation or refund right. Do not include card or banking details." : "Describe what happened, including the affected page or listing. Your issue will become a numbered support case. You can choose whether to include recent LinkBot questions." }]);
     setChoices(["Cancel support handover"]);
   }
 
@@ -61,7 +61,8 @@ export default function LinkBot({hideLauncher=false}:{hideLauncher?:boolean}={})
       }
       const pathname = window.location.pathname;
       const listingMatch = pathname.match(/^\/listing\/([0-9a-f-]{36})$/i);
-      const subject = listingMatch ? "Help with a LoadLink listing" : `Help with ${pathname === "/help" ? "LoadLink" : pathname.replace(/^\//, "").replaceAll("-", " ")}`;
+      const refundSupport = new URLSearchParams(window.location.search).get("agent")==="refund";
+      const subject = refundSupport ? "Refund eligibility or payment dispute" : listingMatch ? "Help with a LoadLink listing" : `Help with ${pathname === "/help" ? "LoadLink" : pathname.replace(/^\//, "").replaceAll("-", " ")}`;
       const recentQuestions=includeRecentQuestions ? messages.filter(item=>item.from==="user"&&!/^(talk to an agent|try support request again)$/i.test(item.text)).slice(-4).map(item=>item.text.slice(0,350)).join("\n- ") : "";
       const result = await supabase.rpc("loadlink_create_support_ticket", {
         p_subject: subject,
@@ -190,3 +191,4 @@ export default function LinkBot({hideLauncher=false}:{hideLauncher?:boolean}={})
     </>
   );
 }
+
