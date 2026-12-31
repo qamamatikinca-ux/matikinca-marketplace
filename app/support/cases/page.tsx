@@ -19,7 +19,7 @@ export default function SupportCasesPage(){
  const loadCases=useCallback(async()=>{
   const r=await supabase.rpc("loadlink_support_my_cases",{p_limit:40});
   if(r.error)throw r.error;
-  const list=(r.data||[]) as Case[];setCases(list);
+  const list=(r.data||[]) as Case[];setCases(old=>{const selectedCase=old.find(x=>x.id===selectedRef.current);return selectedCase&&!list.some(x=>x.id===selectedCase.id)?[selectedCase,...list]:list;});
   return list;
  },[]);
  const loadThread=useCallback(async(id:string)=>{
@@ -30,7 +30,7 @@ export default function SupportCasesPage(){
  },[]);
  useEffect(()=>{let active=true;void supabase.auth.getUser().then(async({data})=>{
    if(!active)return;setUid(data.user?.id||"");
-   if(data.user){try{const list=await loadCases();if(!active)return;setSelected(current=>{const requested=new URLSearchParams(window.location.search).get("case");return list.some(x=>x.id===current)?current:requested&&list.some(x=>x.id===requested)?requested:(list[0]?.id||"");});}catch(e){setNotice(e instanceof Error?e.message:"Support cases unavailable.");}}
+   if(data.user){try{let list=await loadCases();if(!active)return;const requested=new URLSearchParams(window.location.search).get("case");if(requested&&/^[a-f0-9-]{36}$/i.test(requested)&&!list.some(x=>x.id===requested)){const res=await supabase.rpc("loadlink_support_case_thread",{p_case_id:requested});if(!active)return;if(!res.error&&res.data?.id===requested){const row=res.data as Thread;list=[row,...list];setCases(list);}else{setNotice("The requested support case is unavailable to your account.");setSelected("");return;}}setSelected(current=>requested&&list.some(x=>x.id===requested)?requested:list.some(x=>x.id===current)?current:(list[0]?.id||""));}catch(e){setNotice(e instanceof Error?e.message:"Support cases unavailable.");}}
  }).catch(()=>setNotice("Unable to check your account.")).finally(()=>{if(active){setReady(true);setLoading(false);}});
  return()=>{active=false};},[loadCases]);
  useEffect(()=>{if(!uid||!selected)return;void loadThread(selected).catch(()=>setNotice("This case could not be loaded."));},[uid,selected,loadThread]);
@@ -57,7 +57,7 @@ export default function SupportCasesPage(){
      <p className={"mt-2 max-w-2xl text-sm leading-6 "+muted}>Keep every update and reply together, from your first question to resolution.</p>
    </div>
    {notice?<p role="status" className="mt-4 rounded-xl border border-[#f6b800]/35 p-3 text-sm">{notice}</p>:null}
-   {!ready||loading?<p className="mt-8 text-sm">Loading your cases…</p>:!uid?<div className={"mt-8 rounded-2xl border p-7 "+surface}><p>Sign in to view conversations linked to your account.</p><Link href="/login?next=%2Fsupport%2Fcases" className="mt-4 inline-flex rounded-xl bg-[#f6b800] px-5 py-3 text-xs font-black text-black">Sign in</Link></div>:
+   {!ready||loading?<p className="mt-8 text-sm">Loading your cases…</p>:!uid?<div className={"mt-8 rounded-2xl border p-7 "+surface}><p>Sign in to view conversations linked to your account.</p><Link href={typeof window!=="undefined"?"/login?next="+encodeURIComponent(window.location.pathname+window.location.search):"/login?next=%2Fsupport%2Fcases"} className="mt-4 inline-flex rounded-xl bg-[#f6b800] px-5 py-3 text-xs font-black text-black">Sign in</Link></div>:
    <div className="ll-support-inbox mt-7 grid gap-4 md:grid-cols-[minmax(235px,0.7fr)_minmax(0,1.4fr)]">
     <section className={"overflow-hidden rounded-2xl border "+surface}>
      <div className="ll-support-list-heading"><h2>Your cases <span>({cases.length})</span></h2><label><span className="sr-only">Find a support case</span><input type="search" placeholder="Search subject or case number" value={query} onChange={event=>setQuery(event.target.value)}/></label><div role="group" aria-label="Filter cases">{["all","open","closed"].map(value=><button key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value==="all"?"All cases":value==="open"?"Open":"Resolved"}</button>)}</div></div>
@@ -86,3 +86,4 @@ export default function SupportCasesPage(){
   </div>
  </main>
 }
+
