@@ -407,6 +407,7 @@ export default function AccountSettingsPage() {
         {settingsView === "notifications" ? (
           <section id="notifications" className={`mt-6 max-w-3xl border p-5 md:p-7 ${surface}`}>
             <h2 className="text-xl font-bold">Notification preferences</h2>
+            <SettingsRoute href="/account/email-preferences" title="Opportunity and marketing emails" description="Choose driver jobs, transport jobs, contracts and promotional updates for your preferred area." darkMode={darkMode} />
             <p className={`mt-2 text-sm leading-6 ${muted}`}>Choose which LoadLink updates you receive. These preferences are saved to your account.</p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               <Toggle label="Email account updates" checked={form.email_notifications} busy={preferenceSaving === "email_notifications"} onChange={(value) => void savePreference("email_notifications", value)} darkMode={darkMode} />
@@ -557,3 +558,4 @@ function resizeAvatar(file: File): Promise<Blob> {
     image.src = url;
   });
 }
+
