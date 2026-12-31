@@ -110,7 +110,40 @@ export async function POST(request: NextRequest) {
         return Response.json({ error: "Verified payment did not map to a supported LoadLink entitlement." }, { status: 409 });
       }
       if (finalized.error) throw finalized.error;
+      // Record independently verified, signed provider evidence for the email queue.
+      // Leave entitlement and payment-state decisions to the existing finalization workflow.
+      const evidence=await admin.from("admin_payment_events").upsert({
+        payment_id:payment.data.id,provider:"paystack",provider_event_id:"charge.success:"+String(verified.data.id||reference),
+        event_type:"charge.success",signature_verified:true,processed_at:new Date().toISOString(),
+        payload:{reference,amount_cents:Number(verified.data.amount),currency:String(verified.data.currency).toUpperCase()}
+      },{onConflict:"provider,provider_event_id",ignoreDuplicates:true});
+      if(evidence.error) throw evidence.error;
       return Response.json({ ok: true });
+    }
+
+    if (event.event === "refund.processed") {
+      // Signed webhook plus an independent provider refund lookup. No refund is initiated here.
+      const refundId=String(data.id||data.refund_id||"");
+      if(!/^\d{1,20}$/.test(refundId))return Response.json({ok:true});
+      const response=await fetch("https://api.paystack.co/refund/"+encodeURIComponent(refundId),{
+        headers:{Authorization:"Bearer "+secret},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)
+      });
+      const verified=await response.json();
+      const refund=verified?.data;
+      if(!response.ok||verified?.status!==true||refund?.domain!=="live"||refund?.status!=="processed"||String(refund.id)!==refundId)return Response.json({error:"Refund could not be verified."},{status:409});
+      const transaction=String(typeof refund.transaction==="object"?refund.transaction?.id:refund.transaction);
+      if(!/^\d{1,25}$/.test(transaction))return Response.json({error:"Refund transaction not matched."},{status:409});
+      const payment=await admin.from("admin_payments").select("id,user_id,amount_cents,currency").eq("provider","paystack").eq("provider_transaction_id",transaction).maybeSingle();
+      if(payment.error)throw payment.error;
+      const amount=Number(refund.amount),currency=String(refund.currency||"").toUpperCase();
+      if(!payment.data?.user_id||!Number.isSafeInteger(amount)||amount<=0||amount>Number(payment.data.amount_cents)||currency!==String(payment.data.currency||"").toUpperCase())return Response.json({error:"Refund requires reconciliation."},{status:409});
+      const evidence=await admin.from("admin_payment_events").upsert({
+        payment_id:payment.data.id,provider:"paystack",provider_event_id:"refund.processed:"+refundId,event_type:"refund.processed",signature_verified:true,
+        processed_at:new Date().toISOString(),payload:{verified_refund_id:refundId,amount_cents:amount,currency}
+      },{onConflict:"provider,provider_event_id",ignoreDuplicates:true});
+      if(evidence.error)throw evidence.error;
+      // Financial records and entitlements are not changed by this notification-only branch.
+      return Response.json({ok:true});
     }
 
     if (event.event === "subscription.create") {
@@ -165,3 +198,4 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Webhook processing failed." }, { status: 500 });
   }
 }
+

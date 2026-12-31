@@ -106,8 +106,9 @@ export default function BillingHistoryPage() {
             </div>
           ) : <div className={styles.panelBody}><div className={styles.empty}>No billing records are available for your account yet. When a payment is recorded, it will appear here.</div></div>}
         </section>
-        <div className={styles.buttonRow}><Link href="/packages/manage" className={styles.secondary}>Back to plan overview</Link><Link href="/help" className={styles.secondary}>Billing support</Link></div>
+        <div className={styles.buttonRow}><Link href="/packages/manage" className={styles.secondary}>Back to plan overview</Link><Link href="/account/refund-request" className={styles.secondary}>Request a refund</Link><Link href="/help" className={styles.secondary}>Billing support</Link></div>
       </div>
     </main>
   );
 }
+
