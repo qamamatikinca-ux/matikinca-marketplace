@@ -6,6 +6,7 @@ import { isAuthenticatedUser, safeNextPath } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
 
 const EXEMPT_PREFIXES = [
+  "/start",
   "/login",
   "/signup",
   "/forgot-password",
