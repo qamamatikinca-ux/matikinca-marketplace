@@ -1,4 +1,5 @@
 "use client";
+import {requestEmailOptIn} from "@/lib/emailOptIn";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export default function DealerApplication(){
  useEffect(()=>{if(!context||!["submitted","under_review"].includes(context.verification_status))return;const t=window.setInterval(()=>{if(!document.hidden)void refresh();},20000);return()=>window.clearInterval(t);},[context?.verification_status,refresh]);
  async function create(e:React.FormEvent){e.preventDefault();if(lock.current||!authority)return;lock.current=true;setBusy(true);setError("");try{
   await requireVerifiedContacts([form.phone],true);
-  await dealerFetch("/api/dealer/context",{method:"POST",body:JSON.stringify({action:"create_business_application",...form,authority})});await refresh();
+  await dealerFetch("/api/dealer/context",{method:"POST",body:JSON.stringify({action:"create_business_application",...form,authority})});requestEmailOptIn();await refresh();
  }catch(e){setError(e instanceof Error?e.message:"Could not save dealership details.");}finally{lock.current=false;setBusy(false);}}
  const field=(key:keyof typeof initial,label:string,options:React.InputHTMLAttributes<HTMLInputElement>={})=><label className="block text-sm font-semibold">{label}<input {...options} value={form[key]} disabled={busy} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))} className="mt-2 min-h-12 w-full rounded-lg border border-current/15 bg-transparent px-3 font-normal"/></label>;
  const pending=Boolean(context&&["submitted","under_review"].includes(context.verification_status));
@@ -47,3 +48,4 @@ export default function DealerApplication(){
  </div>:!error?<form onSubmit={create} className="mt-6 grid gap-4"><h2 className="border-b border-current/10 pb-2 text-lg font-semibold">Business information</h2>{field("name","Dealership trading name",{required:true,maxLength:120})}{field("legal_name","Registered company name",{required:true,maxLength:160})}{field("registration_number","Company registration number",{required:true,maxLength:30,placeholder:"YYYY/NNNNNN/NN"})}{field("address","Physical business address",{required:true,maxLength:180})}{field("city","City or town",{required:true,maxLength:80})}<label className="block text-sm font-semibold">Province<select required disabled={busy} value={form.province} onChange={e=>setForm(v=>({...v,province:e.target.value}))} className="mt-2 min-h-12 w-full rounded-lg border border-current/15 bg-transparent px-3"><option value="">Select province</option>{provinces.map(p=><option key={p}>{p}</option>)}</select></label>{field("email","Business email",{type:"email",required:true,maxLength:160})}{field("phone","Business phone",{type:"tel",required:true,maxLength:24})}{field("website","Website (optional)",{type:"url",maxLength:200})}<h2 className="border-b border-current/10 pb-2 pt-3 text-lg font-semibold">Authorised business representative</h2>{field("representative","Representative name",{required:true,maxLength:160})}{field("position","Position in the business",{required:true,maxLength:100})}<label className="flex gap-3 text-sm"><input type="checkbox" checked={authority} onChange={e=>setAuthority(e.target.checked)} className="accent-[#f6b800]"/>I have authority to register this dealership and confirm the business information is correct.</label><SensitiveInformationNotice purpose="business"/><button type="submit" disabled={busy||!authority} className="min-h-12 rounded-lg bg-[#f6b800] font-semibold !text-black disabled:opacity-40">{busy?"Saving…":"Continue to business documents"}</button></form>:null}
  </div></main>;
 }
+

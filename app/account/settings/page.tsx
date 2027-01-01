@@ -1,6 +1,7 @@
 "use client";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 
+import BrowsePreferences from "@/components/BrowsePreferences";
 import FirebaseNotificationSettings from "@/components/FirebaseNotificationSettings";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -352,6 +353,7 @@ export default function AccountSettingsPage() {
                 </div>
               </section>
             ))}
+            <BrowsePreferences darkMode={darkMode} signedIn />
           </div>
         ) : (
           <button
@@ -397,6 +399,7 @@ export default function AccountSettingsPage() {
             <div className="mt-5 grid gap-2">
               <SettingsRoute href="/account/settings#profile" title="Operating location" description="Edit the city and province on your professional profile." darkMode={darkMode} onClick={() => setSettingsView("profile")} />
               <SettingsRoute href={hasDriverProfile ? "/driver-profile" : "/driver-portal"} title="Driver profile and availability" description={hasDriverProfile ? "Update your driver profile or availability." : "Create a professional driver profile."} darkMode={darkMode} />
+              <SettingsRoute href="/services/manage" title="My services" description="Business profile, advertising and service requests." darkMode={darkMode} />
               <SettingsRoute href="/list-your-vehicle" title="Vehicle and mobile-unit listings" description="List equipment or resume a listing." darkMode={darkMode} />
               <SettingsRoute href="/jobs" title="Find transport jobs" description="Search current work using filters." darkMode={darkMode} />
               <SettingsRoute href="/contracts" title="Find contracts" description="Explore recurring or long-term transport opportunities." darkMode={darkMode} />
@@ -558,4 +561,5 @@ function resizeAvatar(file: File): Promise<Blob> {
     image.src = url;
   });
 }
+
 

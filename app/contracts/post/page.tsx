@@ -1,4 +1,5 @@
 "use client";
+import {requestEmailOptIn} from "@/lib/emailOptIn";
 import ListingMediaRecommendation, { LISTING_MEDIA_REQUIRED } from "@/components/ListingMediaRecommendation";
 import ListingCoverCustomizer from "@/components/ListingCoverCustomizer";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
@@ -301,7 +302,7 @@ export default function PostContractPage() {
       }
       void clearVehiclePhotos(auth.user.id,"contract:"+requestId.current);
       try { localStorage.removeItem(`${DRAFT}:${auth.user.id}`); localStorage.removeItem(`${DRAFT}:request:${auth.user.id}`); } catch { /* Confirmed server success remains valid when local storage is unavailable. */ }
-      setSubmitted(true);
+      setSubmitted(true); requestEmailOptIn();
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { kind: "success", title: "Contract submitted", message: "LoadLink received the contract. Opening your submission.", duration: 5200 } }));
       window.setTimeout(() => router.replace(listingId?"/submissions/"+encodeURIComponent(listingId):"/my-posts"), 850);
     } catch (error) {
@@ -366,3 +367,4 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function Review({ label, value }: { label: string; value: string }) {
   return <div className="grid grid-cols-[88px_1fr] gap-3 px-4 py-3.5"><span className="text-[10px] font-black uppercase opacity-40">{label}</span><span className="min-w-0 text-xs font-semibold">{value}</span></div>;
 }
+

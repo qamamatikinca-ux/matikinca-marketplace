@@ -1,4 +1,5 @@
 "use client";
+import {requestEmailOptIn} from "@/lib/emailOptIn";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
@@ -134,6 +135,7 @@ export default function CompleteProfilePage() {
       window.localStorage.removeItem(draftKey(userId));
       await Promise.allSettled([syncAccountState(), refreshLoadLinkAccount()]);
       window.dispatchEvent(new Event("loadlink-profile-updated"));
+      requestEmailOptIn();
       router.replace(next);
     } catch (error) {
       setMessage(error instanceof Error&&/verify|verification/i.test(error.message)?error.message:onboardingMessage(error));
@@ -166,3 +168,4 @@ export default function CompleteProfilePage() {
     </AuthShell>
   );
 }
+

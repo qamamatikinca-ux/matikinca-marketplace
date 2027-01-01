@@ -12,7 +12,7 @@ import { useUnreadMessages } from "@/lib/useUnreadMessages";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 import LoadLinkGearIcon from "@/components/LoadLinkGearIcon";
 import LoadLinkLogo from "@/components/LoadLinkLogo";
-import { readLoadLinkSimpleMode, setLoadLinkSimpleMode } from "@/components/SimpleModeCoordinator";
+import { readLoadLinkSimpleMode } from "@/components/SimpleModeCoordinator";
 
 type IconName = "history" | "home" | "briefcase" | "contract" | "drivers" | "help" | "messages" | "notifications" | "posts" | "settings" | "driver" | "dealer" | "packages" | "tools" | "activity" | "simple" | "liked";
 type MenuLink = { label: string; href: string; description: string; icon: IconName };
@@ -25,8 +25,6 @@ const marketplaceLinks: MenuLink[] = [
   { label: "Service providers", href: "/services", description: "Find services or list your business", icon: "dealer" },
   { label: "Tools", href: "/tools", description: "Quotes and logistics helpers", icon: "tools" },
   { label: "Vehicles", href: "/list-your-vehicle", description: "Browse and list vehicles", icon: "posts" },
-  {label:"Search location",href:"/location-settings",description:"Manage nearby search",icon:"settings"},
-  { label: "Getting started", href: "/start", description: "Take the optional LoadLink guide", icon: "help" },
   { label: "Help centre", href: "/help", description: "Support and safety guidance", icon: "help" },
 ];
 
@@ -202,8 +200,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
       { label: "Liked posts", href: "/account/liked-posts", description: "Your saved listings", icon: "liked" },
        { label: "History", href: "/history", description: "Jobs, contracts and driver records", icon: "history" },
       { label: "Payments & billing", href: "/account/packages", description: "Payments, packages and refunds", icon: "packages" as const },
-      { label: "My services", href: "/services/manage", description: "Business services and requests", icon: "dealer" },
-      ...(account.driverProfile ? [{ label: "Driver profile", href: "/driver-profile", description: "Manage your driver profile", icon: "driver" as const }] : []),
+          ...(account.driverProfile ? [{ label: "Driver profile", href: "/driver-profile", description: "Manage your driver profile", icon: "driver" as const }] : []),
       ...(dealerLink ? [dealerLink] : []),
 
       { label: "Profile settings", href: "/account/settings", description: "Profile, account and alerts", icon: "settings" },
@@ -249,13 +246,8 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
           <div className="flex flex-1 flex-col justify-center px-5 py-8"><div className={`rounded-[24px] border p-6 ${border} ${darkMode ? "bg-white/[.035]" : "bg-white"}`}><h2 className="text-3xl font-black tracking-[-.04em]">Welcome to LoadLink</h2><p className={`mt-3 text-sm font-semibold leading-6 ${muted}`}>Sign in to post, message and manage your account, or continue browsing as a guest.</p><Link href="/login" className="mt-6 flex h-12 items-center justify-center rounded-xl bg-[#f6b800] px-5 text-xs font-black uppercase tracking-[.12em] text-black">Sign in or create account</Link><button type="button" onClick={continueAsGuest} className={`mt-3 h-12 w-full rounded-xl border text-xs font-black uppercase tracking-[.12em] ${border}`}>Continue as guest</button></div></div>
         ) : (
           <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 py-5 [-webkit-overflow-scrolling:touch]">
-            <button type="button" onClick={() => { const next = !simpleMode; setLoadLinkSimpleMode(next); setSimpleMode(next);  }} className={`mb-5 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${simpleMode ? "border-[#f6b800] bg-[#f6b800] text-black" : `${border} ${darkMode ? "bg-white/[.035]" : "bg-white"}`}`}>
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${simpleMode ? "bg-black text-[#f6b800]" : darkMode ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><MenuItemIcon name="simple" /></span>
-              <span className="min-w-0 flex-1"><strong className="block text-sm font-black">Simple mode</strong><span className={`mt-1 block text-[10px] font-semibold leading-4 ${simpleMode ? "text-black/60" : muted}`}>Larger text and less motion.</span></span>
-              <span className={`rounded-full px-2.5 py-1 text-[9px] font-black uppercase ${simpleMode ? "bg-black text-[#f6b800]" : darkMode ? "bg-white/[.08]" : "bg-black/[.06]"}`}>{simpleMode ? "On" : "Off"}</span>
-            </button>
-            <MenuSection title={simpleMode ? "Essentials" : "Marketplace"} links={simpleMode ? [...marketplaceLinks.filter((item) => ["/", "/jobs", "/contracts", "/drivers", "/services", "/help", "/start", "/location-settings"].includes(item.href)), { label: "Buy or sell vehicles", href: "/list-your-vehicle", description: "Browse and list vehicles", icon: "posts" as const }] : marketplaceLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} />
-            {signedIn ? <MenuSection title={simpleMode ? "Your account" : "Account and security"} links={accountLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} /> : <div className={`rounded-2xl border p-4 ${border}`}><p className="text-sm font-black">Browsing as guest</p><p className={`mt-1 text-xs leading-5 ${muted}`}>Sign in when you want to post, follow, message or save account activity.</p><Link href="/login" className="mt-4 flex h-11 items-center justify-center rounded-xl bg-[#f6b800] text-xs font-black uppercase text-black">Sign in</Link></div>}
+            <MenuSection title={simpleMode ? "Essentials" : "Marketplace"} links={simpleMode ? marketplaceLinks.filter((item) => ["/", "/jobs", "/contracts", "/drivers", "/services", "/help", "/list-your-vehicle"].includes(item.href)) : marketplaceLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} />
+            {signedIn ? <MenuSection title={simpleMode ? "Your account" : "Account and security"} links={accountLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} unreadNotifications={unreadNotifications} unreadMessages={unreadMessages} /> : <div className={`rounded-2xl border p-4 ${border}`}><p className="text-sm font-black">Browsing as guest</p><p className={`mt-1 text-xs leading-5 ${muted}`}>Sign in when you want to post, follow, message or save account activity.</p><Link href="/login" className="mt-4 flex h-11 items-center justify-center rounded-xl bg-[#f6b800] text-xs font-black uppercase text-black">Sign in</Link><Link href="/settings" className="mt-3 flex h-11 items-center justify-center rounded-xl border text-xs font-black uppercase">Settings</Link></div>}
           </div>
         )}
         {signedIn ? <footer className={`border-t p-4 ${border}`}><button type="button" onClick={() => void signOut()} disabled={signingOut} className="h-12 w-full rounded-xl border border-red-500/45 text-xs font-black uppercase tracking-[.12em] text-red-500">{signingOut ? "Signing out…" : "Sign out"}</button></footer> : null}
@@ -267,11 +259,11 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
 }
 
 function MenuSection({ title, links, pathname, darkMode, border, muted, unreadNotifications = null, unreadMessages = 0 }: { title: string; links: MenuLink[]; pathname: string; darkMode: boolean; border: string; muted: string; unreadNotifications?: number | null; unreadMessages?: number }) {
-  return <section className="mb-7"><h2 className={`mb-3 px-1 text-[11px] font-black uppercase tracking-[.18em] ${muted}`}>{title}</h2><div className="divide-y divide-current/10">{links.map((item) => {
+  return <section className="mb-7"><h2 className={`mb-3 px-1 text-[11px] font-black uppercase tracking-[.18em] ${muted}`}>{title}</h2><div className="grid grid-cols-2 gap-2">{links.map((item, index) => {
     const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
     const badge = item.icon === "notifications" ? unreadNotifications : item.icon === "messages" ? unreadMessages : 0;
-
-    return <Link key={`${item.href}-${item.label}`} href={item.href} className={`relative flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 transition ${active ? "border-[#f6b800] bg-[#f6b800] text-black" : `${border} ${darkMode ? "bg-white/[.035]" : "bg-white"}`}`}><span className={`relative flex h-8 w-8 items-center justify-center rounded-xl ${active ? "bg-black text-[#f6b800]" : darkMode ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><MenuItemIcon name={item.icon} />{typeof badge === "number" && badge > 0 ? <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border border-black bg-[#f6b800] px-1 text-[9px] font-black text-black">{badge > 99 ? "99+" : badge}</span> : null}</span><span className="block text-sm font-black leading-4">{item.label}</span><span className="ml-auto text-sm opacity-50">›</span></Link>;
+    const unpaired = links.length % 2 === 1 && index === links.length - 1;
+    return <Link key={`${item.href}-${item.label}`} href={item.href} className={`relative min-h-[118px] rounded-2xl border p-4 transition ${unpaired ? "col-span-2" : ""} ${active ? "border-[#f6b800] bg-[#f6b800] text-black" : `${border} ${darkMode ? "bg-white/[.035]" : "bg-white"}`}`}><span className={`relative mb-3 flex h-9 w-9 items-center justify-center rounded-xl ${active ? "bg-black text-[#f6b800]" : darkMode ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><MenuItemIcon name={item.icon} />{typeof badge === "number" && badge > 0 ? <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border border-black bg-[#f6b800] px-1 text-[9px] font-black text-black">{badge > 99 ? "99+" : badge}</span> : null}</span><span className="block text-sm font-black leading-4">{item.label}</span><span className={`mt-2 block text-[10px] font-semibold leading-4 ${active ? "text-black/60" : muted}`}>{item.description}</span></Link>;
   })}</div></section>;
 }
 
@@ -324,6 +316,7 @@ function MenuItemIcon({ name }: { name: IconName }) {
       return <svg {...common}><path d="M4 7h16v13H4V7Zm4-3h8v3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
   }
 }
+
 
 
 

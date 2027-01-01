@@ -1,4 +1,5 @@
 "use client";
+import {requestEmailOptIn} from "@/lib/emailOptIn";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import LoadLinkTruckProgress from "@/components/LoadLinkTruckProgress";
 import PostingPartySetup, {type PostingParty,type PostingSetupStage,clearPostingPartyChoice} from "@/components/PostingPartySetup";
@@ -87,7 +88,7 @@ function DriverVacancyForm(){
         else throw new Error("Your submission could not be confirmed. Your draft is saved; retry without creating a new opportunity.");
       }
       setPublished(true);try{localStorage.removeItem(`loadlink-driver-vacancy-draft:${user.id}:${term}`);}catch{}
-      window.setTimeout(()=>router.replace(`/jobs/driver/${confirmedId}`),450);
+      requestEmailOptIn(); window.setTimeout(()=>router.replace(`/jobs/driver/${confirmedId}`),450);
     }catch(e){setError(e instanceof Error?e.message:"Could not submit this driver opportunity. Your draft is saved.");}
     finally{submitLock.current=false;setBusy(false)}
   }
@@ -139,3 +140,4 @@ function DriverVacancyForm(){
   </main>;
 }
 export default function DriverVacancyPostPage(){return <Suspense fallback={<p>Loading…</p>}><DriverVacancyForm/></Suspense>}
+

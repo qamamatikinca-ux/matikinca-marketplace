@@ -1,4 +1,5 @@
 "use client";
+import {requestEmailOptIn} from "@/lib/emailOptIn";
 import ListingMediaRecommendation, { LISTING_MEDIA_REQUIRED } from "@/components/ListingMediaRecommendation";
 import ListingCoverCustomizer from "@/components/ListingCoverCustomizer";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
@@ -308,7 +309,7 @@ export default function ListJobPage() {
       if(offerError)throw new Error("The listing was saved but its offer setting did not save. Please retry.");
       void clearVehiclePhotos(auth.user.id,"job:"+submission.current);
       try { localStorage.removeItem(`${draftVersion}:${auth.user.id}`); localStorage.removeItem(`${submissionKeyPrefix}:${auth.user.id}`); } catch { /* A confirmed submission must not fail because the browser blocks local storage. */ }
-      setSubmitted(true);
+      setSubmitted(true); requestEmailOptIn();
       window.dispatchEvent(new CustomEvent("loadlink:toast", { detail: { id: "loadlink-post-submit", kind: "success", title: `${postNameTitle} submitted`, message: `LoadLink received your ${postName}. Opening your private submission.`, duration: 5600 } }));
       window.dispatchEvent(new Event("loadlink-account-state-changed"));
       window.setTimeout(() => router.replace(listingId?"/submissions/"+encodeURIComponent(listingId):"/my-posts"), 850);
@@ -461,3 +462,4 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function Review({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {
   return <div className="grid grid-cols-[88px_1fr_auto] items-center gap-3 px-4 py-3.5"><span className="text-[10px] font-black uppercase opacity-40">{label}</span><span className="min-w-0 truncate text-xs font-semibold">{value}</span><button type="button" onClick={onEdit} className="text-[10px] font-black text-[#a47700]">Edit</button></div>;
 }
+

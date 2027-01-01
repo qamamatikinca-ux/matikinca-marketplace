@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {createPortal} from "react-dom";
 import {usePathname,useRouter} from "next/navigation";
 import LoadLinkLogo from "@/components/LoadLinkLogo";
 import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
@@ -8,24 +9,32 @@ import {GUIDE,GUIDE_EVENT,GUIDE_METADATA,getStep,parseGuide,readGuide,saveGuide,
 const NEW_ACCOUNT_AFTER=Date.parse("2027-01-01T22:00:00Z");
 const AUTO_ROUTES=new Set(["/","/jobs","/contracts","/drivers","/driver-portal","/services","/list-your-vehicle","/search"]);
 const PUBLIC_TOUR_ROUTES=new Set([...AUTO_ROUTES,"/packages","/tools","/history","/help"]);
+type Spotlight={left:number;top:number;right:number;bottom:number;width:number;height:number};
 function targetFor(step:TourStep):HTMLElement|null{
  const visible=(e:HTMLElement)=>e.getClientRects().length>0&&e.getBoundingClientRect().width>4&&e.getBoundingClientRect().height>4&&!e.closest("[data-ll-tour-ui], [hidden], [aria-hidden=true]");
+ if(step.selector){return Array.from(document.querySelectorAll<HTMLElement>(step.selector)).find(visible)||null;}
  if(step.text){
   const value=step.text.toLowerCase();
-  const candidates=Array.from(document.querySelectorAll<HTMLElement>('main h1,main h2,main h3,main a,main button,main [role="tab"]')).filter(visible);
+  const candidates=Array.from(document.querySelectorAll<HTMLElement>('main a,main button,main summary,main h2,main h3')).filter(visible);
   const exact=candidates.find(e=>e.textContent?.trim().toLowerCase()===value);
-  if(exact)return exact;
-  const prefix=candidates.find(e=>e.textContent?.trim().toLowerCase().startsWith(value));
-  if(prefix)return prefix;
+  if(exact)return exact.closest<HTMLElement>("button,a,summary")||exact;
  }
- if(step.selector){const e=Array.from(document.querySelectorAll<HTMLElement>(step.selector)).find(visible);if(e)return e;}
  return null;
+}
+function SpotlightMask({rect}:{rect:Spotlight|null}){
+ const pieces=rect?[
+ {left:0,top:0,width:rect.width,height:rect.top},
+ {left:0,top:rect.top,width:rect.left,height:rect.bottom-rect.top},
+ {left:rect.right,top:rect.top,width:rect.width-rect.right,height:rect.bottom-rect.top},
+ {left:0,top:rect.bottom,width:rect.width,height:rect.height-rect.bottom}
+ ]:[{left:0,top:0,right:0,bottom:0}];
+ return createPortal(<div className="ll-tour-mask" aria-hidden="true" data-ll-tour-ui>{pieces.map((piece,i)=><div className="ll-tour-shade" key={i} style={piece}/>)}{rect&&<div className="ll-tour-outline" style={{left:rect.left,top:rect.top,width:rect.right-rect.left,height:rect.bottom-rect.top}}/>}</div>,document.body);
 }
 export default function WelcomeGuide(){
  const account=useLoadLinkAccount(),pathname=usePathname(),router=useRouter(),dialog=useRef<HTMLDialogElement>(null),coach=useRef<HTMLElement>(null),highlight=useRef<HTMLElement|null>(null),lastScrolled=useRef("");
  const user=account.user&&!account.user.is_anonymous?account.user:null,id=user?.id||"guest";
  const dealerReady=account.dealer?.verification_status==="approved"&&account.profile?.subscription_plan==="dealer";
- const [record,setRecord]=useState<GuideState|null>(null),[invite,setInvite]=useState(false),[collapsed,setCollapsed]=useState(false),[obscured,setObscured]=useState(false),[hasTarget,setHasTarget]=useState(false);
+ const [record,setRecord]=useState<GuideState|null>(null),[invite,setInvite]=useState(false),[collapsed,setCollapsed]=useState(false),[obscured,setObscured]=useState(false),[rect,setRect]=useState<Spotlight|null>(null),[missing,setMissing]=useState(false);
  useEffect(()=>{
   if(!account.ready)return;
   function sync(){
@@ -52,12 +61,12 @@ export default function WelcomeGuide(){
  const active=Boolean(record?.status==="active"&&record.role&&record.mode==="tour"&&record.target&&record.until&&record.until>Date.now());
  const role=record?.role,number=role?stepNumber(record?.step,role):1,total=role?GUIDE[role].steps.length:1;
  const step=role?getStep(role,number,Boolean(user),dealerReady):null;
- const onPage=active&&step&&record?.target&&targetPath(record.target)===pathname;
+ const onPage=active&&step&&record?.target&&targetPath(step.href)===pathname;
  const resumable=active&&!onPage&&(PUBLIC_TOUR_ROUTES.has(pathname)||pathname.startsWith("/listing/")||["/messages","/my-posts","/driver-profile","/dealer/apply","/services/manage"].includes(pathname));
  const stepKey=role+":"+number+":"+pathname;
- function go(n:number){if(!role)return;if(n<1){router.push("/start");return;}if(n>total){terminal("complete",role);return;}const href=startStep(id,role,n,Boolean(user),dealerReady);setCollapsed(false);router.push(href);}
- function showTarget(){if(!step)return;const e=targetFor(step);if(e){e.scrollIntoView({behavior:"smooth",block:"start"});}}
- useEffect(()=>{setCollapsed(false);setHasTarget(false);},[stepKey]);
+ function go(n:number){if(!role)return;if(n<1){router.push("/start");return;}if(n>total){terminal("complete",role);return;}const href=startStep(id,role,n,Boolean(user),dealerReady);setCollapsed(false);setRect(null);setMissing(false);router.push(href);}
+ 
+ useEffect(()=>{setCollapsed(false);setRect(null);setMissing(false);lastScrolled.current="";},[stepKey]);
  useEffect(()=>{
   if(!onPage&&!resumable){setObscured(false);return;}
   function check(){
@@ -70,36 +79,63 @@ export default function WelcomeGuide(){
   return()=>{clearInterval(t);document.removeEventListener("focusin",check);document.removeEventListener("focusout",check);};
  },[onPage,resumable,stepKey]);
  useEffect(()=>{
-  if(!onPage||!step||collapsed||obscured)return;
-  let stopped=false;
+  if(!onPage||!step||collapsed||obscured){setRect(null);return;}
+  let stopped=false,raf=0,settled=false,last="",miss=0,scrollTimer=0,lastFind=0,lastVisible=Date.now(),wasMissing=false;
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function locate(){
    if(stopped)return;
-   const target=targetFor(step!);
-   if(highlight.current!==target){highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=target;target?.setAttribute("data-ll-tour-focus","true");setHasTarget(Boolean(target));}
-   if(target&&lastScrolled.current!==stepKey){lastScrolled.current=stepKey;target.scrollIntoView({behavior:"auto",block:"start"});}
+   const now=Date.now();
+   const target=highlight.current?.isConnected&&now-lastFind<220?highlight.current:targetFor(step!);
+   if(now-lastFind>=220)lastFind=now;
+   if(highlight.current!==target){highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=target;target?.setAttribute("data-ll-tour-focus","true");settled=false;}
+   if(!target){if(!miss)miss=Date.now();if(Date.now()-miss>3500&&!wasMissing){wasMissing=true;setMissing(true);}if(last){last="";setRect(null);}raf=requestAnimationFrame(locate);return;}
+   miss=0;
+   const w=window.innerWidth,h=window.innerHeight,p=coach.current?.getBoundingClientRect(),r=target.getBoundingClientRect();
+   const topLimit=4, overlapsPanel=Boolean(p&&r.right>p.left-10&&r.left<p.right+10), bottomLimit=w<=720||overlapsPanel?Math.max(125,(p?.top||h-230)-14):h-12;
+   if(!settled){
+    if(lastScrolled.current!==stepKey){
+     lastScrolled.current=stepKey;
+     const safeTop=w<=720?Math.min(100,bottomLimit/4):110;
+     const desired=r.height>bottomLimit-safeTop?safeTop:Math.max(safeTop,(bottomLimit-r.height+safeTop)/2);
+     const delta=r.top-desired;
+     if(Math.abs(delta)>12&&!(r.top>=safeTop&&r.bottom<=bottomLimit)){
+       window.scrollBy({top:delta,behavior:reduced?"auto":"smooth"});
+       window.clearTimeout(scrollTimer);scrollTimer=window.setTimeout(()=>{settled=true;},520);
+     }else settled=true;
+    }else settled=true;
+   }
+   const x=Math.max(3,r.left-5),y=Math.max(topLimit,r.top-5),right=Math.min(w-3,r.right+5),bottom=Math.min(bottomLimit,r.bottom+5);
+   if(bottom>y+4&&right>x+4){
+    lastVisible=Date.now();if(wasMissing){wasMissing=false;setMissing(false);}
+    const next={left:Math.round(x),top:Math.round(y),right:Math.round(right),bottom:Math.round(bottom),width:w,height:h};
+    const key=JSON.stringify(next);if(key!==last){last=key;setRect(next);}
+   }else{if(last){last="";setRect(null);}if(Date.now()-lastVisible>3500&&!wasMissing){wasMissing=true;setMissing(true);}}
+   raf=requestAnimationFrame(locate);
   }
-  const frame=window.setTimeout(locate,250),timer=window.setInterval(locate,500);
-  return()=>{stopped=true;clearTimeout(frame);clearInterval(timer);highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=null;};
+  raf=requestAnimationFrame(locate);
+  return()=>{stopped=true;cancelAnimationFrame(raf);clearTimeout(scrollTimer);highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=null;};
  },[onPage,stepKey,collapsed,obscured]);
  useEffect(()=>{
-  const root=document.documentElement;if((onPage||resumable)&&!obscured){root.setAttribute("data-ll-tour-active","true");return()=>root.removeAttribute("data-ll-tour-active");}
- },[onPage,resumable,obscured]);
+  const root=document.documentElement;if(onPage&&!collapsed&&!obscured){root.setAttribute("data-ll-tour-active","true");return()=>root.removeAttribute("data-ll-tour-active");}
+ },[onPage,collapsed,obscured]);
  useEffect(()=>{
   if(!onPage||collapsed||obscured||!coach.current)return;
   const root=document.documentElement,el=coach.current;
   function size(){root.style.setProperty("--ll-tour-panel-height",Math.ceil(el.getBoundingClientRect().height+20)+"px");}
   size();const observer=new ResizeObserver(size);observer.observe(el);return()=>{observer.disconnect();root.style.removeProperty("--ll-tour-panel-height");};
  },[onPage,collapsed,obscured,stepKey]);
+ useEffect(()=>{if(!onPage||collapsed||obscured)return;function escape(e:KeyboardEvent){if(e.key==="Escape")setCollapsed(true);}window.addEventListener("keydown",escape);return()=>window.removeEventListener("keydown",escape);},[onPage,collapsed,obscured]);
  return <>
+ {onPage&&!collapsed&&!obscured&&<SpotlightMask rect={rect}/>}
  <dialog ref={dialog} className="ll-tour-invite" data-ll-tour-ui onCancel={e=>{e.preventDefault();terminal("skipped");}} aria-labelledby="ll-tour-invite-title">
   <LoadLinkLogo showGlow={false} className="ll-tour-logo"/><h2 id="ll-tour-invite-title">First time on LoadLink?</h2><p>Take a short tour of the features you’ll actually use. You can leave at any point.</p><button type="button" className="ll-tour-primary" onClick={()=>{setInvite(false);router.push("/start");}}>Take a tour</button><button type="button" className="ll-tour-text" onClick={()=>terminal("skipped")}>Not now</button>
  </dialog>
  {onPage&&step&&role&&!obscured&&(collapsed?<aside className="ll-tour-mini" data-ll-tour-ui aria-label="Paused tour"><button className="ll-tour-mini-main" onClick={()=>setCollapsed(false)}>Resume tour <small>{number} of {total}</small></button><button type="button" className="ll-tour-text" onClick={()=>terminal("skipped")} aria-label="End tour">Close</button></aside>:<aside ref={coach} className="ll-tour-coach" data-ll-tour-ui aria-label="LoadLink guided tour">
  <div className="ll-tour-coach-head"><span>Step {number} of {total}</span><div><button type="button" className="ll-tour-text" onClick={()=>setCollapsed(true)}>Minimise</button><button type="button" className="ll-tour-text" onClick={()=>terminal("skipped")}>End tour</button></div></div>
  <div className="ll-tour-progress" role="progressbar" aria-label="Tour progress" aria-valuenow={number} aria-valuemin={0} aria-valuemax={total}><i style={{width:(number/total*100)+"%"}}/></div>
- <h2>{step.title}</h2><p>{step.instruction}</p>
- <div className="ll-tour-coach-links">{hasTarget&&<button type="button" onClick={showTarget}>Show me on this page</button>}{step.action&&<button type="button" onClick={()=>{if(!user&&step.action!.href==="/messages")router.push("/login?next=%2Fmessages");else router.push(step.action!.href);}}>{step.action.label}</button>}</div>
- <div className="ll-tour-coach-footer"><button type="button" className="ll-tour-secondary" onClick={()=>go(number-1)}>{number===1?"Change purpose":"Back"}</button><button type="button" className="ll-tour-primary" onClick={()=>go(number+1)}>{number===total?"Finish tour":"Next"}</button></div>
+ <div key={stepKey} className="ll-tour-step-copy"><h2>{missing?"Control unavailable":rect?step.title:"Finding your next step…"}</h2><p>{missing?"This control is not currently available. You can move on or end the tour.":rect?step.instruction:"One moment while LoadLink opens the right section."}</p></div>
+ <div className="ll-tour-coach-links">{rect&&step.action&&<button type="button" onClick={()=>{if(!user&&step.action!.href==="/messages")router.push("/login?next=%2Fmessages");else router.push(step.action!.href);}}>{step.action.label}</button>}</div>
+ <div className="ll-tour-coach-footer"><button type="button" className="ll-tour-secondary" onClick={()=>go(number-1)}>{number===1?"Change purpose":"Back"}</button><button type="button" className="ll-tour-primary" onClick={()=>go(number+1)} disabled={!rect&&!missing}>{number===total?"Finish tour":"Next"}</button></div>
  </aside>)}
  {resumable&&role&&!obscured&&<aside className="ll-tour-mini" data-ll-tour-ui aria-label="Paused tour"><button className="ll-tour-mini-main" onClick={()=>go(number)}>Resume tour <small>{number} of {total}</small></button><button type="button" className="ll-tour-text" onClick={()=>terminal("skipped")}>End tour</button></aside>}
  </>;

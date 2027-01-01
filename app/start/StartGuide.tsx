@@ -24,7 +24,8 @@ export default function StartGuide(){
   <div className="ll-tour-roles" role="radiogroup" aria-label="Choose your purpose">
    {GUIDE_ROLES.map(role=><label key={role} className={selected===role?"ll-tour-role selected":"ll-tour-role"}><span className="ll-tour-role-text"><strong>{GUIDE[role].label}</strong><small>{GUIDE[role].description}</small></span><input type="radio" name="role" checked={selected===role} onChange={()=>setSelected(role)}/><span aria-hidden="true" className="ll-tour-radio"/></label>)}
   </div>
-  <div className="ll-tour-picker-footer"><button type="button" className="ll-tour-primary" disabled={!selected||!account.ready} onClick={()=>selected&&launch(selected,requested===selected?stepNumber(params.get("step"),selected):1)}>Start tour</button><p>Optional. Leave at any point and restart from the menu.</p></div>
+  <div className="ll-tour-picker-footer"><button type="button" className="ll-tour-primary" disabled={!selected||!account.ready} onClick={()=>selected&&launch(selected,requested===selected?stepNumber(params.get("step"),selected):1)}>Start tour</button><p>Optional. Leave at any point and restart from Settings.</p></div>
  </section>
  </main>;
 }
+

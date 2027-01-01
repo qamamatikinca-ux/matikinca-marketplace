@@ -1,56 +1,63 @@
 export type GuideRole="driver"|"transporter"|"customer"|"dealer"|"vehicle"|"service"|"explore";
-export type TourStep={
- title:string; instruction:string; href:string; selector?:string; text?:string;
- /** An account-restricted page is not opened automatically for a guest. */
- privateHref?:string; privateSelector?:string; privateText?:string; privateInstruction?:string; dealerAccess?:boolean;
- action?:{href:string;label:string};
-};
+export type TourStep={title:string;instruction:string;href:string;selector?:string;text?:string;action?:{href:string;label:string};};
 type Role={label:string;description:string;steps:TourStep[]};
 const JOBS="/jobs?portal=job";
-const jobSearch="[data-loadlink-jobs-search-shell]";
-const contractSearch="[data-loadlink-contracts-search-shell]";
-const vehicleEntry="[data-loadlink-vehicle-entry-actions]";
-const serviceFilters='[aria-label="Filter services"]';
+const job="[data-loadlink-jobs-search-shell]";
+const contract="[data-loadlink-contracts-search-shell]";
+const vehicle="[data-loadlink-vehicle-entry-actions]";
+const menu="[data-loadlink-menu-trigger]";
+const jobLocation:TourStep={title:"Choose your location",instruction:"Enter a city or town and select a suggestion. To use your current location, choose Show near me in the suggestions.",href:JOBS,selector:job+' input[aria-label="Filter jobs by South African location"]'};
+const jobSearch:TourStep={title:"Run your search",instruction:"Tap Search jobs to see the matching listings below. You can leave fields blank to search more broadly.",href:JOBS,selector:job+" [data-ll-primary-search]"};
+const jobResults:TourStep={title:"Read the listing",instruction:"Available jobs appear below this heading. Open View full details to review requirements before using Apply with LoadLink profile. No application is sent by this tour.",href:JOBS,selector:"#matching-jobs h2"};
+const messages:TourStep={title:"Keep conversations in LoadLink",instruction:"Open this menu, then Messages, to follow up with a listing owner or employer. Sign in first if needed.",href:JOBS,selector:menu,action:{href:"/messages",label:"Open Messages"}};
+const services:TourStep={title:"Filter fleet services",instruction:"Choose the service you need from Category, such as repairs or tyre suppliers. You can then search by location.",href:"/services",selector:"#ll-service-category"};
 export const GUIDE:Record<GuideRole,Role>={
  transporter:{label:"Transporter / contractor",description:"Find work for your fleet and apply for contracts.",steps:[
-  {title:"Find a load for your truck",instruction:"In Job or truck type, enter what you operate, such as side tipper. Choose a city or town, or Show near me. Select a vehicle category and tap Search jobs.",href:JOBS,selector:jobSearch},
-  {title:"Check the offer before you apply",instruction:"Open a listing from the results. Check the vehicle required, collection and delivery details, the stated rate and any documents requested. Use the listing's application or contact option when you're ready.",href:JOBS,selector:"#matching-jobs h2"},
-  {title:"Find longer-term contracts",instruction:"Enter a scope, such as mining or recurring delivery, and a location. Choose a contract category, then search. Open a result to read the requirements before applying.",href:"/contracts",selector:contractSearch},
-  {title:"Follow up with the listing owner",instruction:"Open Messages from the menu to find your conversations. Use it to follow up on applications and confirm details with the other party. History is for completed jobs and contracts.",href:JOBS,selector:"[data-loadlink-jobs-secondary-action]",privateHref:"/messages",privateSelector:'[aria-label="Conversation folders"]',privateInstruction:"Use Inbox, Potential deals or Archived to find conversations. Open the relevant conversation to follow up on an application or confirm a deal. History is for completed work.",action:{href:"/messages",label:"Open messages"}},
-  {title:"Find support for your fleet",instruction:"Select the service you need, such as repairs or tyres. Search by town or choose Show near me. Open a provider to see their details and contact them or request assistance.",href:"/services",selector:serviceFilters}
+  {title:"Search by vehicle or work type",instruction:"Type the work or vehicle you operate, for example side tipper or mining.",href:JOBS,selector:job+' input[aria-label="Job or truck type"]'},
+  jobLocation,
+  {title:"Narrow your search",instruction:"Choose the relevant vehicle category, or leave All categories selected.",href:JOBS,selector:job+" select"},
+  jobSearch,jobResults,
+  {title:"Find contract opportunities",instruction:"Search by scope, for example mining or recurring delivery. Use the location and category fields before selecting Search contracts.",href:"/contracts",selector:contract+' input[aria-label="Contract or scope"]'},
+  {...messages,href:"/contracts"},services
  ]},
  driver:{label:"Driver",description:"Build your professional profile and find driving jobs.",steps:[
-  {title:"Set up your driver profile",instruction:"Select Driver profile to start. You will be asked to sign in if needed. Complete your personal details, licence, employment experience and required documents. Submit for verification when ready.",href:"/driver-portal",selector:'[data-loadlink-driver-entry-actions] a:last-child',privateHref:"/driver-profile",privateSelector:'[aria-label="Driver application steps"]',privateInstruction:"Use the application steps to complete your personal details, licence, experience, documents and review. Submit only when your actual information is correct."},
-  {title:"Search for driving vacancies",instruction:"Under Category, choose Professional Driver. Enter your preferred town and any relevant search term, then tap Search jobs. Read the licence and experience requirements in the results.",href:JOBS,selector:jobSearch},
-  {title:"Apply and talk to employers",instruction:"Open a suitable result and follow the application or contact process on that listing. Keep conversations with the employer in Messages; never send licence documents to unverified contacts.",href:JOBS,selector:"#matching-jobs h2",action:{href:"/messages",label:"Open messages"}},
-  {title:"Keep a record of your work",instruction:"Use the Drivers section of History to view completed assignments and driver records when available. You can find History in your account menu.",href:"/history#driver-records",selector:'[aria-label="History sections"]'},
-  {title:"Use your roadside tools",instruction:"Open the incident reporting tool to record a breakdown or accident. If you need roadside assistance, use Request roadside assistance from the incident workflow. Contact emergency services directly in an emergency.",href:"/tools",text:"Incident update",action:{href:"/services/request?roadside=1",label:"Roadside assistance"}}
+  {title:"Create your driver profile",instruction:"Tap Driver profile (or Update driver profile) to add your licence, experience and documents. Sign in if requested; submit only when your details are correct.",href:"/driver-portal",selector:'[data-loadlink-driver-entry-actions] a:last-child'},
+  {title:"Find driver vacancies",instruction:"Open Category and select Professional Driver. This switches the results to driver vacancies.",href:JOBS,selector:job+" select"},
+  jobLocation,jobSearch,
+  {title:"Review vacancies",instruction:"Vacancies appear below this heading after searching. Check the employer's requirements and use the listing's application or contact option.",href:JOBS,selector:"#matching-jobs h2"},
+  messages,
+  {title:"Report a roadside incident",instruction:"Open Incident update to record a breakdown or accident. Use roadside assistance if you need help; in an emergency contact emergency services directly.",href:"/tools",text:"Incident update",action:{href:"/services/request?roadside=1",label:"Roadside assistance"}}
  ]},
  customer:{label:"Hire transport",description:"Post a load or contract and find available drivers.",steps:[
-  {title:"Post a transport job",instruction:"Tap Post job to open the posting form. Enter the type of vehicle, job details, location, rate and contact information. Review the listing before submitting.",href:JOBS,text:"Post job",privateHref:"/jobs/list",privateText:"Post a",privateInstruction:"Complete the job form one section at a time. Include the required vehicle, load, location, rate and contact details. Review before submitting."},
-  {title:"Post recurring work",instruction:"For recurring transport or longer-term work, use Post contract. Provide the scope, dates, location, commercial terms and any required documents.",href:"/contracts",text:"Post contract",privateHref:"/contracts/post",privateText:"Post a contract"},
-  {title:"Browse available drivers",instruction:"Tap View available drivers to browse approved driver profiles. Compare experience and location before contacting a candidate.",href:"/driver-portal",selector:'[data-loadlink-driver-entry-actions] a:first-child'},
-  {title:"Manage your posts",instruction:"Open My posts to see the status of your own listings and manage them. Use Messages for enquiries and applications; update or close listings when the job is filled.",href:JOBS,selector:"[data-loadlink-jobs-secondary-action]",privateHref:"/my-posts",privateText:"My posts",action:{href:"/messages",label:"Open messages"}}
+  {title:"Post a transport job",instruction:"Tap Post job. Enter your load, vehicle requirements, location, rate and contact details in the posting form.",href:JOBS,text:"Post job"},
+  {title:"Post longer-term work",instruction:"Use Post contract for recurring or project work. Enter the scope, commercial terms, dates and requested documents.",href:"/contracts",text:"Post contract"},
+  {title:"Browse available drivers",instruction:"Tap View available drivers to browse approved profiles and compare experience before making contact.",href:"/driver-portal",selector:'[data-loadlink-driver-entry-actions] a:first-child'},
+  {title:"Manage your listings",instruction:"Open My posts to view your submissions and manage your listings. Sign in if needed.",href:JOBS,selector:"[data-loadlink-jobs-secondary-action]"},
+  messages
  ]},
  dealer:{label:"Dealership",description:"Register your business, manage stock and sales leads.",steps:[
-  {title:"Register your dealership",instruction:"Start a dealership application with your registered business name, company registration, address, contact details and authorised representative. Submit the requested verification documents. Approval is required for the public showroom.",href:"/list-your-vehicle",selector:vehicleEntry,privateHref:"/dealer/apply",privateText:"Dealership application",action:{href:"/dealer/apply",label:"Open dealership application"}},
-  {title:"List and organise stock",instruction:"Choose the vehicle or mobile unit entry to see how listings are created. Add genuine vehicle photographs, specifications, price and availability. Verified dealerships with an active Dealer plan can manage their full inventory from the Dealership Centre.",href:"/list-your-vehicle",selector:vehicleEntry,privateHref:"/dealer?section=inventory",privateText:"Inventory",dealerAccess:true,privateInstruction:"Use Inventory to organise available, reserved and sold stock. Add a vehicle with its actual price, mileage, specifications and photographs."},
-  {title:"See how customers find your stock",instruction:"Browse the actual Vehicle marketplace. Buyers can open a vehicle and contact its owner. With approved Dealer access, use your public showroom and the Leads section to organise enquiries, appointments and quotations.",href:"/list-your-vehicle#vehicle-marketplace",selector:"#vehicle-marketplace h2",privateHref:"/dealer?section=leads",privateText:"Leads",dealerAccess:true,privateInstruction:"Open Leads to view incoming enquiries. Use the customer follow-up, appointment and quotation tools available in your workspace."},
-  {title:"Compare the actual packages",instruction:"Review Standard, Pro and Dealer on this page. Dealer includes unlimited inventory, up to 30 photos per listing, a public showroom after approval and enquiry management. Select a package only when you are ready; the tour does not subscribe you.",href:"/packages",text:"Dealer",selector:'[aria-label="LoadLink plans"] h2'}
+  {title:"Start listing business stock",instruction:"Choose List vehicle. The seller setup asks whether you are an owner or a dealership. To register your business directly, open the dealership application.",href:"/list-your-vehicle",selector:vehicle+" button:first-child",action:{href:"/dealer/apply",label:"Dealership application"}},
+  {title:"See the marketplace",instruction:"Tap Browse marketplace to see where approved vehicles are displayed to customers.",href:"/list-your-vehicle",selector:vehicle+" a"},
+  {title:"Find stock",instruction:"Buyers can search make, model or equipment here, then filter by their needs. Listings must use genuine vehicle details and photographs.",href:"/list-your-vehicle",selector:'input[aria-label="Search vehicles"]'},
+  {title:"Keep sales enquiries organised",instruction:"Open the menu and use Dealership centre after your business is approved and your Dealer package is active. Messages is also available to talk to buyers.",href:"/list-your-vehicle",selector:menu,action:{href:"/dealer/apply",label:"Dealership application"}},
+  {title:"Review the Dealer package",instruction:"The Dealer package below shows its current price and benefits, including inventory, showroom after approval and enquiry management. Only choose a package if you wish to subscribe.",href:"/packages",selector:"#dealer-package h2"}
  ]},
  vehicle:{label:"Vehicle owner / buyer",description:"Buy, sell or rent trucks, trailers and mobile units.",steps:[
-  {title:"Browse available vehicles",instruction:"Open Vehicle marketplace and use the search and filters to find the type of vehicle you need. Open a listing to check the actual photographs, price and specifications.",href:"/list-your-vehicle#vehicle-marketplace",selector:"#vehicle-marketplace h2"},
-  {title:"Start a new listing",instruction:"Choose List a vehicle or the mobile unit option. Enter the real specifications and take clear photos of your own vehicle. Continue through the posting form to review before publishing.",href:"/list-your-vehicle",selector:vehicleEntry},
-  {title:"Understand listing packages",instruction:"Compare the Standard daily listing credit with Pro and Dealer. Review the live fees and included limits before selecting a package. The tour never purchases a package.",href:"/packages",text:"Dealer",selector:'[aria-label="LoadLink plans"] h2'}
+  {title:"Browse vehicles and equipment",instruction:"Tap Browse marketplace to view approved commercial stock.",href:"/list-your-vehicle",selector:vehicle+" a"},
+  {title:"Find a vehicle",instruction:"Enter the make, model or equipment here. Review a listing's price, photos and specifications.",href:"/list-your-vehicle",selector:'input[aria-label="Search vehicles"]'},
+  {title:"List your vehicle",instruction:"Tap List vehicle to enter specifications, genuine pictures and asking price. The separate List mobile unit option is for mobile units.",href:"/list-your-vehicle",selector:vehicle+" button:first-child"},
+  {title:"Compare packages",instruction:"Review the actual listing fees and benefits displayed under Standard, Pro and Dealer. The tour never buys a package.",href:"/packages",selector:'[aria-label="LoadLink plans"] h2'}
  ]},
  service:{label:"Service provider",description:"List your business, serve fleets and receive enquiries.",steps:[
-  {title:"Create your business profile",instruction:"Tap List your business and choose the service category you actually provide. Add your location, coverage area, opening hours and business documents. Applicable licences must be submitted for verification.",href:"/services",text:"List your business",privateHref:"/services/manage",privateText:"Business"},
-  {title:"Manage incoming requests",instruction:"Open My requests to view requests sent to your business after approval. Review the request details, respond or decline, and arrange assistance with the customer.",href:"/services",text:"My requests",privateHref:"/services/manage?tab=requests",privateText:"Requests"},
-  {title:"Reach businesses and advertise",instruction:"From your verified business workspace, use Business network to approach businesses that accept proposals. Advertising is optional at R20 per day; upload your original artwork or design it using your business logo and photograph.",href:"/services",text:"List your business",privateHref:"/services/manage?tab=network",privateText:"Business network",action:{href:"/services/manage?tab=advertising",label:"View advertising"}}
+  {title:"Create your service profile",instruction:"Tap List your business or Manage my services. Choose your service categories, business details and applicable licensing documents for verification.",href:"/services",selector:'main a[href="/services/manage"]'},
+  {title:"Manage requests",instruction:"My requests opens your service workspace. After approval, view incoming enquiries, respond and arrange assistance.",href:"/services",selector:'main a[href="/services/manage?tab=requests"]'},
+  services,
+  {title:"Manage advertising",instruction:"Open your business workspace to review optional advertising at R20 per day. Upload your own artwork or design a poster with your logo and photo. No payment is made by the tour.",href:"/services",selector:'main a[href="/services/manage"]',action:{href:"/services/manage?tab=advertising",label:"Advertising workspace"}}
  ]},
  explore:{label:"Just looking around",description:"Explore the marketplace and learn where to find help.",steps:[
-  {title:"Search the marketplace",instruction:"Enter a vehicle, job, driver or service in search. Choose a category and location in Filters, or use nearby search if you wish. Open an actual result to learn more.",href:"/search",selector:'input[role="combobox"],input[type="search"]',text:"Search"},
-  {title:"Find help when you need it",instruction:"Search the Help Centre for an answer or choose a help topic. If you still need assistance, use Talk to an agent.",href:"/help",selector:'[aria-label="Search help"]'}
+  {title:"Search the marketplace",instruction:"Type a vehicle, job, driver or service here to find relevant listings.",href:"/search",selector:"#loadlink-results-search"},
+  {title:"Choose what to search",instruction:"Select the relevant category to narrow the results.",href:"/search",selector:'[aria-label="Marketplace categories"] button[aria-selected="true"]'},
+  {title:"Find help",instruction:"Search the Help Centre for a topic or question. If you need more help, use the support options on this page.",href:"/help",selector:'input[aria-label="Search help"]'}
  ]}
 };
 export const GUIDE_ROLES=Object.keys(GUIDE) as GuideRole[];
@@ -72,10 +79,8 @@ export function writeGuide(id:string,state:GuideState){try{localStorage.setItem(
 export function saveGuide(id:string,state:GuideState){writeGuide(id,state);if(id==="guest"){try{sessionStorage.setItem("loadlink-guide-signin",JSON.stringify(state));}catch{}}}
 export function stepNumber(input:unknown,role:GuideRole){const n=Number(input);return Number.isFinite(n)?Math.max(1,Math.min(GUIDE[role].steps.length,Math.floor(n))):1;}
 export function targetPath(href:string){return href.split(/[?#]/)[0];}
-export function getStep(role:GuideRole,n:number,signedIn:boolean,dealerReady:boolean){
- const step=GUIDE[role].steps[stepNumber(n,role)-1];
- const usePrivate=Boolean(step.privateHref&&signedIn&&(!step.dealerAccess||dealerReady));
- return {...step,href:usePrivate?step.privateHref!:step.href,selector:usePrivate?step.privateSelector:step.selector,text:usePrivate?step.privateText:step.text,instruction:usePrivate?(step.privateInstruction||step.instruction):step.instruction};
+export function getStep(role:GuideRole,n:number,_signedIn:boolean,_dealerReady:boolean){
+ return GUIDE[role].steps[stepNumber(n,role)-1];
 }
 export function startStep(id:string,role:GuideRole,n:number,signedIn:boolean,dealerReady:boolean){
  const step=getStep(role,n,signedIn,dealerReady);

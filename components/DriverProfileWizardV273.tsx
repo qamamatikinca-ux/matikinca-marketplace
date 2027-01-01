@@ -1,4 +1,5 @@
 "use client";
+import {requestEmailOptIn} from "@/lib/emailOptIn";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import {PostingSelect, PostingMultiSelect, LICENCE_OPTIONS, DRIVER_ROLES, VEHICLE_OPTIONS} from "@/components/PostingSelect";
 
@@ -317,7 +318,7 @@ export default function DriverProfileWizardV273() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "The driver profile could not be submitted.");
-      setSubmitted(true);
+      setSubmitted(true); requestEmailOptIn();
       setForm((current) => ({ ...current, status: "pending", profile_status: "submitted", review_reason: "", missing_document_type: "" }));
       setMessageType("success");
       setMessage("Profile submitted. LoadLink has received it for review.");
@@ -455,3 +456,4 @@ function ReviewRow({ label, value, onEdit }: { label: string; value: string; onE
 function DocumentUpload({ type, label, required = false, fileName, busy, uploading, progress, processing, onFile }: { type: string; label: string; required?: boolean; fileName?: string; busy: boolean; uploading: boolean; progress: number; processing: boolean; darkMode: boolean; onFile: (file: File | null) => void }) {
   return <SharedDocumentUpload label={label} required={required} fileName={fileName} disabled={busy} accept={type === "portrait" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"} hint={type === "portrait" ? "Choose JPG or PNG" : "Choose PDF, JPG or PNG"} status={uploading ? processing ? "Attaching file…" : `Uploading ${progress}%` : undefined} progress={uploading ? progress : undefined} onFile={onFile} />;
 }
+

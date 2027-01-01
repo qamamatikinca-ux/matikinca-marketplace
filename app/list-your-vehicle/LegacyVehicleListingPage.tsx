@@ -1,4 +1,5 @@
 "use client";
+import {requestEmailOptIn} from "@/lib/emailOptIn";
 import ServiceVehicleAssist from "@/components/ServiceVehicleAssist";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
@@ -914,7 +915,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           setBoostRequestNotice(`Promotion requested. R14 payment reference: ${boost.data?.payment_reference || "Check your notifications"}. It activates only after payment is confirmed.`);
         }
       }
-      setSubmittedListingId(listingId);
+      setSubmittedListingId(listingId); requestEmailOptIn();
       setSubmissionSuccess(true);
     } catch (error) {
       if (createdListingId && createdThisAttempt) {
@@ -1274,4 +1275,5 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 function CategoryButton({ label, description, active, onClick }: { label: string; description: string; active: boolean; onClick: () => void }) { return <button type="button" onClick={onClick} className={`min-h-28 rounded-2xl border p-4 text-left transition ${active ? "border-[#f6b800] bg-[#f6b800] text-black" : "border-current/15"}`}><span className="text-lg font-black">{label}</span><span className={`mt-2 block text-xs leading-5 ${active ? "text-black/60" : "opacity-55"}`}>{description}</span></button>; }
 function DocumentInput({ label, required = false, file, onChange }: { label: string; required?: boolean; file: File | null; onChange: (file: File | null) => void }) { return <DocumentUpload label={label} required={required} fileName={file?.name} accept={acceptedDocuments} hint="JPG, PNG, WEBP or PDF · up to 10 MB" onFile={onChange} />; }
 function CheckRow({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) { return <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#f6b800]/30 p-4"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="mt-1 h-5 w-5 accent-[#f6b800]" /><span className="text-sm font-semibold leading-6">{label}</span></label>; }
+
 
