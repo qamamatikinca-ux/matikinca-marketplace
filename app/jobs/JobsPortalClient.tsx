@@ -528,7 +528,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
   const matchedByFilters=useMemo(()=>filterJobs(keyword,city,group,quickCategory,sortMode,vehicleFilter),[allJobs,keyword,city,group,quickCategory,portalFilter,sortMode,vehicleFilter]);
 
   const {ordered:matchingJobs,nearest:nearbyFirst,origin:nearbyOrigin}=useNearbyListings(matchedByFilters,listingTown);
-  const {setNearest}=useNearbyLocation();
+  const {setNearest,enableDevice,origin, error:nearbyError}=useNearbyLocation();
   useEffect(()=>{setCurrentPage(1);},[nearbyFirst,nearbyOrigin]);
   const totalPages = Math.max(1, Math.ceil(matchingJobs.length / LISTINGS_PER_PAGE));
   const paginatedJobs = useMemo(() => {
@@ -655,6 +655,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
                 <SouthAfricaLocationInput
                   value={city}
                   onChange={setCity}
+                  onNearMe={()=>{setCity("");setNearest(true);if(!origin)void enableDevice();}}
                   darkMode={darkMode}
                   placeholder="City, town or province"
                   ariaLabel="Filter jobs by South African location"
@@ -686,7 +687,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
             </button>
           </div>
 
-          <NearbyLocationControl darkMode={darkMode} className="mt-3" />
+          {nearbyError?<p role="status" className="mt-2 text-xs">{nearbyError} <a href="/location-settings" className="underline">Choose a town</a></p>:null}
           <div className="mt-5 grid gap-3 sm:grid-cols-2 sm:max-w-xl">
             <RequireAuthLink href={portalCopy.listHref} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#f6b800] px-4 text-center text-xs font-black uppercase tracking-[.08em] text-black transition active:scale-[0.98] whitespace-nowrap">
               {portalCopy.listLabel}
@@ -1119,4 +1120,5 @@ function HeaderUserPlusIcon() {
     </svg>
   );
 }
+
 

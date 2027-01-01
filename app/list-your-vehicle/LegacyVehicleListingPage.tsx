@@ -1,4 +1,5 @@
 "use client";
+import ServiceVehicleAssist from "@/components/ServiceVehicleAssist";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 import IdentityRequirementPanel from "@/components/IdentityRequirementPanel";
 import {getMyIdentityAccess,identitySubmissionReady,type IdentityAccess} from "@/lib/identityAccess";
@@ -1243,7 +1244,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
                 {smartChecks.length ? <ul className="mt-3 space-y-2">{smartChecks.slice(0,6).map((check,index)=><li key={index} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${check.level==="warning"?"border-amber-500/30":"border-current/10"}`}><span>{check.message}</span>{/year/i.test(check.message) ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("loadlink-vehicle-open-step", { detail: { step: 0 } }))} className="ml-2 font-semibold underline underline-offset-4">Edit model year</button> : null}</li>)}</ul> : <p className="mt-2 text-sm font-semibold">All basic listing checks passed.</p>}
               </div>
               <div className="border-t border-current/10 p-5 md:p-7">
-                <h3 className="text-lg font-black">Promote your listing</h3>
+                <ServiceVehicleAssist/>
+                <h3 className="mt-6 text-lg font-black">Promote your listing</h3>
                 <p className={`mt-2 text-xs leading-5 ${muted}`}>Optional R14 promotion request. Your listing is reviewed normally; if approved and payment is confirmed, it receives a 7-day placement in Promoted Listings. No payment is taken when you submit this form.</p>
                 <label className={`mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border p-4 ${darkMode ? "border-white/15 bg-white/[.035]" : "border-black/10 bg-black/[.02]"}`}>
                   <input type="checkbox" checked={requestBoost} onChange={e => setRequestBoost(e.target.checked)} className="mt-1 h-5 w-5 accent-[#f6b800]" />
@@ -1272,3 +1274,4 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 function CategoryButton({ label, description, active, onClick }: { label: string; description: string; active: boolean; onClick: () => void }) { return <button type="button" onClick={onClick} className={`min-h-28 rounded-2xl border p-4 text-left transition ${active ? "border-[#f6b800] bg-[#f6b800] text-black" : "border-current/15"}`}><span className="text-lg font-black">{label}</span><span className={`mt-2 block text-xs leading-5 ${active ? "text-black/60" : "opacity-55"}`}>{description}</span></button>; }
 function DocumentInput({ label, required = false, file, onChange }: { label: string; required?: boolean; file: File | null; onChange: (file: File | null) => void }) { return <DocumentUpload label={label} required={required} fileName={file?.name} accept={acceptedDocuments} hint="JPG, PNG, WEBP or PDF · up to 10 MB" onFile={onChange} />; }
 function CheckRow({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) { return <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#f6b800]/30 p-4"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="mt-1 h-5 w-5 accent-[#f6b800]" /><span className="text-sm font-semibold leading-6">{label}</span></label>; }
+

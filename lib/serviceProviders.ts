@@ -56,6 +56,7 @@ export type ServiceProvider = {
   province: string;
   description: string;
   hours: string;
+  verified?: boolean; logo_path?: string; rating?:number|null; review_count?:number; reviews?:{rating:number;body:string;created_at:string}[]; sponsored_artwork?:string; sponsored_slogan?:string;
 };
 export type ServiceProfile = ServiceProvider & {
   version: number;
@@ -147,3 +148,4 @@ export function serviceSearchItem(item: ServiceProvider): SearchResult {
     location: item.city + ", " + item.province,
   };
 }
+

@@ -227,6 +227,7 @@ export default function ToolsPage() {
           <div className={`${workspaceTab === "details" ? "block" : "hidden"} md:block`}><LogisticsDocumentEditor value={text} template={tool.template || ""} title={tool.name} darkMode={darkMode} onChange={setText} /></div>
           <div className={`${workspaceTab === "preview" ? "block" : "hidden"} md:block min-w-0 space-y-3`}><LoadLinkDocumentPreview darkMode={darkMode} documentType={tool.name} body={text} /><ToolOutput value={text} showText={false} darkMode={darkMode} onCopy={()=>void copy(text)} onShare={()=>void share(text)}/><button type="button" onClick={save} className="mt-3 h-11 w-full rounded-xl border border-current/10 text-xs font-black">Save draft on this device</button></div>
         </div>}
+        {tool.id==="incident"?<button type="button" className="mt-3 w-full rounded-xl bg-[#f6b800] px-4 py-3 text-sm font-bold text-black" onClick={()=>{try{sessionStorage.setItem("loadlink-roadside-report",JSON.stringify({text,at:Date.now()}))}catch{}window.location.assign("/services/request?roadside=1")}}>Request roadside assistance</button>:null}
         {tool.id!=="profit"?<AttachToolToHistory toolKey={tool.id} title={tool.name} body={tool.id==="quote"?quoteText:text} darkMode={darkMode}/>:null}
 
         {notice ? <p role="status" className={`border-t px-5 py-3 text-xs font-bold md:px-6 ${darkMode?"border-white/10 text-white/55":"border-black/10 text-black/55"}`}>{notice}</p> : null}
@@ -252,3 +253,4 @@ function ToolIcon({id,active=false}:{id:ToolId;active?:boolean}){
   :id==="eta"?<svg {...common}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2"/><path d="M12 7v5l3 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
   :<svg {...common}><circle cx="8" cy="7" r="3" stroke="currentColor" strokeWidth="2"/><path d="M3 20a5 5 0 0 1 10 0M15 8h6M18 5v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>}</span>
 }
+

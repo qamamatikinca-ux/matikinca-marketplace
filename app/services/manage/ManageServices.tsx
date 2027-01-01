@@ -1,385 +1,74 @@
 "use client";
-
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import {useSearchParams} from "next/navigation";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
-import LoadLinkIcon from "@/components/LoadLinkIcon";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
-import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
-import {
-  SOUTH_AFRICAN_PROVINCES,
-  provinceForSouthAfricanLocation,
-  resolveSouthAfricanLocation,
-} from "@/lib/southAfricaLocations";
-import { useLoadLinkAccount } from "@/lib/loadLinkAccountStore";
-import { isAuthenticatedUser, loginHref } from "@/lib/auth";
-import { supabase } from "@/lib/supabaseClient";
-import { services, categoryLabel, type ServiceKey, type ServiceProfile } from "@/lib/serviceProviders";
+import {useLoadLinkTheme} from "@/lib/useLoadLinkTheme";
+import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
+import {isAuthenticatedUser,loginHref} from "@/lib/auth";
+import {supabase} from "@/lib/supabaseClient";
+import {services,categoryLabel,type ServiceKey,type ServiceProfile} from "@/lib/serviceProviders";
+import {SOUTH_AFRICAN_PROVINCES,provinceForSouthAfricanLocation,resolveSouthAfricanLocation} from "@/lib/southAfricaLocations";
+import {serviceAction,uploadServiceFile,artworkUrl,type Evidence,type ServiceState,type ServiceRequest} from "@/lib/serviceEcosystem";
+import ServiceArtwork from "@/components/ServiceArtwork";
 import styles from "../services.module.css";
-
-const states = {
-  pending: "Awaiting review",
-  approved: "Published",
-  rejected: "Changes requested",
-  withdrawn: "Withdrawn",
-};
-export default function ManageServices() {
-  const account = useLoadLinkAccount();
-  const params = useSearchParams();
-  const { darkMode, toggleTheme } = useLoadLinkTheme();
-  const selected = services.find((s) => s.key === params.get("category"));
-  const next = "/services/manage" + (selected ? "?category=" + selected.key : "");
-  return (
-    <main className={styles.page} data-dark={darkMode}>
-      <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
-      <div className={styles.manage}>
-        <Link href="/services" className={styles.back}>
-          <LoadLinkIcon name="chevronLeft" size={17} />
-          Service providers
-        </Link>
-        {!account.ready ? (
-          <p>Checking your account…</p>
-        ) : !isAuthenticatedUser(account.user) ? (
-          <>
-            <h1>List your business</h1>
-            <p>Sign in to create a profile or check your review status.</p>
-            <Link className={styles.gold} href={loginHref(next)}>
-              Sign in
-            </Link>
-          </>
-        ) : (
-          <ProfileEditor
-            key={account.user.id}
-            verified={Boolean(account.user.email_confirmed_at)}
-            initialCategory={selected?.key}
-            darkMode={darkMode}
-          />
-        )}
-      </div>
-    </main>
-  );
+const states:Record<string,string>={pending:"Under review",approved:"Published",rejected:"Changes requested",withdrawn:"Withdrawn"};
+export default function ManageServices(){
+ const {darkMode,toggleTheme}=useLoadLinkTheme(),account=useLoadLinkAccount(),params=useSearchParams();
+ const uid=isAuthenticatedUser(account.user)?account.user.id:"";
+ return <main className={styles.page} data-dark={darkMode}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/><div className={styles.manage}><Link href="/services" className={styles.back}>‹ Service providers</Link>{!account.ready?<p>Loading account…</p>:!uid?<section className={styles.box}><h1>Your service workspace</h1><p>Sign in to list a business, request services or review your requests.</p><Link href={loginHref("/services/manage")} className={styles.gold}>Sign in</Link></section>:<Workspace uid={uid} darkMode={darkMode} initial={params.get("tab")||"business"} initialCategory={params.get("category")}/>}</div></main>
 }
-
-function ProfileEditor({
-  verified,
-  initialCategory,
-  darkMode,
-}: {
-  verified: boolean;
-  initialCategory?: ServiceKey;
-  darkMode: boolean;
-}) {
-  const [profile, setProfile] = useState<ServiceProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(false);
-  const [retry, setRetry] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [error, setError] = useState("");
-  const [city, setCity] = useState("");
-  const [province, setProvince] = useState("");
-  const lock = useRef(false);
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      setError("");
-      const { data, error } = await supabase.rpc("loadlink_service_profile");
-      if (!active) return;
-      if (error) setError("Your service profile could not be loaded.");
-      else {
-        const item = data as ServiceProfile | null;
-        setProfile(item);
-        setCity(item?.city || "");
-        setProvince(item?.province || "");
-        setEditing(!item);
-      }
-      setLoading(false);
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [retry]);
-
-  async function save(form: Record<string, unknown> | null) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const { data, error } = await supabase.rpc("loadlink_service_profile", {
-        p_action: form ? "submit" : "withdraw",
-        p_version: profile?.version || 0,
-        p_form: form,
-      });
-      if (error || !data)
-        throw Error(
-          error?.code === "P0001"
-            ? error.message
-            : "We couldn’t save your profile. Check your connection and try again.",
-        );
-      setProfile(data);
-      setEditing(false);
-      setConfirm(false);
-      window.scrollTo({ top: 0, behavior: "auto" });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Please try again.");
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const categories = form.getAll("categories");
-    if (!categories.length) {
-      setError("Select at least one service.");
-      return;
-    }
-    if (city.trim().length < 2 || city.trim().length > 80 || !province) {
-      setError("Enter a town or city and choose its province.");
-      return;
-    }
-    const place = resolveSouthAfricanLocation(city);
-    if (place && place.kind !== "place") {
-      setError("Enter the town or city where the business is based.");
-      return;
-    }
-    const known = place?.province;
-    if (known && known !== province) {
-      setError("Check that the town and province match.");
-      return;
-    }
-    void save({
-      business: form.get("business"),
-      city: place?.name || city.trim(),
-      province,
-      description: form.get("description"),
-      hours: form.get("hours"),
-      categories,
-      consent: form.has("consent"),
-    });
-  }
-  if (loading) return <p role="status">Loading your service profile…</p>;
-  if (!editing && !profile)
-    return (
-      <div role="alert">
-        <p>{error}</p>
-        <button className={styles.outline} onClick={() => setRetry((x) => x + 1)}>
-          Try again
-        </button>
-      </div>
-    );
-  const feedback = error ? (
-    <div role="alert" className={styles.error}>
-      {error}
-      {error.includes("Refresh") ? (
-        <button onClick={() => setRetry((x) => x + 1)} type="button" className={styles.textButton}>
-          Load latest profile
-        </button>
-      ) : null}
-    </div>
-  ) : null;
-  if (!editing && profile)
-    return (
-      <>
-        <h1>My service profile</h1>
-        <article className={styles.box}>
-          <strong className={styles.status} role="status">
-            {states[profile.status]}
-          </strong>
-          <p>
-            {profile.status === "pending"
-              ? "The Control Centre has received your profile. It stays private until approved."
-              : profile.status === "approved"
-                ? "Customers can find your business and contact you through Messages."
-                : profile.status === "rejected"
-                  ? profile.reason
-                  : "Your profile is hidden. You can edit it and submit it for review again."}
-          </p>
-          <h2>{profile.business}</h2>
-          <p>
-            {profile.city}, {profile.province}
-          </p>
-          <strong>{profile.categories.map(categoryLabel).join(" · ")}</strong>
-          <p className={styles.copy}>{profile.description}</p>
-          <p>{profile.hours}</p>
-          {feedback}
-          {confirm ? (
-            <div>
-              <strong>Withdraw this profile from the directory and review queue?</strong>
-              <div className={styles.actions}>
-                <button className={styles.outline} disabled={busy} onClick={() => setConfirm(false)}>
-                  Cancel
-                </button>
-                <button className={styles.gold} disabled={busy} onClick={() => void save(null)}>
-                  Confirm withdrawal
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className={styles.actions}>
-              {profile.status === "approved" ? (
-                <Link className={styles.gold} href={"/services?provider=" + profile.id}>
-                  View public profile
-                </Link>
-              ) : null}
-              <button
-                className={styles.outline}
-                onClick={() => {
-                  setEditing(true);
-                  setError("");
-                  setCity(profile.city);
-                  setProvince(profile.province);
-                }}
-              >
-                Edit profile
-              </button>
-              {["pending", "approved"].includes(profile.status) ? (
-                <button className={styles.textButton} onClick={() => setConfirm(true)}>
-                  Withdraw
-                </button>
-              ) : null}
-            </div>
-          )}
-        </article>
-      </>
-    );
-  return (
-    <>
-      <h1>{profile ? "Edit service profile" : "List your business"}</h1>
-      <p>
-        {profile?.status === "approved"
-          ? "Submitting changes hides your current profile until the team approves the update."
-          : "Tell customers what you offer. The Control Centre will review your profile before it appears in the directory."}
-      </p>
-      <form className={styles.box} onSubmit={submit}>
-        <label>
-          Business name
-          <input
-            className={styles.field}
-            name="business"
-            autoComplete="organization"
-            defaultValue={profile?.business}
-            required
-            minLength={2}
-            maxLength={100}
-          />
-        </label>
-        <fieldset>
-          <legend>Services offered</legend>
-          <div className={styles.choices}>
-            {services.map((s) => (
-              <label key={s.key} className={styles.check}>
-                <input
-                  type="checkbox"
-                  name="categories"
-                  value={s.key}
-                  defaultChecked={profile ? profile.categories.includes(s.key) : s.key === initialCategory}
-                />
-                {s.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className={styles.pair}>
-          <div>
-            <label htmlFor="service-city">Town or city</label>
-            <SouthAfricaLocationInput
-              id="service-city"
-              value={city}
-              onChange={(v, selection) => {
-                setCity(v);
-                const region = selection?.province || provinceForSouthAfricanLocation(v);
-                if (region) setProvince(region);
-              }}
-              darkMode={darkMode}
-              placeholder="Town or city"
-              placesOnly
-              required
-              className={styles.field}
-            />
-          </div>
-          <label>
-            Province
-            <select
-              className={styles.field}
-              value={province}
-              required
-              onChange={(event) => setProvince(event.target.value)}
-            >
-              <option value="">Choose province</option>
-              {SOUTH_AFRICAN_PROVINCES.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label>
-          Trading hours (optional)
-          <input
-            className={styles.field}
-            name="hours"
-            inputMode="text"
-            defaultValue={profile?.hours}
-            maxLength={100}
-            placeholder="Monday to Friday, 08:00 to 17:00"
-          />
-        </label>
-        <label>
-          About your services
-          <textarea
-            className={styles.field}
-            name="description"
-            rows={5}
-            defaultValue={profile?.description}
-            required
-            minLength={20}
-            maxLength={800}
-            placeholder="Describe what you offer and the areas you serve."
-          />
-        </label>
-        <p className={styles.note}>
-          Use 20 to 800 characters. Leave out personal details and contact numbers. Customers will reach you
-          through LoadLink Messages.
-        </p>
-        <label className={styles.check}>
-          <input type="checkbox" name="consent" required />
-          I’m authorised to list this business and agree to publish these details after review.
-        </label>
-        <p className={styles.note}>
-          LoadLink uses these details to review and display your business. Read our{" "}
-          <Link href="/legal#privacy-policy" target="_blank" className={styles.textButton}>
-            Privacy Policy
-          </Link>
-          .
-        </p>
-        {!verified ? (
-          <p className={styles.error}>Confirm your email before submitting your profile.</p>
-        ) : null}
-        {feedback}
-        <div className={styles.actions}>
-          <button disabled={busy || !verified} className={styles.gold}>
-            {busy ? "Saving…" : "Submit for review"}
-          </button>
-          {profile ? (
-            <button
-              type="button"
-              disabled={busy}
-              className={styles.textButton}
-              onClick={() => {
-                setError("");
-                setEditing(false);
-              }}
-            >
-              Cancel
-            </button>
-          ) : null}
-        </div>
-      </form>
-    </>
-  );
+function Workspace({uid,darkMode,initial,initialCategory}:{uid:string;darkMode:boolean;initial:string;initialCategory:string|null}){
+ const [tab,setTab]=useState(["business","requests","network","advertising"].includes(initial)?initial:"business"),[profile,setProfile]=useState<ServiceProfile|null>(null),[state,setState]=useState<ServiceState|null>(null),[editing,setEditing]=useState(false),[error,setError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ async function load(){setError("");try{const [own,s]=await Promise.all([supabase.rpc("loadlink_service_profile"),serviceAction<ServiceState>("read")]);if(own.error)throw Error(own.error.message);setProfile(own.data);setState(s);}catch(e){setError(e instanceof Error?e.message:"Could not load.");}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[uid]);
+ function refresh(){void load();}
+ async function act(action:string,details:Record<string,unknown>){setBusy(true);setError("");try{await serviceAction(action,details);refresh();}catch(e){setError(e instanceof Error?e.message:"Could not save.");}finally{setBusy(false);}}
+ return <><div className={styles.workspaceHeading}><div><h1>My services</h1><p>Manage your business and service requests.</p></div>{profile&&<span className={styles.status}>{state?.verified?"Verified business":states[profile.status]}</span>}</div>
+ <div className={styles.workspaceTabs} role="tablist">{[["business","Business"],["requests","Requests"],["network","Business network"],["advertising","Advertising"]].map(([key,label])=><button type="button" role="tab" aria-selected={tab===key} key={key} onClick={()=>{setTab(key);setError("");}}>{label}</button>)}</div>
+ {error&&<p role="alert" className={styles.error}>{error} <button className={styles.textButton} onClick={refresh}>Refresh</button></p>}
+ {loading?<p>Loading your workspace…</p>:!state?<p>Refresh to open your workspace.</p>:tab==="business"?<div className={styles.stack}>{profile&&!editing?<section className={styles.box}><strong className={styles.status}>{states[profile.status]}</strong><h2>{profile.business}</h2><p>{profile.city}, {profile.province}</p><p>{profile.categories.map(categoryLabel).join(" · ")}</p><p>{profile.description}</p>{profile.reason&&<p className={styles.error}>{profile.reason}</p>}{state.verified?<p>Your approved business can receive requests and send introductions to opted-in businesses.</p>:<p>{profile.status==="pending"?"Your current evidence is awaiting review.": "Complete your business and licence evidence to receive verified features."}</p>}
+ <div className={styles.actions}>{profile.status==="approved"&&<Link className={styles.gold} href={"/services?provider="+profile.id}>View storefront</Link>}<button className={styles.outline} onClick={()=>setEditing(true)}>Edit business</button>{["pending","approved"].includes(profile.status)&&<button className={styles.textButton} disabled={busy} onClick={async()=>{if(!confirm("Withdraw your business from the directory?"))return;setBusy(true);const r=await supabase.rpc("loadlink_service_profile",{p_action:"withdraw",p_version:profile.version});setBusy(false);if(r.error)setError(r.error.message);else refresh();}}>Withdraw</button>}</div></section>:<BusinessForm uid={uid} darkMode={darkMode} profile={profile} evidence={state.business} initialCategory={initialCategory} onSaved={ad=>{setEditing(false);refresh();if(ad)setTab("advertising");}} onCancel={profile?()=>setEditing(false):undefined}/>}
+ <section className={styles.box}><h2>Business contact preferences</h2><p>Allow verified service providers to introduce relevant services to your public dealership or vehicle listing. You can turn this off at any time.</p><label className={styles.check}><input type="checkbox" disabled={busy} checked={state.allow_offers} onChange={e=>void act("preferences",{allow_offers:e.target.checked})}/> Accept service proposals</label></section></div>:tab==="requests"?<RequestList requests={state.requests} onAction={act} busy={busy}/>:tab==="network"?<Network state={state} profile={profile} refresh={refresh}/>:profile?<ServiceArtwork uid={uid} profile={profile} logo={state.business?.logo_path} ads={state.adverts} refresh={refresh}/>:<section className={styles.box}><h2>Create a business first</h2><p>Once you submit your business, you can prepare a sponsored poster for review.</p><button className={styles.gold} onClick={()=>setTab("business")}>List business</button></section>}</>
+}
+const docLabels:Record<string,string>={authority:"Proof of authority to act for business",address:"Proof of business address",registration:"Company registration / CIPC evidence",business_evidence:"Proof of trading / sole proprietor business evidence",fuel_site:"Petroleum site licence",fuel_retail:"Petroleum retail licence",fuel_wholesale:"Petroleum wholesale licence",insurance_authority:"FSCA / insurer / representative authorisation",training_authority:"Driving school or training accreditation / instructor authority",other_permit:"Other applicable municipal or operating permit",insurance_cover:"Public liability / commercial insurance (optional)"};
+function BusinessForm({uid,darkMode,profile,evidence,initialCategory,onSaved,onCancel}:{uid:string;darkMode:boolean;profile:ServiceProfile|null;evidence?:Evidence;initialCategory:string|null;onSaved:(ad:boolean)=>void;onCancel?:()=>void}){
+ const [cats,setCats]=useState<ServiceKey[]>(profile?.categories||services.filter(s=>s.key===initialCategory).map(s=>s.key)),[city,setCity]=useState(profile?.city||""),[province,setProvince]=useState(profile?.province||""),[type,setType]=useState(evidence?.legal_type||"company"),[fuel,setFuel]=useState(evidence?.fuel_type||""),[insurance,setInsurance]=useState(evidence?.insurance_type||""),[docs,setDocs]=useState<Record<string,File>>({}),[logo,setLogo]=useState<File|null>(null),[ad,setAd]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const required=["authority","address",type==="company"?"registration":"business_evidence",...(cats.includes("fuel")?(fuel==="retail"?["fuel_site","fuel_retail"]:fuel==="wholesale"?["fuel_wholesale"]:fuel==="both"?["fuel_site","fuel_retail","fuel_wholesale"]:[]):[]),...(cats.includes("insurance")?["insurance_authority"]:[]),...(cats.includes("training")?["training_authority"]:[])];
+ async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(busy)return;const f=new FormData(e.currentTarget);setError("");setBusy(true);try{
+ if(!cats.length||!province||city.trim().length<2)throw Error("Choose your services, town and province.");
+ const place=resolveSouthAfricanLocation(city);if(place?.kind&&place.kind!=="place"||place?.province&&place.province!==province)throw Error("Check the selected town and province.");
+ if(cats.includes("fuel")&&!fuel||cats.includes("insurance")&&!insurance)throw Error("Choose the applicable licence type.");
+ let paths={...(evidence?.documents||{})};for(const key of required)if(!paths[key]&&!docs[key])throw Error("Upload "+docLabels[key]+".");for(const [key,file] of Object.entries(docs))paths[key]=await uploadServiceFile(file,uid,"loadlink-service-documents");
+ const logoPath=logo?await uploadServiceFile(logo,uid,"loadlink-service-artwork"):evidence?.logo_path;
+ await serviceAction("submit",{version:profile?.version||0,form:{business:f.get("business"),categories:cats,city:place?.name||city,province,description:f.get("description"),hours:f.get("hours"),consent:f.has("consent")},legal_name:f.get("legal_name"),legal_type:type,registration:f.get("registration"),documents:paths,fuel_type:fuel,insurance_type:insurance,operating_notes:f.get("operating_notes"),callouts:f.has("callouts"),logo_path:logoPath||null});onSaved(ad);
+ }catch(e){setError(e instanceof Error?e.message:"Unable to submit.");}finally{setBusy(false);}}
+ return <form className={styles.stack} onSubmit={submit}><section className={styles.box}><h2>{profile?"Edit your business":"Register your business"}</h2><p>Public information appears only after approval. Documents are private and accessible to authorised reviewers.</p>
+ <label>Trading name<input name="business" className={styles.field} required minLength={2} maxLength={100} defaultValue={profile?.business}/></label><label>Business logo (optional, public)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setLogo(e.target.files?.[0]||null)}/></label>{evidence?.logo_path&&<img src={artworkUrl(evidence.logo_path)} alt="Current business logo" className={styles.businessLogo}/>}
+ <fieldset><legend>Services offered</legend><div className={styles.choices}>{services.map(s=><label className={styles.check} key={s.key}><input type="checkbox" checked={cats.includes(s.key)} onChange={e=>setCats(v=>e.target.checked?[...v,s.key]:v.filter(x=>x!==s.key))}/>{s.label}</label>)}</div></fieldset>
+ <label>Town or city<SouthAfricaLocationInput className={styles.field} value={city} onChange={(v,selected)=>{setCity(v);const pr=selected?.province||provinceForSouthAfricanLocation(v);if(pr)setProvince(pr)}} placesOnly allowAllSouthAfrica={false} darkMode={darkMode} required/></label>
+ <label>Province<select className={styles.field} required value={province} onChange={e=>setProvince(e.target.value)}><option value="">Select province</option>{SOUTH_AFRICAN_PROVINCES.map(p=><option key={p}>{p}</option>)}</select></label>
+ <label>About your services<textarea name="description" className={styles.field} rows={5} required minLength={20} maxLength={800} defaultValue={profile?.description} placeholder="Services, equipment and service area. No personal contact details."/></label>
+ <label>Trading hours<input name="hours" className={styles.field} maxLength={100} defaultValue={profile?.hours}/></label>
+ {cats.some(c=>["towing","repairs","tyres"].includes(c))&&<label className={styles.check}><input type="checkbox" name="callouts" defaultChecked={evidence?.callouts}/> Receive roadside callout requests (only accept when available)</label>}</section>
+ <section className={styles.box}><h2>Business verification</h2><label>Legal business name<input name="legal_name" className={styles.field} required minLength={2} maxLength={120} defaultValue={evidence?.legal_name}/></label><label>Business structure<select className={styles.field} value={type} onChange={e=>setType(e.target.value)}><option value="company">Registered company</option><option value="sole_trader">Sole proprietor</option><option value="other">Other registered entity</option></select></label>{type==="company"&&<label>Registration number<input name="registration" required className={styles.field} maxLength={50} defaultValue={evidence?.registration}/></label>}
+ {cats.includes("fuel")&&<label>Petroleum activity<select required className={styles.field} value={fuel} onChange={e=>setFuel(e.target.value)}><option value="">Choose your licence type</option><option value="retail">Retail / site</option><option value="wholesale">Wholesale</option><option value="both">Retail and wholesale</option></select><a className={styles.textButton} target="_blank" rel="noreferrer" href="https://www.gov.za/services/petroleum/petroleum-site-and-retail-licence">Official licensing guidance</a></label>}
+ {cats.includes("insurance")&&<label>Insurance authorisation<select required className={styles.field} value={insurance} onChange={e=>setInsurance(e.target.value)}><option value="">Choose authorisation</option><option value="fsp">Authorised FSP</option><option value="insurer">Licensed insurer</option><option value="representative">Authorised representative</option></select></label>}
+ <p className={styles.note}>LoadLink performs a platform review, not a government licence application. Upload applicable evidence and current authorisations; requirements depend on business activity and locality.</p>
+ {[...required,"other_permit","insurance_cover"].map(k=><label className={styles.uploadRow} key={k}>{docLabels[k]}{required.includes(k)?" *":""}<small>{docs[k]?.name||evidence?.documents?.[k]&&"Previously uploaded"||"PDF or image · max 10 MB"}</small><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required={required.includes(k)&&!evidence?.documents?.[k]} onChange={e=>{const file=e.target.files?.[0];if(file)setDocs(d=>({...d,[k]:file}));}}/></label>)}
+ <label>Other authorisations or licence details<textarea name="operating_notes" className={styles.field} rows={3} maxLength={500} defaultValue={evidence?.operating_notes}/></label>
+ <label className={styles.check}><input type="checkbox" name="consent" required/> I am authorised to represent the business. I confirm that the information and relevant licences are accurate and agree to the review and publication of public business details.</label></section>
+ <section className={styles.box}><h2>Increase your visibility</h2><label className={styles.check}><input type="checkbox" checked={ad} onChange={e=>setAd(e.target.checked)}/> I would like to advertise on LoadLink for R20/day.</label><p className={styles.note}>Optional. No payment is taken by submitting this profile. You can create a branded poster or upload your own after submission.</p></section>
+ {error&&<p className={styles.error} role="alert">{error}</p>}<div className={styles.actions}><button className={styles.gold} disabled={busy}>{busy?"Uploading & submitting…":"Submit for verification"}</button>{onCancel&&<button type="button" className={styles.outline} onClick={onCancel}>Cancel</button>}</div></form>
+}
+function RequestList({requests,onAction,busy}:{requests:ServiceRequest[];onAction:(a:string,b:Record<string,unknown>)=>Promise<void>;busy:boolean}){
+ const [ratings,setRatings]=useState<Record<string,number>>({}),[comments,setComments]=useState<Record<string,string>>({});
+ return <section className={styles.box}><div className={styles.row}><h2>Service requests</h2><Link href="/services/request" className={styles.gold}>New request</Link></div>{!requests.length?<p>No current requests. Requests you send or receive will appear here.</p>:requests.map(r=><article className={styles.requestCard} key={r.id}><div className={styles.row}><strong>{r.roadside?"Roadside assistance":categoryLabel(r.category as ServiceKey)}</strong><span className={styles.status}>{r.status.replaceAll("_"," ")}</span></div><p className={styles.note}>{r.mine?"Your request":"Incoming request"} · {r.city}, {r.province} · {new Date(r.created_at).toLocaleDateString("en-ZA")}</p><p className={styles.copy}>{r.summary}</p><div className={styles.actions}>{!r.mine&&r.status==="open"&&<button disabled={busy} className={styles.gold} onClick={()=>void onAction("request_accept",{id:r.id})}>Accept request</button>}{r.thread_id&&<Link className={styles.outline} href={"/messages?serviceThread="+r.thread_id}>Open chat</Link>}{r.mine&&r.status==="open"&&<button disabled={busy} className={styles.outline} onClick={()=>void onAction("request_cancel",{id:r.id})}>Cancel request</button>}{!r.mine&&r.assigned&&r.status==="accepted"&&<button disabled={busy} className={styles.gold} onClick={()=>void onAction("request_finish",{id:r.id})}>Mark work complete</button>}{r.mine&&r.status==="awaiting_confirmation"&&<button disabled={busy} className={styles.gold} onClick={()=>void onAction("request_confirm",{id:r.id})}>Confirm completed service</button>}</div>{r.mine&&r.status==="completed"&&!r.reviewed&&<div className={styles.stack}><label>Rate your experience<select className={styles.field} value={ratings[r.id]||5} onChange={e=>setRatings(v=>({...v,[r.id]:Number(e.target.value)}))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><textarea className={styles.field} placeholder="Describe your experience (optional)" value={comments[r.id]||""} maxLength={500} onChange={e=>setComments(v=>({...v,[r.id]:e.target.value}))}/><button className={styles.gold} disabled={busy} onClick={()=>void onAction("request_review",{id:r.id,rating:ratings[r.id]||5,body:comments[r.id]||""})}>Publish verified service review</button></div>}</article>)}</section>
+}
+function Network({state,profile,refresh}:{state:ServiceState;profile:ServiceProfile|null;refresh:()=>void}){
+ const [targets,setTargets]=useState<{kind:string;id:string;label:string;location:string}[]>([]),[chosen,setChosen]=useState<typeof targets[number]|null>(null),[message,setMessage]=useState(""),[q,setQ]=useState(""),[error,setError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ useEffect(()=>{if(!state.verified){setLoading(false);return;}void serviceAction("targets").then(setTargets).catch(e=>setError(e.message)).finally(()=>setLoading(false));},[state.verified]);
+ if(!state.verified)return <section className={styles.box}><h2>Business network</h2><p>Verified service businesses can offer relevant products or services directly to LoadLink dealerships and vehicle owners who have accepted business proposals.</p><p>Complete your business verification first.</p></section>;
+ return <section className={styles.box}><h2>Offer your services</h2><p>Only opted-in businesses are shown. Maximum five introductions per day and one per business every 30 days.</p>{error&&<p className={styles.error}>{error}</p>}{chosen?<><h3>{chosen.label}</h3><label>Service introduction<textarea className={styles.field} maxLength={1200} rows={7} value={message} onChange={e=>setMessage(e.target.value)}/></label><div className={styles.actions}><button className={styles.gold} disabled={busy||message.trim().length<20} onClick={async()=>{setBusy(true);setError("");try{const r=await serviceAction("offer",{target_id:chosen.id,target_kind:chosen.kind,message});window.location.assign("/messages?serviceThread="+r.thread_id);}catch(e){setError(e instanceof Error?e.message:"Could not send.");}finally{setBusy(false);}}}>Send service proposal</button><button className={styles.outline} onClick={()=>setChosen(null)}>Cancel</button></div></>:<><input className={styles.field} value={q} onChange={e=>setQ(e.target.value)} placeholder="Search businesses or vehicles"/>{loading?<p>Loading participating businesses…</p>:targets.filter(t=>(t.label+" "+t.location).toLowerCase().includes(q.toLowerCase())).map(t=><article key={t.id} className={styles.record}><div><strong>{t.label}</strong><p>{t.kind==="dealer"?"Dealership":"Vehicle owner"} · {t.location}</p></div><button className={styles.outline} onClick={()=>{setChosen(t);setMessage("Hello, "+t.label+". My business, "+profile?.business+", offers "+profile?.categories.map(categoryLabel).join(", ")+". We would like to discuss how we can support your fleet or customers. Would you be interested in a quote or a discussion about your requirements?");}}>Offer services</button></article>)}{!loading&&!targets.length&&<p>No participating businesses yet. Dealerships and vehicle owners must opt in before receiving offers.</p>}</>}</section>
 }

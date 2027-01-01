@@ -1,6 +1,6 @@
 "use client";
 
-import NearbyLocationControl from "@/components/NearbyLocationControl";
+import {useNearbyLocation} from "@/components/NearbyLocationProvider";
 
 
 import { serviceSearchItem, type ServiceProvider } from "@/lib/serviceProviders";
@@ -46,6 +46,7 @@ function searchResultsRoute(scope: SearchScope, query: string, location: string)
 export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const {origin,enableDevice,setNearest,error:nearbyError}=useNearbyLocation();
   const [location, setLocation] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -212,6 +213,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                     id="loadlink-marketplace-location"
                     value={location}
                     onChange={setLocation}
+                    onNearMe={()=>{setLocation("");setNearest(true);if(!origin)void enableDevice();}}
                     darkMode={darkMode}
                     placeholder="City, town or province"
                     ariaLabel="South African city, town or province"
@@ -224,7 +226,7 @@ export default function MarketplaceDiscovery({ darkMode }: { darkMode: boolean }
                 </div>
               ) : null}
             </div>
-            <NearbyLocationControl darkMode={darkMode} className="mt-3" browseHref={searchResultsRoute(scope,query,location)} />
+            {nearbyError?<p role="status" className="mt-2 text-xs">{nearbyError} <a href="/location-settings" className="underline">Choose a town</a></p>:null}
           </div>
         </div>
       </section>
@@ -267,4 +269,5 @@ export function VerifiedBadge() {
 function CheckIcon() {
   return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
+
 

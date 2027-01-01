@@ -24,7 +24,7 @@ const marketplaceLinks: MenuLink[] = [
   { label: "Driver profiles", href: "/drivers", description: "Approved drivers for hire", icon: "drivers" },
   { label: "Service providers", href: "/services", description: "Find services or list your business", icon: "dealer" },
   { label: "Tools", href: "/tools", description: "Quotes and logistics helpers", icon: "tools" },
-  { label: "Calculator", href: "/tools/truck-finance", description: "Vehicle budget and approved stock matches", icon: "tools" },
+  { label: "Vehicles", href: "/list-your-vehicle", description: "Browse and list vehicles", icon: "posts" },
   {label:"Search location",href:"/location-settings",description:"Manage nearby search",icon:"settings"},
   { label: "Help centre", href: "/help", description: "Support and safety guidance", icon: "help" },
 ];
@@ -201,10 +201,10 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
       { label: "Liked posts", href: "/account/liked-posts", description: "Your saved listings", icon: "liked" },
        { label: "History", href: "/history", description: "Jobs, contracts and driver records", icon: "history" },
       { label: "Payments & billing", href: "/account/packages", description: "Payments, packages and refunds", icon: "packages" as const },
-      { label: "Packages", href: "/packages", description: "Manual, Pro and Dealer plans", icon: "packages" },
+      { label: "My services", href: "/services/manage", description: "Business services and requests", icon: "dealer" },
       ...(account.driverProfile ? [{ label: "Driver profile", href: "/driver-profile", description: "Manage your driver profile", icon: "driver" as const }] : []),
       ...(dealerLink ? [dealerLink] : []),
-      { label: "Activity & access", href: "/account/activity", description: "Logins, devices and payments", icon: "activity" },
+
       { label: "Profile settings", href: "/account/settings", description: "Profile, account and alerts", icon: "settings" },
     ];
   }, [account.dealer, account.driverProfile, simpleMode]);
@@ -250,7 +250,7 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
           <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 py-5 [-webkit-overflow-scrolling:touch]">
             <button type="button" onClick={() => { const next = !simpleMode; setLoadLinkSimpleMode(next); setSimpleMode(next);  }} className={`mb-5 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${simpleMode ? "border-[#f6b800] bg-[#f6b800] text-black" : `${border} ${darkMode ? "bg-white/[.035]" : "bg-white"}`}`}>
               <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${simpleMode ? "bg-black text-[#f6b800]" : darkMode ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><MenuItemIcon name="simple" /></span>
-              <span className="min-w-0 flex-1"><strong className="block text-sm font-black">Simple mode</strong><span className={`mt-1 block text-[10px] font-semibold leading-4 ${simpleMode ? "text-black/60" : muted}`}>Same LoadLink layout with larger type, calmer motion and simpler controls.</span></span>
+              <span className="min-w-0 flex-1"><strong className="block text-sm font-black">Simple mode</strong><span className={`mt-1 block text-[10px] font-semibold leading-4 ${simpleMode ? "text-black/60" : muted}`}>Larger text and less motion.</span></span>
               <span className={`rounded-full px-2.5 py-1 text-[9px] font-black uppercase ${simpleMode ? "bg-black text-[#f6b800]" : darkMode ? "bg-white/[.08]" : "bg-black/[.06]"}`}>{simpleMode ? "On" : "Off"}</span>
             </button>
             <MenuSection title={simpleMode ? "Essentials" : "Marketplace"} links={simpleMode ? [...marketplaceLinks.filter((item) => ["/", "/jobs", "/contracts", "/drivers", "/services", "/help", "/location-settings"].includes(item.href)), { label: "Buy or sell vehicles", href: "/list-your-vehicle", description: "Browse and list vehicles", icon: "posts" as const }] : marketplaceLinks} pathname={pathname} darkMode={darkMode} border={border} muted={muted} />
@@ -266,11 +266,11 @@ export default function SiteMenu({ darkMode, className = "" }: { darkMode: boole
 }
 
 function MenuSection({ title, links, pathname, darkMode, border, muted, unreadNotifications = null, unreadMessages = 0 }: { title: string; links: MenuLink[]; pathname: string; darkMode: boolean; border: string; muted: string; unreadNotifications?: number | null; unreadMessages?: number }) {
-  return <section className="mb-7"><h2 className={`mb-3 px-1 text-[11px] font-black uppercase tracking-[.18em] ${muted}`}>{title}</h2><div className="grid grid-cols-2 gap-2">{links.map((item, index) => {
+  return <section className="mb-7"><h2 className={`mb-3 px-1 text-[11px] font-black uppercase tracking-[.18em] ${muted}`}>{title}</h2><div className="divide-y divide-current/10">{links.map((item) => {
     const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
     const badge = item.icon === "notifications" ? unreadNotifications : item.icon === "messages" ? unreadMessages : 0;
-    const unpaired = links.length % 2 === 1 && index === links.length - 1;
-    return <Link key={`${item.href}-${item.label}`} href={item.href} className={`relative min-h-[118px] rounded-2xl border p-4 transition ${unpaired ? "col-span-2" : ""} ${active ? "border-[#f6b800] bg-[#f6b800] text-black" : `${border} ${darkMode ? "bg-white/[.035]" : "bg-white"}`}`}><span className={`relative mb-3 flex h-9 w-9 items-center justify-center rounded-xl ${active ? "bg-black text-[#f6b800]" : darkMode ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><MenuItemIcon name={item.icon} />{typeof badge === "number" && badge > 0 ? <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border border-black bg-[#f6b800] px-1 text-[9px] font-black text-black">{badge > 99 ? "99+" : badge}</span> : null}</span><span className="block text-sm font-black leading-4">{item.label}</span><span className={`mt-2 block text-[10px] font-semibold leading-4 ${active ? "text-black/60" : muted}`}>{item.description}</span></Link>;
+
+    return <Link key={`${item.href}-${item.label}`} href={item.href} className={`relative flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 transition ${active ? "border-[#f6b800] bg-[#f6b800] text-black" : `${border} ${darkMode ? "bg-white/[.035]" : "bg-white"}`}`}><span className={`relative flex h-8 w-8 items-center justify-center rounded-xl ${active ? "bg-black text-[#f6b800]" : darkMode ? "bg-[#f6b800] text-black" : "bg-black text-[#f6b800]"}`}><MenuItemIcon name={item.icon} />{typeof badge === "number" && badge > 0 ? <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border border-black bg-[#f6b800] px-1 text-[9px] font-black text-black">{badge > 99 ? "99+" : badge}</span> : null}</span><span className="block text-sm font-black leading-4">{item.label}</span><span className="ml-auto text-sm opacity-50">›</span></Link>;
   })}</div></section>;
 }
 
@@ -323,5 +323,6 @@ function MenuItemIcon({ name }: { name: IconName }) {
       return <svg {...common}><path d="M4 7h16v13H4V7Zm4-3h8v3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
   }
 }
+
 
 

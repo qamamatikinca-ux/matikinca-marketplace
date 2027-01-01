@@ -452,3 +452,26 @@
     padding-block: 10px;
   }
 }
+
+
+/* Compact, purpose-built LoadLink services workspace. */
+.stack{display:grid;gap:17px}
+.workspaceHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin:0 0 18px}
+.workspaceHeading h1{font-size:clamp(1.8rem,5vw,2.75rem);letter-spacing:-.045em}
+.workspaceHeading p{color:var(--muted);margin-top:6px}
+.workspaceTabs,.switcher{display:flex;align-items:center;gap:5px;overflow:auto;border-bottom:1px solid var(--line);margin:0 0 20px;scrollbar-width:none}
+.workspaceTabs button,.switcher button{white-space:nowrap;padding:13px 12px;min-height:45px;font-weight:700;font-size:14px;border-bottom:3px solid transparent}
+.workspaceTabs button[aria-selected=true],.switcher button[aria-pressed=true]{border-color:var(--gold);color:var(--ink)}
+.record,.requestCard{display:flex;align-items:center;justify-content:space-between;gap:13px;border-top:1px solid var(--line);padding:16px 0}
+.requestCard{display:grid;align-items:initial;gap:10px}
+.record p{font-size:13px;margin:3px 0;color:var(--muted)}
+.posterCanvas{width:100%;max-width:420px;height:auto;display:block;margin:10px auto;border:1px solid var(--line);border-radius:4px}
+.total{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--line);font-size:16px}.total strong{font-size:24px}
+.uploadRow{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.uploadRow small{color:var(--muted);font-weight:400}.uploadRow input{max-width:100%;font-size:12px}.businessLogo{width:70px;height:70px;object-fit:contain;background:white;border:1px solid var(--line);border-radius:8px}
+.directoryHero{position:relative;isolation:isolate;background:#161616;color:white;overflow:hidden}.directoryHero::before{content:"";position:absolute;inset:0;z-index:-2;background:url('/images/jobs/jobs-hero-fleet.jpg') center 57%/cover no-repeat}.directoryHero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(0,0,0,.94),rgba(0,0,0,.68) 52%,rgba(0,0,0,.3))}.directoryHero .wrap{padding-top:43px;padding-bottom:43px}.directoryHero h1{font-size:clamp(2.3rem,5.8vw,4.3rem);letter-spacing:-.055em;line-height:1;font-weight:800}.directoryHero p{max-width:490px;font-size:16px;color:#eee;margin:14px 0 24px;line-height:1.5}.directoryHero .outline{background:transparent;color:white;border-color:#aaa}
+.searchSurface{background:var(--panel);border:1px solid var(--line);padding:18px;margin:24px 0;border-radius:12px}
+.find{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:10px;margin:0}
+.find .gold{border-radius:8px}.find .field{border-radius:8px;min-width:0;width:100%}
+.serviceCategoryList{display:flex;overflow-x:auto;gap:8px;scrollbar-width:thin;margin:18px 0 8px;padding:2px 0 10px}.serviceChip{display:flex;align-items:center;gap:7px;white-space:nowrap;min-height:44px;padding:10px 13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;font-size:13px;font-weight:650}.serviceChip[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#171717}
+.directoryActions{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}.directoryActions .outline{border-radius:8px}.providerCard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:14px;min-width:0}.providerCard h3{font-size:20px;font-weight:750;line-height:1.2;letter-spacing:-.025em}.providerIdentity{display:flex;gap:12px;align-items:center}.providerLogo{width:58px;height:58px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;background:var(--paper);flex-shrink:0;font-size:22px;font-weight:800}.providerLogo img{width:100%;height:100%;object-fit:contain;padding:4px;background:white;border-radius:8px}.verified{font-size:12px;color:#52783c;font-weight:750}.page[data-dark=true] .verified{color:#b0db90}.sponsored{display:flex;gap:14px;background:var(--paper);border:1px solid var(--line);padding:10px;align-items:center;border-radius:8px}.sponsored img{width:96px;height:120px;object-fit:cover;border-radius:4px}.sponsored small{font-size:11px;display:block;color:var(--muted);margin-bottom:6px}.reviewLine{font-size:13px;color:var(--muted)}.serviceReviews{display:grid;gap:12px}.serviceReviews article{border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:640px){.wrap,.manage{padding-inline:17px}.directoryHero .wrap{padding-top:35px;padding-bottom:30px}.directoryHero::after{background:linear-gradient(90deg,#050505e8,#0505059c)}.directoryHero p{font-size:14px}.workspaceHeading{flex-direction:column}.workspaceTabs button{padding-inline:9px}.find{grid-template-columns:minmax(0,1fr);gap:8px}.find .gold{width:100%}.searchSurface{padding:12px;margin:15px 0}.record{align-items:flex-start;flex-wrap:wrap}.directoryActions{font-size:13px}.providerCard{padding:14px}.workspaceHeading p{font-size:13px}}

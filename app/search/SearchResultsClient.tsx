@@ -92,7 +92,7 @@ export default function SearchResultsClient() {
   const [loadingMore, setLoadingMore] = useState(true);
   const [sourceFailures, setSourceFailures] = useState<string[]>([]);
   const [retry,setRetry]=useState(0);
-  const {origin,setNearest}=useNearbyLocation();
+  const {origin,setNearest,enableDevice}=useNearbyLocation();
   const [listings, setListings] = useState<ListingSearchRow[]>([]);
   const [drivers, setDrivers] = useState<DriverSearchRow[]>([]);
   const [vacancies,setVacancies]=useState<DriverVacancySearchRow[]>([]);
@@ -329,7 +329,7 @@ export default function SearchResultsClient() {
       <div className="llSearchTabs" role="tablist" aria-label="Marketplace categories">{visibleScopes.map(item=><button key={item.value} type="button" role="tab" aria-selected={scope===item.value} onClick={()=>chooseScope(item.value)}>{item.label}</button>)}</div>
       <div className="llSearchTools"><button type="button" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><FilterIcon/> Filters{place?" · "+place:""}</button><NearbyLocationControl darkMode={darkMode}/></div>
       {filtersOpen&&<div className="llSearchFilters">
-        <label>Location</label><SouthAfricaLocationInput id="loadlink-results-location" value={place} onChange={setPlace} darkMode={darkMode} placeholder="City, town or province" ariaLabel="Filter by South African location" className="llSearchFilterInput"/>
+        <label>Location</label><SouthAfricaLocationInput id="loadlink-results-location" value={place} onChange={setPlace} onNearMe={()=>{setPlace("");setNearest(true);if(!origin)void enableDevice();}} darkMode={darkMode} placeholder="City, town or province" ariaLabel="Filter by South African location" className="llSearchFilterInput"/>
         {scope==="asset"&&<div className="llSearchVehicleFilters">{([["Year from",vehicleYearFrom,setVehicleYearFrom],["Year to",vehicleYearTo,setVehicleYearTo],["Maximum price (R)",vehicleMaximumPrice,setVehicleMaximumPrice],["Maximum mileage (km)",vehicleMaximumKm,setVehicleMaximumKm]] as Array<[string,string,(v:string)=>void]>).map(([label,value,setter])=><label key={label}>{label}<input className="llSearchFilterInput" type="number" min="0" value={value} onChange={e=>setter(e.target.value)}/></label>)}</div>}
         {origin&&<label className="llSearchSort"><input type="checkbox" checked={nearbyFirst} onChange={e=>setNearest(e.target.checked)}/> Sort nearest first</label>}
         <div className="llSearchFilterActions"><Link href="/location-settings">Location settings</Link><button type="button" className="llSearchSubmit" onClick={()=>{submitSearch();setFiltersOpen(false)}}>Apply filters</button></div>
@@ -368,5 +368,6 @@ function ResultIcon({ scope }: { scope: SearchScope }) {
   if (scope === "asset") return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h11v8H3V8Zm11 3h4l3 3v2h-7v-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="7" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/><circle cx="18" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/></svg>;
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14v14H5V5Z" stroke="currentColor" strokeWidth="1.8"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
 }
+
 
 

@@ -43,6 +43,7 @@ type Props = {
   provinceFilter?: string;
   ariaLabel?: string;
   onInputFocus?: () => void;
+  onNearMe?: () => void;
 };
 
 export default function SouthAfricaLocationInput({
@@ -60,6 +61,7 @@ export default function SouthAfricaLocationInput({
   provinceFilter,
   ariaLabel,
   onInputFocus,
+  onNearMe,
 }: Props) {
   const generatedId = useId();
   const inputId = id || `loadlink-location-${generatedId.replace(/:/g, "")}`;
@@ -221,11 +223,12 @@ export default function SouthAfricaLocationInput({
           if (event.key === "ArrowDown") {
             event.preventDefault();
             setOpen(true);
-            setActiveIndex((current) => Math.min(current + 1, suggestions.length - 1));
+            setActiveIndex((current) => current===-1&&onNearMe?-2:Math.min(current===-2?0:current+1,suggestions.length-1));
           } else if (event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
-            setActiveIndex((current) => suggestions.length ? Math.max(current - 1, 0) : -1);
+            setActiveIndex((current) => current===0&&onNearMe?-2:suggestions.length ? Math.max(current - 1, 0) : -1);
+          } else if(event.key==="Enter"&&open&&activeIndex===-2&&onNearMe){event.preventDefault();closeMenu();inputRef.current?.blur();onNearMe();
           } else if (event.key === "Enter" && open && activeIndex >= 0 && suggestions[activeIndex]) {
             event.preventDefault();
             choose(suggestions[activeIndex]);
@@ -241,6 +244,7 @@ export default function SouthAfricaLocationInput({
       {open && !disabled ? (
         <SearchPopup anchorRef={inputRef} panelRef={panelRef} darkMode={darkMode} kind="location">
           <div id={listId} role="listbox" aria-busy={isSearching}>
+            {onNearMe && <button type="button" data-ll-search-option role="option" aria-selected={activeIndex===-2} onMouseDown={e=>e.preventDefault()} onClick={()=>{closeMenu();inputRef.current?.blur();onNearMe();}}><svg className="ll-search-option-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span className="ll-search-option-copy"><span className="ll-search-option-label">Show near me</span><span className="ll-search-option-meta">Use your current location</span></span></button>}
             {suggestions.map((location, index) => (
               <button
                 id={`${inputId}-option-${index}`}
@@ -289,3 +293,4 @@ export default function SouthAfricaLocationInput({
     </div>
   );
 }
+

@@ -1,281 +1,47 @@
 "use client";
-
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import {useSearchParams,useRouter} from "next/navigation";
+import {useEffect,useMemo,useState} from "react";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
-import LoadLinkImage from "@/components/LoadLinkImage";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import RequireAuthLink from "@/components/RequireAuthLink";
 import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
-import { parseMarketplaceQuery } from "@/lib/loadlinkSearch";
 import SouthAfricaLocationInput from "@/components/SouthAfricaLocationInput";
-import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
-import { useLoadLinkAccount } from "@/lib/loadLinkAccountStore";
-import { isAuthenticatedUser } from "@/lib/auth";
-import { services, categoryLabel, serviceSearchItem, type ServiceProvider } from "@/lib/serviceProviders";
-import { findProviders } from "@/lib/serviceDirectory";
-import { supabase } from "@/lib/supabaseClient";
+import {useNearbyListings,useNearbyLocation} from "@/components/NearbyLocationProvider";
+import {NearbyDistanceBadge} from "@/components/NearbyLocationControl";
+import {useLoadLinkTheme} from "@/lib/useLoadLinkTheme";
+import {useLoadLinkAccount} from "@/lib/loadLinkAccountStore";
+import {isAuthenticatedUser} from "@/lib/auth";
+import {services,categoryLabel,serviceSearchItem,type ServiceProvider} from "@/lib/serviceProviders";
+import {findProviders} from "@/lib/serviceDirectory";
+import {parseMarketplaceQuery} from "@/lib/loadlinkSearch";
+import {artworkUrl} from "@/lib/serviceEcosystem";
+import {supabase} from "@/lib/supabaseClient";
 import styles from "./services.module.css";
-
-const pageSize = 12;
-export default function Directory() {
-  const { darkMode, toggleTheme } = useLoadLinkTheme();
-  const { user } = useLoadLinkAccount();
-  const uid = isAuthenticatedUser(user) ? user.id : "";
-  const params = useSearchParams();
-  const id = params.get("provider") || "";
-  const category = services.find((s) => s.key === params.get("category"));
-  const query = params.get("q") || "";
-  const location = params.get("location") || "";
-  const [term, setTerm] = useState(query);
-  const [place, setPlace] = useState(location);
-  const [own, setOwn] = useState<{ uid: string; id: string } | null>(null);
-  const [retry, setRetry] = useState(0);
-  const [rows, setRows] = useState<ServiceProvider[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [more, setMore] = useState(false);
-  const page = Number(params.get("page")) || 1;
-  const current = Number.isSafeInteger(page) && page > 0 && page <= 100000 ? page : 1;
-  const myProfile = uid && uid === own?.uid ? own.id : null;
-  const link = (key = "", num = 1, q = query, area = location) => {
-    const next = new URLSearchParams();
-    if (key) next.set("category", key);
-    if (q.trim()) next.set("q", q.trim());
-    if (area.trim()) next.set("location", area.trim());
-    if (num > 1) next.set("page", String(num));
-    return "/services" + (next.size ? "?" + next : "");
-  };
-  function navigate(href: string) {
-    window.history.pushState(null, "", href);
-  }
-  useEffect(() => {
-    if (!uid) return;
-    let active = true;
-    void supabase.rpc("loadlink_service_profile").then(({ data }) => {
-      if (active) setOwn({ uid, id: data?.id || "" });
-    });
-    return () => {
-      active = false;
-    };
-  }, [uid, retry]);
-  useEffect(() => {
-    function sync() {
-      const p = new URLSearchParams(window.location.search);
-      setTerm(p.get("q") || "");
-      setPlace(p.get("location") || "");
-    }
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    async function refresh() {
-      setLoading(true);
-      setFailed(false);
-      try {
-        const parsed=parseMarketplaceQuery(query,location,"service");
-        const data = await findProviders({
-          category: category?.key,
-          query:parsed.terms,
-          location:parsed.location,
-          id,
-          offset: (current - 1) * pageSize,
-          limit: pageSize + 1,
-          signal: controller.signal,
-        });
-        if (!controller.signal.aborted) {
-          setRows(data.slice(0, pageSize));
-          setMore(data.length > pageSize);
-        }
-      } catch {
-        if (!controller.signal.aborted) setFailed(true);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    void refresh();
-    return () => controller.abort();
-  }, [query, location, id, category, current, retry]);
-
-  const inventory=useMemo(()=>rows.map(serviceSearchItem),[rows]);
-  function submitSearch(){const parsed=parseMarketplaceQuery(term,place,"service");setTerm(parsed.terms);setPlace(parsed.location);navigate(link(category?.key,1,parsed.terms,parsed.location));}
-  const manage = "/services/manage" + (!myProfile && category ? "?category=" + category.key : "");
-  const filtered = Boolean(category || query || location || id || current > 1);
-  function clear() {
-    setTerm("");
-    setPlace("");
-    navigate("/services");
-  }
-  return (
-    <main className={styles.page} data-dark={darkMode}>
-      <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
-      <div className={styles.hero}>
-        <div className={styles.wrap}>
-          <div className={styles.intro}>
-            <h1>Service providers</h1>
-            <p>Find a workshop, get roadside help or arrange support for your fleet.</p>
-            <RequireAuthLink className={styles.gold} href={manage}>
-              <LoadLinkIcon name={myProfile ? "edit" : "plus"} size={18} />
-              {myProfile ? "Manage my services" : "List your business"}
-            </RequireAuthLink>
-          </div>
-          <LoadLinkImage
-            src="/loadlink-settings-roadside-repair.webp"
-            width={1100}
-            height={733}
-            alt=""
-            loading="eager"
-            className={styles.art}
-          />
-        </div>
-      </div>
-      <div className={styles.wrap}>
-        <section aria-label="Find a service provider">
-          <form
-            className={styles.find}
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitSearch();
-            }}
-          >
-            <MarketplaceSearchInput value={term} onChange={setTerm} onSubmit={submitSearch} scope="service" darkMode={darkMode}
-              placeholder="Service or business name" ariaLabel="Service or business name" maxLength={100}
-              inventory={inventory} location={place} extraTerms={services.map(s=>s.label)} onOpenResult={navigate} />
-            <SouthAfricaLocationInput
-              value={place}
-              onChange={setPlace}
-              darkMode={darkMode}
-              ariaLabel="City, town or province"
-              placeholder="City, town or province"
-              className={styles.field}
-            />
-            <button className={styles.gold}>
-              <LoadLinkIcon name="search" size={18} />
-              Search
-            </button>
-          </form>
-          <div className={styles.categories} role="group" aria-label="Filter by service">
-            {services.map((s) => (
-              <button
-                key={s.key}
-                aria-pressed={category?.key === s.key}
-                className={styles.category}
-                onClick={() => navigate(link(category === s ? "" : s.key, 1, term, place))}
-              >
-                <LoadLinkIcon name={s.icon} size={24} />
-                <span>{s.label}</span>
-              </button>
-            ))}
-          </div>
-          <div className={styles.related}>
-            <Link href="/search?category=dealer">
-              Truck & trailer dealerships <LoadLinkIcon name="arrowUpRight" size={16} />
-            </Link>
-            <Link href="/list-your-vehicle?view=marketplace&intent=rental#vehicle-marketplace">
-              Vehicle & equipment rentals <LoadLinkIcon name="arrowUpRight" size={16} />
-            </Link>
-          </div>
-        </section>
-        <section className={styles.results} aria-busy={loading}>
-          <div className={styles.row}>
-            <h2>
-              {id ? "Business profile" : category?.label || "All providers"}
-              {location ? " in " + location : ""}
-            </h2>
-            {filtered ? (
-              <button className={styles.textButton} onClick={clear}>
-                {id ? "View all providers" : "Clear filters"}
-              </button>
-            ) : null}
-          </div>
-          <div aria-live="polite">
-            {loading ? (
-              <p className={styles.note}>Loading providers…</p>
-            ) : failed ? (
-              <div className={styles.box}>
-                <p>We couldn’t load the directory.</p>
-                <button className={styles.textButton} onClick={() => setRetry((x) => x + 1)}>
-                  Try again
-                </button>
-              </div>
-            ) : rows.length === 0 ? (
-              <div className={styles.empty}>
-                <strong>
-                  {id
-                    ? "This profile is no longer available."
-                    : filtered
-                      ? "No matching providers yet"
-                      : "No approved providers yet"}
-                </strong>
-                {filtered ? (
-                  <p>Try another service or search a wider area.</p>
-                ) : (
-                  <p>Businesses will appear here after review by the LoadLink team.</p>
-                )}
-                {filtered ? (
-                  <button className={styles.textButton} onClick={clear}>
-                    Browse all services
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <div className={styles.cards}>
-                {rows.map((row) => (
-                  <article key={row.id} className={styles.box}>
-                    <h3>{row.business}</h3>
-                    <p className={styles.location}>
-                      <LoadLinkIcon name="locator" size={17} />
-                      {row.city}, {row.province}
-                    </p>
-                    <strong className={styles.labels}>{row.categories.map(categoryLabel).join(" · ")}</strong>
-                    <p className={styles.copy}>{row.description}</p>
-                    {row.hours ? <p className={styles.note}>{row.hours}</p> : null}
-                    <div className={styles.actions}>
-                      {myProfile === row.id ? (
-                        <Link href="/services/manage" className={styles.outline}>
-                          Manage profile
-                        </Link>
-                      ) : (
-                        <RequireAuthLink href={"/messages?provider=" + row.id} className={styles.gold}>
-                          <LoadLinkIcon name="message" size={18} />
-                          Message provider
-                        </RequireAuthLink>
-                      )}
-                      {!id ? (
-                        <Link className={styles.textButton} href={"/services?provider=" + row.id}>
-                          View profile
-                        </Link>
-                      ) : null}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-          {!loading && !failed && (more || current > 1) ? (
-            <div className={styles.actions}>
-              <button
-                className={styles.outline}
-                disabled={current <= 1}
-                onClick={() => navigate(link(category?.key, current - 1))}
-              >
-                Previous
-              </button>
-              <span>Page {current}</span>
-              <button
-                className={styles.outline}
-                disabled={!more}
-                onClick={() => navigate(link(category?.key, current + 1))}
-              >
-                Next
-              </button>
-            </div>
-          ) : null}
-        </section>
-      </div>
-    </main>
-  );
+export default function Directory(){
+ const {darkMode,toggleTheme}=useLoadLinkTheme(),{user}=useLoadLinkAccount(),params=useSearchParams(),router=useRouter();
+ const id=params.get("provider")||"",category=services.find(s=>s.key===params.get("category")),query=params.get("q")||"",location=params.get("location")||"",page=Math.max(1,Math.min(10000,Number(params.get("page"))||1));
+ const [term,setTerm]=useState(query),[place,setPlace]=useState(location),[rows,setRows]=useState<ServiceProvider[]>([]),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[more,setMore]=useState(false),[retry,setRetry]=useState(0),[own,setOwn]=useState("");
+ const {origin,setNearest,enableDevice,nearest,pending,error}=useNearbyLocation(),near=Boolean(origin&&nearest&&!location&&!id);
+ const {ordered}=useNearbyListings(rows,r=>r.city+", "+r.province);
+ const visible=near?ordered:rows;
+ function href(cat=category?.key||"",q=term,area=place,p=1){const u=new URLSearchParams();if(cat)u.set("category",cat);if(q.trim())u.set("q",q.trim());if(area.trim())u.set("location",area.trim());if(p>1)u.set("page",String(p));return "/services"+(u.size?"?"+u:"");}
+ function submit(){const p=parseMarketplaceQuery(term,place,"service");setTerm(p.terms);setPlace(p.location);router.push(href(category?.key,p.terms,p.location));}
+ function nearMe(){setPlace("");router.push(href(category?.key,term,""));if(origin)setNearest(true);else enableDevice();}
+ useEffect(()=>{setTerm(query);setPlace(location);},[query,location]);
+ useEffect(()=>{if(!isAuthenticatedUser(user))return;void supabase.rpc("loadlink_service_profile").then(r=>setOwn(r.data?.id||""));},[user]);
+ useEffect(()=>{const c=new AbortController();setLoading(true);setFailed(false);const parsed=parseMarketplaceQuery(query,location,"service");void findProviders({category:category?.key,query:parsed.terms,location:parsed.location,id,offset:near?0:(page-1)*12,limit:near?100:13,signal:c.signal}).then(data=>{if(!c.signal.aborted){setRows(near?data:data.slice(0,12));setMore(!near&&data.length>12);}}).catch(()=>{if(!c.signal.aborted)setFailed(true);}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[query,location,id,category?.key,page,retry,near]);
+ const inventory=useMemo(()=>rows.map(serviceSearchItem),[rows]);
+ return <main className={styles.page} data-dark={darkMode}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/>
+ {!id?<header className={styles.directoryHero}><div className={styles.wrap}><h1>Service providers</h1><p>Find trusted workshops, fuel suppliers, fleet support and roadside assistance across South Africa.</p><div className={styles.actions}><RequireAuthLink href="/services/manage" className={styles.gold}>{own?"Manage my services":"List your business"}</RequireAuthLink><RequireAuthLink href="/services/request?roadside=1" className={styles.outline}>Roadside assistance</RequireAuthLink></div></div></header>:null}
+ <div className={styles.wrap}>{id?<Link href="/services" className={styles.back}>‹ Service providers</Link>:<><section className={styles.searchSurface}><form className={styles.find} onSubmit={e=>{e.preventDefault();submit();}}><MarketplaceSearchInput value={term} onChange={setTerm} onSubmit={submit} scope="service" darkMode={darkMode} placeholder="Service or business name" ariaLabel="Service or business name" maxLength={100} inventory={inventory} location={place} extraTerms={services.map(s=>s.label)} onOpenResult={x=>router.push(x)}/><SouthAfricaLocationInput value={place} onChange={setPlace} darkMode={darkMode} ariaLabel="City, town or province" placeholder="City, town or province" className={styles.field} onNearMe={nearMe}/><button className={styles.gold} type="submit"><LoadLinkIcon name="search" size={18}/>Search</button></form>
+ <div className={styles.directoryActions}><button className={styles.outline} disabled={pending} type="button" onClick={nearMe}>{pending?"Finding location…":near?"✓ Near me":"Show near me"}</button><Link href="/location-settings" className={styles.textButton}>Location settings</Link>{error&&<small role="status">{error}</small>}</div>
+ <div className={styles.serviceCategoryList} aria-label="Filter services"><button className={styles.serviceChip} aria-pressed={!category} onClick={()=>router.push(href(""))}>All services</button>{services.map(s=><button key={s.key} className={styles.serviceChip} aria-pressed={category?.key===s.key} onClick={()=>router.push(href(category?.key===s.key?"":s.key))}><LoadLinkIcon name={s.icon} size={18}/>{s.label}</button>)}</div></section>
+ <div className={styles.directoryActions}><RequireAuthLink href="/services/request" className={styles.gold}>Request a service</RequireAuthLink><RequireAuthLink href="/services/manage?tab=requests" className={styles.textButton}>My requests</RequireAuthLink></div></>}
+ <section className={styles.results} aria-busy={loading}><div className={styles.row}><h2>{id?"Business profile":near?"Closest providers":category?.label||"Service directory"}{location?" · "+location:""}</h2>{!id&&(category||location||query)&&<button className={styles.textButton} onClick={()=>{setTerm("");setPlace("");router.push("/services");}}>Clear filters</button>}</div>
+ {loading?<p className={styles.note}>Loading service providers…</p>:failed?<section className={styles.box}><p>The directory could not load.</p><button className={styles.outline} onClick={()=>setRetry(x=>x+1)}>Try again</button></section>:!visible.length?<section className={styles.empty}><strong>{id?"This business is unavailable":"No matching providers"}</strong><p>{id?"Return to the directory.":"Try another location or category. Businesses appear when approved by LoadLink."}</p>{!id&&<RequireAuthLink href="/services/manage" className={styles.gold}>List your business</RequireAuthLink>}</section>:<div className={styles.cards}>{visible.map(row=><article key={row.id} className={styles.providerCard}><div className={styles.providerIdentity}><div className={styles.providerLogo}>{row.logo_path?<img src={artworkUrl(row.logo_path)} alt={row.business+" logo"}/>:row.business.slice(0,2).toUpperCase()}</div><div><h3>{row.business}</h3>{row.verified?<span className={styles.verified}>✓ Verified business</span>:<small className={styles.note}>Listed business</small>}<p className={styles.location}>{row.city}, {row.province}</p></div></div><NearbyDistanceBadge place={row.city+", "+row.province}/><strong className={styles.labels}>{row.categories.map(categoryLabel).join(" · ")}</strong><p className={styles.reviewLine}>{row.review_count?("★ "+row.rating+" · "+row.review_count+" completed-service review"+(row.review_count===1?"":"s")):"No completed-service reviews yet"}</p>
+ {row.sponsored_artwork&&<div className={styles.sponsored}><img loading="lazy" src={artworkUrl(row.sponsored_artwork)} alt="Sponsored business poster"/><div><small>Sponsored</small><strong>{row.sponsored_slogan}</strong></div></div>}
+ <p className={styles.copy}>{id?row.description:row.description.slice(0,200)+(row.description.length>200?"…":"")}</p>{row.hours&&<p className={styles.note}>{row.hours}</p>}<div className={styles.actions}>{own===row.id?<Link href="/services/manage" className={styles.gold}>Manage your profile</Link>:<><RequireAuthLink href={"/messages?provider="+row.id} className={styles.outline}>Message</RequireAuthLink>{row.verified&&<RequireAuthLink href={"/services/request?provider="+row.id+"&category="+row.categories[0]} className={styles.gold}>Request service</RequireAuthLink>}</>}{!id&&<Link href={"/services?provider="+row.id} className={styles.textButton}>View business</Link>}</div>
+ {id&&<section className={styles.serviceReviews}><h3>Customer reviews</h3>{row.reviews?.length?row.reviews.map((r,i)=><article key={i}><strong>{"★".repeat(r.rating)} · Verified service</strong><p>{r.body||"Rated completed service."}</p><small>{new Date(r.created_at).toLocaleDateString("en-ZA")}</small></article>):<p>No verified service reviews yet.</p>}</section>}</article>)}</div>}
+ {near&&rows.length===100&&<p className={styles.note}>Showing up to 100 matches, ordered by estimated town distance. Search a town to narrow your results.</p>}{!near&&!loading&&(more||page>1)&&<div className={styles.actions}><button className={styles.outline} disabled={page<=1} onClick={()=>router.push(href(category?.key,query,location,page-1))}>Previous</button><span>Page {page}</span><button className={styles.outline} disabled={!more} onClick={()=>router.push(href(category?.key,query,location,page+1))}>Next</button></div>}</section></div></main>
 }
-
