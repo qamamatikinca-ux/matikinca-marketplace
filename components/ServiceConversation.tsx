@@ -18,6 +18,7 @@ type Conversation = {
 type Props = { provider?: string; thread?: string; onBack: () => void };
 export default function ServiceConversation({ provider, thread, onBack }: Props) {
   const { darkMode } = useLoadLinkTheme();
+  const [verifiedProvider,setVerifiedProvider]=useState<string>("");
   const [chat, setChat] = useState<Conversation | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -32,6 +33,7 @@ export default function ServiceConversation({ provider, thread, onBack }: Props)
   const seq = useRef(0);
   const oldest = useRef<number | null>(null);
 
+  useEffect(()=>{let active=true;setVerifiedProvider("");if(chat?.id)void supabase.rpc("loadlink_service_thread_profile",{p_thread:chat.id}).then(({data})=>{if(active&&typeof data==="string")setVerifiedProvider(data)});return()=>{active=false}},[chat?.id]);
   const load = useCallback(
     async (action: "read" | "send" | "block" | "older" = "read", value?: boolean) => {
       if (lock.current) return;
@@ -143,7 +145,7 @@ export default function ServiceConversation({ provider, thread, onBack }: Props)
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-bold">{chat?.name || "Service enquiry"}</h2>
           <p className="truncate text-xs opacity-70">
-            {chat?.name === chat?.business ? "Service enquiry" : chat?.business}
+            {verifiedProvider?<Link href={"/services?provider="+verifiedProvider} className="font-semibold text-[#b58a2e] underline">✓ Verified service provider</Link>:chat?.name === chat?.business ? "Service enquiry" : chat?.business}
           </p>
         </div>
         {chat?.id ? (
@@ -230,3 +232,4 @@ export default function ServiceConversation({ provider, thread, onBack }: Props)
     </div>
   );
 }
+
