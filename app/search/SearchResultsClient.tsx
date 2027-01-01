@@ -175,7 +175,7 @@ export default function SearchResultsClient() {
       }).catch(()=>failed("Listings")).finally(done);
     }
 
-    if(wantVacancies){void cachedPublicSearch("driver-vacancies:"+scope,async()=>{if(!isSupabaseConfigured)return [] as DriverVacancySearchRow[];let request=supabase.from("driver_vacancies").select("id,listing_term,title,company_name,city,province,employment_type,licence_code,requires_prdp,vehicle_type,pay_terms,description").eq("status","open");if(scope==="job"||scope==="contract")request=request.eq("listing_term",scope);const {data,error}=await request.order("created_at",{ascending:false}).limit(200);if(error)throw error;return (data||[]) as DriverVacancySearchRow[];}).then(data=>{if(active)setVacancies(data);}).catch(()=>failed("Driver vacancies")).finally(done);}
+    if(wantVacancies){void cachedPublicSearch("driver-vacancies:"+scope,async()=>{const response=await fetch("/api/public-driver-vacancies?scope="+encodeURIComponent(scope),{cache:"default"});if(!response.ok)throw new Error("Vacancies unavailable");const data=await response.json();return (data.rows||[]) as DriverVacancySearchRow[];}).then(data=>{if(active)setVacancies(data);}).catch(()=>failed("Driver vacancies")).finally(done);}
     if (wantDrivers) {
       const search = requested==="driver" ? parseMarketplaceQuery(query,location,"driver").tokens.join(" ") : "";
       const params = new URLSearchParams({ limit: "50", offset: "0" });
