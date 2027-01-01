@@ -21,6 +21,24 @@ function targetFor(step:TourStep):HTMLElement|null{
  }
  return null;
 }
+function blurOutside(target:HTMLElement|null){
+ const nodes:HTMLElement[]=[];
+ if(target){
+  // Apply blur to sibling branches, never the selected control or its
+  // ancestors. This avoids reliance on GPU-heavy full-screen backdrop blur.
+  let current:HTMLElement|null=target;
+  while(current&&current!==document.body){
+   const parent:HTMLElement|null=current.parentElement;
+   if(!parent)break;
+   for(const child of Array.from(parent.children)){
+    if(!(child instanceof HTMLElement)||child===current||child.matches("script,style,link,meta,[data-ll-tour-ui]")||child.querySelector("[data-ll-tour-ui]"))continue;
+    child.setAttribute("data-ll-tour-muted","true");nodes.push(child);
+   }
+   current=parent;
+  }
+ }
+ return ()=>nodes.forEach(el=>el.removeAttribute("data-ll-tour-muted"));
+}
 function SpotlightMask({rect}:{rect:Spotlight|null}){
  const pieces=rect?[
  {left:0,top:0,width:rect.width,height:rect.top},
@@ -80,14 +98,14 @@ export default function WelcomeGuide(){
  },[onPage,resumable,stepKey]);
  useEffect(()=>{
   if(!onPage||!step||collapsed||obscured){setRect(null);return;}
-  let stopped=false,raf=0,settled=false,last="",miss=0,scrollTimer=0,lastFind=0,lastVisible=Date.now(),wasMissing=false;
+  let stopped=false,raf=0,settled=false,last="",miss=0,scrollTimer=0,lastFind=0,lastVisible=Date.now(),wasMissing=false,clearBlur=()=>{};
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function locate(){
    if(stopped)return;
    const now=Date.now();
    const target=highlight.current?.isConnected&&now-lastFind<220?highlight.current:targetFor(step!);
    if(now-lastFind>=220)lastFind=now;
-   if(highlight.current!==target){highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=target;target?.setAttribute("data-ll-tour-focus","true");settled=false;}
+   if(highlight.current!==target){highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=target;target?.setAttribute("data-ll-tour-focus","true");clearBlur();clearBlur=blurOutside(target);settled=false;}
    if(!target){if(!miss)miss=Date.now();if(Date.now()-miss>3500&&!wasMissing){wasMissing=true;setMissing(true);}if(last){last="";setRect(null);}raf=requestAnimationFrame(locate);return;}
    miss=0;
    const w=window.innerWidth,h=window.innerHeight,p=coach.current?.getBoundingClientRect(),r=target.getBoundingClientRect();
@@ -113,7 +131,7 @@ export default function WelcomeGuide(){
    raf=requestAnimationFrame(locate);
   }
   raf=requestAnimationFrame(locate);
-  return()=>{stopped=true;cancelAnimationFrame(raf);clearTimeout(scrollTimer);highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=null;};
+  return()=>{stopped=true;cancelAnimationFrame(raf);clearTimeout(scrollTimer);clearBlur();highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=null;};
  },[onPage,stepKey,collapsed,obscured]);
  useEffect(()=>{
   const root=document.documentElement;if(onPage&&!collapsed&&!obscured){root.setAttribute("data-ll-tour-active","true");return()=>root.removeAttribute("data-ll-tour-active");}

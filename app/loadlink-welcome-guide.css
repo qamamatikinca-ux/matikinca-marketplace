@@ -59,7 +59,7 @@ html[data-ll-tour-active] body{padding-bottom:var(--ll-tour-panel-height,0px)}
 /* Spotlight cut-out: only the exact live control remains sharp. The four
    surrounding fixed panes blur without elevating or cloning the page element. */
 .ll-tour-mask{position:fixed;inset:0;z-index:7998;pointer-events:none}
-.ll-tour-shade{position:fixed;pointer-events:auto;background:rgba(12,12,12,.44);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);overscroll-behavior:none;touch-action:none;animation:ll-tour-reveal .16s ease-out}
+.ll-tour-shade{position:fixed;pointer-events:auto;background:rgba(12,12,12,.44);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);overscroll-behavior:none;touch-action:none;animation:none}
 .ll-tour-outline{position:fixed;pointer-events:none;border:2px solid #edb83d;border-radius:9px;box-shadow:0 0 0 1px #20150045}
 [data-ll-tour-focus="true"]{outline:none!important;scroll-margin-top:90px!important}
 .ll-tour-coach{z-index:8000!important;box-shadow:0 10px 45px #0004!important;max-height:calc(100dvh - 24px);padding:14px 17px!important;border-radius:12px!important}
@@ -72,3 +72,9 @@ html[data-ll-tour-active] body{padding-bottom:var(--ll-tour-panel-height,0px)}
 @keyframes ll-tour-copy{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:720px){.ll-tour-coach{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));max-height:43dvh;padding:12px 14px!important}.ll-tour-coach h2{font-size:19px!important}.ll-tour-coach p{font-size:13px!important}.ll-tour-coach-footer{margin-top:9px!important}.ll-tour-step-copy{min-height:52px}}
 @media(prefers-reduced-motion:reduce){.ll-tour-shade,.ll-tour-step-copy{animation:none!important}}
+
+/* Real page content outside the target is blurred; the overlay is only a
+   dimming and interaction layer, keeping the cut-out crisp on mobile Safari. */
+html body [data-ll-tour-muted="true"]{filter:blur(4px)!important;-webkit-filter:blur(4px)!important}
+html body .ll-tour-shade{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(12,12,12,.37)}
+@media(prefers-reduced-transparency:reduce){html body [data-ll-tour-muted="true"]{filter:none!important;-webkit-filter:none!important}html body .ll-tour-shade{background:rgba(12,12,12,.72)}}
