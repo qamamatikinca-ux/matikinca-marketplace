@@ -8,7 +8,7 @@ import ListingHeart from "@/components/ListingHeart";
 
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
-import {LoadLinkFilterTrigger,LoadLinkFilterPanel} from "@/components/LoadLinkFilterControl";
+import {LoadLinkFilterTrigger,LoadLinkFilterPanel,LoadLinkFilterChoices} from "@/components/LoadLinkFilterControl";
 import {vehiclePriceSignal} from "@/lib/vehicleMarketGuide";
 
 
@@ -22,6 +22,9 @@ import LoadLinkPagination from "@/components/LoadLinkPagination";
 import DealershipListingActions20260822 from "@/components/DealershipListingActions20260822";
 import { formatListingRate } from "@/lib/formatCurrency";
 import { flexibleMatch, normaliseSearch } from "@/lib/smartSearch";
+import {truckCatalog} from "@/lib/truckCatalog";
+import {lightCommercialCatalog} from "@/lib/southAfricanLightCommercialCatalog";
+import type {MarketBrand} from "@/components/VehicleMakeModelPicker";
 import { matchesSouthAfricanLocation, locationSearchTerms } from "@/lib/southAfricaLocations";
 import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
 import { listingToSearchResult, parseMarketplaceQuery } from "@/lib/loadlinkSearch";
@@ -311,6 +314,18 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
   }
   const onModeChange=(next:ViewMode)=>applyFilters(changeEquipment(applied,next));
   function editDraft<K extends keyof Filters>(key:K,value:Filters[K]){setDraft(current=>current?{...current,[key]:value}:current);}
+  // Keep catalogue make/model discovery in the same filter sheet, not in a nested overlay.
+  const makeModelVisible=Boolean(draft&&(draft.mode==="trucks"||draft.mode==="vehicles"));
+  const brandOptions=useMemo<MarketBrand[]>(()=>{
+    if(!draft||!(draft.mode==="trucks"||draft.mode==="vehicles"))return [];
+    const stock=rows.filter(row=>equipmentMatches(equipmentKind(row),draft.mode));
+    const catalog=draft.mode==="trucks"?truckCatalog:lightCommercialCatalog;
+    const brands=new Map<string,Set<string>>();
+    for(const brand of catalog){const name=brand.name.replace(/\s+(?:Trucks|Truck & Bus|Motors)$/i,"").trim();brands.set(name,new Set(brand.models.map(model=>model.name)));}
+    for(const row of stock){const make=row.brand||readMeta(row.description,"Make")||readMeta(row.description,"Brand");if(!make)continue;if(!brands.has(make))brands.set(make,new Set());const model=row.model||readMeta(row.description,"Model");if(model)brands.get(make)?.add(model);}
+    return [...brands.entries()].map(([name,models])=>{const matches=stock.filter(row=>rowHasMake(row,name));return{name,count:matches.length,models:[...models].sort((a,b)=>a.localeCompare(b)).map(name=>({name,count:matches.filter(row=>rowHasModel(row,name)).length}))};}).sort((a,b)=>a.name.localeCompare(b.name));
+  },[rows,draft?.mode]);
+  const availableModels=brandOptions.find(brand=>brand.name===draft?.makeQuery)?.models||[];
   const vehicleInventory=useMemo(()=>rows.map(row=>listingToSearchResult({...row,listing_kind:"asset"})),[rows]);
   function matchingRows(filters:Filters){
     const {mode,intent,makeQuery,modelQuery,unitType,yearFrom,yearTo,priceMin,priceMax,mileageMax,placeQuery}=filters;
@@ -444,12 +459,12 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
             options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}/>
           <LoadLinkFilterTrigger open={Boolean(draft)} count={filterCount(applied)} id="vehicle-filter-title" onClick={()=>setDraft({...applied})}/>
         </div>
-        {draft?<LoadLinkFilterPanel open onClose={()=>setDraft(null)} darkMode={darkMode} id="vehicle-filter-title" footer={<><button type="button" onClick={()=>setDraft({...CLEAR_FILTERS})}>Clear all</button><button type="button" className="ll-filter-apply" disabled={loading||filterInvalid} onClick={()=>{applyFilters(draft);setDraft(null);}}>{loading?"Loading…":`Show ${previewCount} ${previewCount===1?"listing":"listings"}`}</button></>}>
-          <fieldset className="ll-filter-field"><legend>Equipment type</legend><div className="ll-vehicle-filter-choices">{EQUIPMENT_OPTIONS.map(({value,label})=><button type="button" key={value} aria-pressed={draft.mode===value} onClick={()=>setDraft(current=>current?changeEquipment(current,value):current)}>{label}</button>)}</div></fieldset>
-          <fieldset className="ll-filter-field"><legend>Buying or renting</legend><div className="ll-vehicle-intent-choices">{INTENT_OPTIONS.map(({value,label})=><button key={value} type="button" aria-pressed={draft.intent===value} onClick={()=>editDraft("intent",value)}>{label}</button>)}</div></fieldset>
+        {draft?<LoadLinkFilterPanel open onClose={()=>setDraft(null)} darkMode={darkMode} id="vehicle-filter-title" footer={<><button type="button" className="ll-filter-reset" onClick={()=>setDraft({...CLEAR_FILTERS})}>Clear all</button><button type="button" className="ll-filter-apply" disabled={loading||filterInvalid} onClick={()=>{applyFilters(draft);setDraft(null);}}>{loading?"Loading…":`Show ${previewCount} ${previewCount===1?"listing":"listings"}`}</button></>}>
+          <LoadLinkFilterChoices label="Equipment type" value={draft.mode} options={EQUIPMENT_OPTIONS.map(option=>({value:option.value,label:option.value==="trailers_units"?"Trailers & units":option.label,ariaLabel:option.label}))} onChange={value=>setDraft(current=>current?changeEquipment(current,value):current)}/>
+          <LoadLinkFilterChoices label="Buying or renting" value={draft.intent} options={INTENT_OPTIONS.map(option=>({...option,label:option.value==="all"?"All":option.label}))} onChange={value=>editDraft("intent",value)} variant="segments"/>
           {draft.mode==="trailers_units"?<label className="ll-filter-field"><span>Trailer or mobile unit type</span><select data-loadlink-native-ui="true" aria-label="Trailer or mobile unit type" value={draft.unitType} onChange={e=>editDraft("unitType",e.target.value)}>{MOBILE_EQUIPMENT_TYPES.map(({value,label})=><option key={value} value={value}>{label}</option>)}</select></label>:null}
-          <details className="ll-vehicle-filter-more"><summary>More options <span aria-hidden="true">＋</span></summary><div className="ll-vehicle-filter-extra">
-          {(draft.mode==="trucks"||draft.mode==="vehicles")?<div className="ll-filter-field-grid"><label className="ll-filter-field"><span>Make</span><input value={draft.makeQuery} onChange={e=>editDraft("makeQuery",e.target.value)} placeholder="Any make"/></label><label className="ll-filter-field"><span>Model</span><input value={draft.modelQuery} onChange={e=>editDraft("modelQuery",e.target.value)} placeholder="Any model"/></label></div>:null}
+          <details className="ll-vehicle-filter-more"><summary>More filters <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 6 4 4 4-4"/></svg></summary><div className="ll-vehicle-filter-extra">
+          {makeModelVisible?<div className="ll-filter-field-grid" data-loadlink-vehicle-make-search="category-only"><label className="ll-filter-field"><span>Make</span><select data-loadlink-native-ui="true" aria-label="Make" value={draft.makeQuery} onChange={e=>setDraft(current=>current?{...current,makeQuery:e.target.value,modelQuery:""}:current)}><option value="">Any make</option>{draft.makeQuery&&!brandOptions.some(brand=>brand.name===draft.makeQuery)?<option>{draft.makeQuery}</option>:null}{brandOptions.map(brand=><option key={brand.name} value={brand.name}>{brand.name}{brand.count?` (${brand.count})`:""}</option>)}</select></label><label className="ll-filter-field"><span>Model</span>{draft.makeQuery?<select data-loadlink-native-ui="true" aria-label="Model" value={draft.modelQuery} onChange={e=>editDraft("modelQuery",e.target.value)}><option value="">Any model</option>{draft.modelQuery&&!availableModels.some(model=>model.name===draft.modelQuery)?<option>{draft.modelQuery}</option>:null}{availableModels.map(model=><option key={model.name} value={model.name}>{model.name}{model.count?` (${model.count})`:""}</option>)}</select>:<input aria-label="Model" value={draft.modelQuery} onChange={e=>editDraft("modelQuery",e.target.value)} placeholder="Any model"/>}</label></div>:null}
           <label className="ll-filter-field"><span>Town or province</span><input value={draft.placeQuery} onChange={e=>editDraft("placeQuery",e.target.value)} placeholder="Anywhere in South Africa"/></label>
           <div className="ll-filter-field-grid"><label className="ll-filter-field"><span>Min. price (R)</span><input type="number" min="0" inputMode="numeric" value={draft.priceMin} onChange={e=>editDraft("priceMin",e.target.value)} placeholder="Any"/></label><label className="ll-filter-field"><span>Max. price (R)</span><input type="number" min="0" inputMode="numeric" value={draft.priceMax} onChange={e=>editDraft("priceMax",e.target.value)} placeholder="Any"/></label></div>
           {(draft.mode==="trucks"||draft.mode==="vehicles")?<><div className="ll-filter-field-grid"><label className="ll-filter-field"><span>Year from</span><input type="number" inputMode="numeric" value={draft.yearFrom} onChange={e=>editDraft("yearFrom",e.target.value)} placeholder="Any"/></label><label className="ll-filter-field"><span>Year to</span><input type="number" inputMode="numeric" value={draft.yearTo} onChange={e=>editDraft("yearTo",e.target.value)} placeholder="Any"/></label></div><label className="ll-filter-field"><span>Maximum mileage (km)</span><input type="number" min="0" value={draft.mileageMax} onChange={e=>editDraft("mileageMax",e.target.value)} placeholder="Any"/></label></>:null}

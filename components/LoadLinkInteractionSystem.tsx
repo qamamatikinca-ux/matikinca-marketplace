@@ -129,6 +129,8 @@ function prepareDatalistControl(input: HTMLInputElement) {
   return input.dataset.loadlinkDatalist || "";
 }
 
+function usesNativeChoice(select:HTMLSelectElement) { return select.dataset.loadlinkNativeUi === "true" || Boolean(select.closest(".ll-filter-dialog")); }
+
 function selectorTarget(target: EventTarget | null) {
   return target instanceof Element ? target : null;
 }
@@ -281,7 +283,7 @@ export default function LoadLinkInteractionSystem() {
     };
 
     const openChoice = (select: HTMLSelectElement) => {
-      if (select.disabled || select.dataset.loadlinkNativeUi === "true") return;
+      if (select.disabled || usesNativeChoice(select)) return;
       select.blur();
       setDateTarget(null);
       setSuggestionTarget(null);
@@ -319,7 +321,7 @@ export default function LoadLinkInteractionSystem() {
       if (!element) return;
 
       const select = element.closest("select");
-      if (select instanceof HTMLSelectElement && select.dataset.loadlinkNativeUi !== "true") {
+      if (select instanceof HTMLSelectElement && !usesNativeChoice(select)) {
         if (event.cancelable) event.preventDefault();
         event.stopPropagation();
         openChoice(select);
@@ -345,7 +347,7 @@ export default function LoadLinkInteractionSystem() {
     const focusIn = (event: FocusEvent) => {
       const element = selectorTarget(event.target);
       if (!element) return;
-      if (element instanceof HTMLSelectElement && element.dataset.loadlinkNativeUi !== "true") {
+      if (element instanceof HTMLSelectElement && !usesNativeChoice(element)) {
         element.blur();
         openChoice(element);
         return;
@@ -399,7 +401,7 @@ export default function LoadLinkInteractionSystem() {
       }
       if (event.key !== "Enter" && event.key !== " ") return;
       const active = document.activeElement;
-      if (active instanceof HTMLSelectElement && active.dataset.loadlinkNativeUi !== "true") {
+      if (active instanceof HTMLSelectElement && !usesNativeChoice(active)) {
         event.preventDefault();
         openChoice(active);
       } else if (active instanceof HTMLInputElement && isLoadLinkDate(active)) {

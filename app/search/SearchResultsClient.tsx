@@ -85,11 +85,13 @@ export default function SearchResultsClient() {
 
   const [input, setInput] = useState(query);
   const [place, setPlace] = useState(location);
-  const [filtersOpen, setFiltersOpen] = useState(Boolean(location));
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [vehicleYearFrom, setVehicleYearFrom] = useState("");
   const [vehicleYearTo, setVehicleYearTo] = useState("");
   const [vehicleMaximumPrice, setVehicleMaximumPrice] = useState("");
   const [vehicleMaximumKm, setVehicleMaximumKm] = useState("");
+  const [filterDraft,setFilterDraft]=useState({place:location,yearFrom:"",yearTo:"",price:"",km:""});
+  const filterRangeInvalid=Boolean(filterDraft.yearFrom&&filterDraft.yearTo&&Number(filterDraft.yearFrom)>Number(filterDraft.yearTo));
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(true);
   const [sourceFailures, setSourceFailures] = useState<string[]>([]);
@@ -123,7 +125,6 @@ export default function SearchResultsClient() {
       setInterests(readSearchInterests());
       setInput(query);
       setPlace(location);
-      setFiltersOpen(Boolean(location));
       setCurrentPage(1);
     });
     return () => { active = false; };
@@ -328,12 +329,12 @@ export default function SearchResultsClient() {
         <div className="llSearchField"><MarketplaceSearchInput id="loadlink-results-search" value={input} onChange={setInput} onSubmit={submitSearch} scope={scope} darkMode={darkMode} placeholder={scope==="all"?"Search LoadLink":placeholderForScope(scope)} inventory={inventory} location={place} onOpenResult={href=>router.push(href)}/></div>
         <button type="submit" className="llSearchSubmit">Search</button>
       </form>
-      <div className="llSearchControlRow"><label className="llSearchScopePicker"><span>Category</span><select aria-label="Marketplace category" value={scope} onChange={event=>chooseScope(event.target.value as SearchScope)}>{visibleScopes.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label><NearbyLocationControl darkMode={darkMode}/></div>
-      <div className="ll-marketplace-toolbar ll-search-toolbar"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":"relevance"} onChange={v=>setNearest(v==="nearby")} options={[{value:"relevance",label:"Relevance"},...(origin?[{value:"nearby",label:"Nearest first"}]:[])]}/><LoadLinkFilterTrigger open={filtersOpen} count={[place,vehicleYearFrom,vehicleYearTo,vehicleMaximumPrice,vehicleMaximumKm].filter(Boolean).length} onClick={()=>setFiltersOpen(true)}/></div>
-      <LoadLinkFilterPanel open={filtersOpen} onClose={()=>setFiltersOpen(false)} darkMode={darkMode} footer={<><button type="button" className="ll-filter-reset" onClick={()=>{setPlace("");setVehicleYearFrom("");setVehicleYearTo("");setVehicleMaximumPrice("");setVehicleMaximumKm("");}}>Clear all</button><button type="button" className="ll-filter-apply" onClick={()=>{submitSearch();setFiltersOpen(false)}}>Apply filters</button></>}>
-        <div className="ll-filter-field"><span>Location</span><SouthAfricaLocationInput id="loadlink-results-location" value={place} onChange={setPlace} onNearMe={()=>{setPlace("");setNearest(true);if(!origin)void enableDevice();}} darkMode={darkMode} placeholder="City, town or province" ariaLabel="Filter by South African location" className="llSearchFilterInput"/></div>
-        {scope==="asset"&&<div className="ll-filter-field-grid">{([["Year from",vehicleYearFrom,setVehicleYearFrom],["Year to",vehicleYearTo,setVehicleYearTo],["Maximum price (R)",vehicleMaximumPrice,setVehicleMaximumPrice],["Maximum mileage (km)",vehicleMaximumKm,setVehicleMaximumKm]] as Array<[string,string,(v:string)=>void]>).map(([label,value,setter])=><label className="ll-filter-field" key={label}><span>{label}</span><input type="number" min="0" value={value} onChange={e=>setter(e.target.value)}/></label>)}</div>}
-        <Link href="/location-settings" className="text-sm underline">Location settings</Link>
+      <div className="llSearchControlRow"><label className="llSearchScopePicker"><span>Category</span><select data-loadlink-native-ui="true" aria-label="Marketplace category" value={scope} onChange={event=>chooseScope(event.target.value as SearchScope)}>{visibleScopes.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label><NearbyLocationControl darkMode={darkMode}/></div>
+      <div className="ll-marketplace-toolbar ll-search-toolbar"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":"relevance"} onChange={v=>setNearest(v==="nearby")} options={[{value:"relevance",label:"Relevance"},...(origin?[{value:"nearby",label:"Nearest first"}]:[])]}/><LoadLinkFilterTrigger open={filtersOpen} count={[place,vehicleYearFrom,vehicleYearTo,vehicleMaximumPrice,vehicleMaximumKm].filter(Boolean).length} onClick={()=>{setFilterDraft({place,yearFrom:vehicleYearFrom,yearTo:vehicleYearTo,price:vehicleMaximumPrice,km:vehicleMaximumKm});setFiltersOpen(true);}}/></div>
+      <LoadLinkFilterPanel open={filtersOpen} onClose={()=>setFiltersOpen(false)} darkMode={darkMode} footer={<><button type="button" className="ll-filter-reset" onClick={()=>setFilterDraft({place:"",yearFrom:"",yearTo:"",price:"",km:""})}>Clear all</button><button type="button" className="ll-filter-apply" disabled={filterRangeInvalid} onClick={()=>{setPlace(filterDraft.place);setVehicleYearFrom(filterDraft.yearFrom);setVehicleYearTo(filterDraft.yearTo);setVehicleMaximumPrice(filterDraft.price);setVehicleMaximumKm(filterDraft.km);setCurrentPage(1);setFiltersOpen(false);if(filterDraft.place)setNearest(false);rememberSearchInterest(input);router.push(searchResultsRoute(scope,input,filterDraft.place));}}>Apply filters</button></>}>
+        <div className="ll-filter-field"><span>Location</span><SouthAfricaLocationInput id="loadlink-results-location" value={filterDraft.place} onChange={v=>setFilterDraft(current=>({...current,place:v}))} darkMode={darkMode} placeholder="City, town or province" ariaLabel="Filter by South African location" className="llSearchFilterInput"/></div>
+        {scope==="asset"&&<div className="ll-filter-field-grid">{([["Year from","yearFrom"],["Year to","yearTo"],["Maximum price (R)","price"],["Maximum mileage (km)","km"]] as const).map(([label,key])=><label className="ll-filter-field" key={key}><span>{label}</span><input type="number" min="0" inputMode="numeric" value={filterDraft[key]} onChange={e=>setFilterDraft(current=>({...current,[key]:e.target.value}))}/></label>)}</div>}
+        {filterRangeInvalid?<p role="alert" className="text-sm text-red-600">The end year cannot precede the start year.</p>:null}
       </LoadLinkFilterPanel>
     </div></section>
     <section data-loadlink-search-results="true" className="llSearchWidth llSearchResults">

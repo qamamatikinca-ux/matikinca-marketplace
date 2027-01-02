@@ -22,7 +22,7 @@ const LegacyVehicleListingPage = dynamic(() => import("./LegacyVehicleListingPag
 });
 const VehicleMarketplaceHub = dynamic(() => import("@/components/VehicleMarketplaceHub"), {
   ssr: false,
-  loading: () => <div className="mx-auto max-w-5xl px-4 py-8" aria-label="Loading vehicles" />,
+  loading: () => <ListingSetupStatus label="Opening vehicle marketplace" />,
 });
 
 type EntryMode = "vehicle" | "mobile-unit" | "";
