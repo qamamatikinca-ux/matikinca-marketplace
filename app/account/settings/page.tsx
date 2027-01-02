@@ -1,7 +1,7 @@
 "use client";
 import {requireVerifiedContacts} from "@/lib/contactVerificationClient";
 
-import BrowsePreferences from "@/components/BrowsePreferences";
+import BrowsePreferences, {NativeSettingsLink} from "@/components/BrowsePreferences";
 import FirebaseNotificationSettings from "@/components/FirebaseNotificationSettings";
 import SensitiveInformationNotice from "@/components/SensitiveInformationNotice";
 
@@ -350,10 +350,11 @@ export default function AccountSettingsPage() {
                       <LoadLinkIcon name="chevronRight" size={16} />
                     </button>
                   ))}
+                  {group.heading === "Preferences" && <BrowsePreferences inline />}
+                  {group.heading === "Privacy & security" && <NativeSettingsLink href="/account/activity" title="Activity & access" copy="Account sessions and activity" icon="lock"/>}
                 </div>
               </section>
             ))}
-            <BrowsePreferences darkMode={darkMode} signedIn />
           </div>
         ) : (
           <button
@@ -475,11 +476,20 @@ export default function AccountSettingsPage() {
         ) : null}
 
         {settingsView === "security" ? (
-          <div className="mt-6 grid max-w-3xl gap-4">
-            <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Password</h2><p className={`mt-2 text-sm ${muted}`}>{googleOnly ? "Set a LoadLink password while keeping Google sign-in connected." : "Change your password securely."} We will confirm your identity using a new email recovery link before allowing the change.</p><Link href="/forgot-password" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#f6b800] px-5 text-xs font-semibold text-black">Verify email and {googleOnly?"set password":"change password"}</Link><a href="/account/verification" className="mt-3 block text-sm font-semibold underline">Email verification</a></section>
-            <MfaSecurityCard darkMode={darkMode} />
-            <section className={`border p-5 md:p-7 ${surface}`}><div className="flex items-center justify-between gap-4"><div><h2 className="text-xl font-bold">Cookies</h2><p className={`mt-2 text-sm ${muted}`}>Choose whether to allow optional cookies.</p></div><button type="button" onClick={() => window.dispatchEvent(new Event("loadlink:open-cookie-preferences"))} className="ll-settings-neutral-action ll-settings-manage-button">Manage</button></div></section>
-            <section className={`border p-5 md:p-7 ${surface}`}><h2 className="text-xl font-bold">Account access</h2><p className={`mt-2 text-sm ${muted}`}>Sign out or request account deletion.</p><div className="ll-settings-security-actions"><button type="button" onClick={() => void signOut()} className="ll-settings-security-button ll-settings-neutral-action"><LoadLinkIcon name="logout" size={17} />Sign out</button><button type="button" onClick={requestDeletion} className="ll-settings-security-button ll-settings-danger-action"><LoadLinkIcon name="trash" size={17} />Request deletion</button></div></section>
+          <div className="ll-settings-modern ll-security-native">
+            <section className="ll-settings-group"><h2 className="ll-settings-group-heading">Sign-in and verification</h2><div className="ll-settings-menu">
+              <NativeSettingsLink href="/forgot-password" title={googleOnly?"Set password":"Change password"} copy="Confirm your identity by email" icon="lock"/>
+              <NativeSettingsLink href="/account/verification" title="Email verification" copy="Verify your registered email address" icon="user"/>
+              <details className="ll-security-details"><summary className="ll-native-settings-row"><span className="ll-settings-row-icon"><LoadLinkIcon name="lock" size={19}/></span><span className="ll-settings-row-copy"><strong>Sign-in code</strong><small>Manage the optional four-digit code</small></span><LoadLinkIcon name="chevronRight" size={16}/></summary><MfaSecurityCard darkMode={darkMode}/></details>
+            </div></section>
+            <section className="ll-settings-group"><h2 className="ll-settings-group-heading">Privacy</h2><div className="ll-settings-menu">
+            <button type="button" onClick={()=>window.dispatchEvent(new Event("loadlink:open-cookie-preferences"))}><span className="ll-settings-row-icon"><LoadLinkIcon name="settings" size={19}/></span><span className="ll-settings-row-copy"><strong>Cookies</strong><small>Manage optional cookies</small></span><LoadLinkIcon name="chevronRight" size={16}/></button>
+            <NativeSettingsLink href="/account/activity" title="Activity & access" copy="Review account sessions and activity" icon="lock"/>
+            </div></section>
+            <section className="ll-settings-group"><h2 className="ll-settings-group-heading">Account</h2><div className="ll-settings-menu">
+              <button type="button" aria-label="Sign out" onClick={()=>void signOut()}><span className="ll-settings-row-icon"><LoadLinkIcon name="logout" size={19}/></span><span className="ll-settings-row-copy"><strong>Sign out</strong><small>Sign out on this device</small></span><LoadLinkIcon name="chevronRight" size={16}/></button>
+              <button type="button" aria-label="Request deletion" onClick={requestDeletion}><span className="ll-settings-row-icon"><LoadLinkIcon name="trash" size={19}/></span><span className="ll-settings-row-copy"><strong>Request account deletion</strong><small>Submit a request to remove your account</small></span><LoadLinkIcon name="chevronRight" size={16}/></button>
+            </div></section>
           </div>
         ) : null}
         </div></div>

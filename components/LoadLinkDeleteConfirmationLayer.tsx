@@ -66,7 +66,18 @@ export default function LoadLinkDeleteConfirmationLayer() {
     }
   }
 
+  useEffect(() => {
+    if (!pending) return;
+    const listener = (event: KeyboardEvent) => { if (event.key === "Escape") setPending(null); };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, [pending]);
   if (!pending) return null;
+  if (pending.kind === "signout") return (
+    <div className="ll-signout-overlay" data-loadlink-confirmation-layer="true" role="dialog" aria-modal="true" aria-labelledby="ll-signout-title" onMouseDown={e=>{if(e.target===e.currentTarget)setPending(null);}}>
+      <div className="ll-signout-card"><h2 id="ll-signout-title">Sign out of LoadLink?</h2><p>You can sign back in at any time.</p><div className="ll-signout-actions"><button type="button" onClick={()=>setPending(null)}>Cancel</button><button type="button" onClick={confirm}>Sign out</button></div></div>
+    </div>
+  );
 
   const isSignOut = pending.kind === "signout";
   const isAccountDeletion = pending.kind === "accountDeletion";
@@ -147,3 +158,4 @@ export default function LoadLinkDeleteConfirmationLayer() {
     </div>
   );
 }
+

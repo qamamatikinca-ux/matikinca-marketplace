@@ -28,7 +28,7 @@ html[data-loadlink-theme="dark"] :where(.ll-tour-page,.ll-tour-coach,.ll-tour-mi
 .ll-tour-text{border:0!important;background:none!important;box-shadow:none!important;color:var(--tour-muted)!important;font-size:13px!important;letter-spacing:0!important;text-transform:none!important;min-height:40px;font-weight:600!important;padding:4px 5px!important;cursor:pointer;white-space:nowrap}
 .ll-tour-resume{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:var(--tour-soft)!important;color:var(--tour-ink)!important;border:1px solid #b68414!important;border-radius:8px!important;padding:12px!important;margin:0 0 18px!important;min-height:44px;font-size:14px!important;font-weight:650!important;text-align:left}.ll-tour-resume span{font-size:12px;color:var(--tour-muted)}
 .ll-tour-invite{padding:24px!important;width:min(420px,calc(100vw - 24px))!important;max-height:calc(100dvh - 30px);margin:auto!important;background:var(--tour-paper)!important;border:1px solid var(--tour-rule)!important;border-radius:13px!important;box-shadow:0 14px 60px #0004!important;color:var(--tour-ink)!important;inset:0!important}
-.ll-tour-invite:not([open]){display:none!important}.ll-tour-invite[open]{display:grid!important;gap:12px}.ll-tour-invite::backdrop{background:#0005}
+
 .ll-tour-invite h2{font-size:26px!important;font-weight:750!important;letter-spacing:-.035em!important;color:var(--tour-ink)!important;margin:3px 0 0!important}
 .ll-tour-invite p{font-size:15px!important;line-height:1.5!important;color:var(--tour-muted)!important;margin:0 0 8px!important}
 .ll-tour-coach{position:fixed!important;z-index:8000!important;right:20px;bottom:max(20px,env(safe-area-inset-bottom));width:min(390px,calc(100vw - 32px));max-height:min(64dvh,410px);overflow:auto;background:var(--tour-paper)!important;color:var(--tour-ink)!important;border:1px solid var(--tour-rule)!important;border-radius:12px!important;padding:15px 18px 17px!important;box-shadow:0 12px 46px #0003!important;overscroll-behavior:contain}
@@ -78,3 +78,52 @@ html[data-ll-tour-active] body{padding-bottom:var(--ll-tour-panel-height,0px)}
 html body [data-ll-tour-muted="true"]{filter:blur(4px)!important;-webkit-filter:blur(4px)!important}
 html body .ll-tour-shade{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(12,12,12,.37)}
 @media(prefers-reduced-transparency:reduce){html body [data-ll-tour-muted="true"]{filter:none!important;-webkit-filter:none!important}html body .ll-tour-shade{background:rgba(12,12,12,.72)}}
+
+/* Keep Settings additions in the same native rows, not a separate card or
+   a globally styled pressed button. */
+html body main[data-loadlink-settings] .ll-settings-modern .ll-settings-menu>.ll-native-settings-row,
+html body main[data-loadlink-settings] .ll-settings-modern .ll-settings-menu .ll-security-details>summary{
+ display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;min-height:64px!important;padding:12px 13px!important;margin:0!important;border:0!important;border-bottom:1px solid var(--ll-border)!important;border-radius:0!important;background:transparent!important;color:var(--ll-text)!important;box-shadow:none!important;text-decoration:none!important;text-align:left!important;cursor:pointer;
+}
+html body main[data-loadlink-settings] .ll-settings-modern .ll-settings-menu>.ll-native-settings-row:last-child{border-bottom:0!important}
+.ll-native-settings-row>svg:last-child{flex:0 0 16px;opacity:.6}
+.ll-native-settings-row .ll-settings-row-copy{min-width:0;flex:1}
+html body main[data-loadlink-settings] .ll-native-settings-toggle{overflow:hidden!important}
+html body main[data-loadlink-settings] .ll-native-switch{display:block!important;width:42px!important;height:24px!important;min-width:42px!important;position:relative!important;flex:0 0 42px!important;background:none!important;border:0!important;padding:0!important}
+html body main[data-loadlink-settings] .ll-native-switch input{position:absolute!important;opacity:0!important;inset:0!important;width:100%!important;height:100%!important;cursor:pointer!important;margin:0!important;z-index:2!important}
+html body main[data-loadlink-settings] .ll-native-switch i{position:absolute;inset:0;background:#a9aaa8!important;border-radius:30px!important;transition:background .16s}
+html body main[data-loadlink-settings] .ll-native-switch i:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;transition:transform .16s}
+html body main[data-loadlink-settings] .ll-native-switch input:checked+i{background:#eeb939!important}
+html body main[data-loadlink-settings] .ll-native-switch input:checked+i:after{transform:translateX(18px)}
+html body main[data-loadlink-settings] .ll-native-switch input:focus-visible+i{outline:2px solid #c79500;outline-offset:3px}
+.ll-security-details{border-bottom:1px solid var(--ll-border)}
+.ll-security-details>summary{list-style:none}.ll-security-details>summary::-webkit-details-marker{display:none}.ll-security-details[open]>summary>svg:last-child{transform:rotate(90deg)}
+html body main[data-loadlink-settings] .ll-security-details>section{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important;max-width:none!important}
+html body main[data-loadlink-settings] .ll-security-native{max-width:820px;margin:0 auto;width:100%}
+html body main[data-loadlink-settings] .ll-security-native .ll-settings-group:first-child{margin-top:12px!important}
+
+/* Compact confirmation, using the same surface and type as Settings. */
+.ll-signout-overlay,.ll-tour-invite-overlay{position:fixed!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:17px!important;background:#0006!important;z-index:2147483600!important;overscroll-behavior:contain;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.ll-signout-card,.ll-tour-invite-card{--dialog-paper:#fff;--dialog-ink:#171717;--dialog-muted:#646464;--dialog-rule:#ddd;display:block!important;position:relative!important;inset:auto!important;width:min(370px,100%)!important;height:auto!important;min-height:0!important;max-height:calc(100dvh - 34px)!important;max-width:370px!important;overflow:auto!important;padding:21px!important;margin:0!important;background:var(--dialog-paper)!important;color:var(--dialog-ink)!important;border:1px solid var(--dialog-rule)!important;border-radius:16px!important;box-shadow:0 10px 36px #0003!important;outline:none!important;text-align:left!important}
+html[data-loadlink-theme="dark"] :is(.ll-signout-card,.ll-tour-invite-card){--dialog-paper:#191919;--dialog-ink:#f7f7f7;--dialog-muted:#b9b9b9;--dialog-rule:#404040}
+html body :is(.ll-signout-card,.ll-tour-invite-card) h2{font-size:22px!important;font-weight:720!important;letter-spacing:-.03em!important;line-height:1.22!important;color:var(--dialog-ink)!important;margin:0 0 7px!important}
+html body :is(.ll-signout-card,.ll-tour-invite-card) p{font-size:14px!important;font-weight:400!important;line-height:1.45!important;color:var(--dialog-muted)!important;margin:0!important}
+.ll-signout-actions,.ll-tour-invite-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:9px!important;margin-top:20px!important}
+html body :is(.ll-signout-actions,.ll-tour-invite-actions) button{width:100%!important;min-height:43px!important;height:43px!important;max-height:43px!important;padding:8px 10px!important;border-radius:10px!important;font-size:14px!important;font-weight:650!important;text-transform:none!important;letter-spacing:0!important;display:flex!important;justify-content:center!important;align-items:center!important;box-shadow:none!important;border:1px solid var(--dialog-rule)!important;background:var(--dialog-paper)!important;color:var(--dialog-ink)!important}
+html body :is(.ll-signout-actions,.ll-tour-invite-actions) button:last-child{background:#eeb939!important;color:#161616!important;border-color:#eeb939!important}
+html body :is(.ll-signout-card,.ll-tour-invite-card,.ll-tour-coach) button:focus-visible{outline:2px solid #c79500!important;outline-offset:2px!important}
+html body .ll-tour-invite-card{display:block!important;gap:0!important;align-content:initial!important;justify-content:initial!important}
+.ll-tour-invite-overlay{z-index:8100!important}
+.ll-tour-mask svg{display:block;width:100%;height:100%;pointer-events:none}
+.ll-tour-mask-fill{fill:rgba(10,10,10,.24);pointer-events:fill;touch-action:none}
+html body [data-ll-tour-muted="true"]{filter:blur(2px)!important;-webkit-filter:blur(2px)!important}
+html body .ll-tour-coach{padding:12px 14px!important;min-height:0!important;height:auto!important;max-height:calc(100dvh - 20px)!important;border-radius:13px!important}
+html body .ll-tour-coach-head{font-size:11px!important;min-height:26px!important;margin-bottom:7px!important}
+html body .ll-tour-coach-head .ll-tour-text{min-height:28px!important;font-size:11px!important}
+html body .ll-tour-coach h2{font-size:18px!important;margin:0 0 4px!important;line-height:1.25!important}
+html body .ll-tour-coach p{font-size:13px!important;line-height:1.38!important}
+html body .ll-tour-step-copy{min-height:0!important}
+html body .ll-tour-coach-footer{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:11px 0 0!important}
+html body .ll-tour-coach-footer button{min-height:40px!important;height:40px!important;max-height:40px!important;font-size:13px!important;padding:7px 10px!important;line-height:1.1!important;border-radius:9px!important}
+@media(max-width:720px){html body .ll-tour-coach{left:12px;right:12px;width:auto!important;max-height:calc(100dvh - 20px)!important}}
+@media(prefers-reduced-transparency:reduce){html body [data-ll-tour-muted="true"]{filter:none!important;-webkit-filter:none!important}.ll-tour-mask-fill{fill:rgba(10,10,10,.55)}}

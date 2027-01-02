@@ -9,11 +9,11 @@ const menu="[data-loadlink-menu-trigger]";
 const jobLocation:TourStep={title:"Choose your location",instruction:"Enter a city or town and select a suggestion. To use your current location, choose Show near me in the suggestions.",href:JOBS,selector:job+' input[aria-label="Filter jobs by South African location"]'};
 const jobSearch:TourStep={title:"Run your search",instruction:"Tap Search jobs to see the matching listings below. You can leave fields blank to search more broadly.",href:JOBS,selector:job+" [data-ll-primary-search]"};
 const jobResults:TourStep={title:"Read the listing",instruction:"Available jobs appear below this heading. Open View full details to review requirements before using Apply with LoadLink profile. No application is sent by this tour.",href:JOBS,selector:"#matching-jobs h2"};
-const messages:TourStep={title:"Keep conversations in LoadLink",instruction:"Open this menu, then Messages, to follow up with a listing owner or employer. Sign in first if needed.",href:JOBS,selector:menu,action:{href:"/messages",label:"Open Messages"}};
-const services:TourStep={title:"Filter fleet services",instruction:"Choose the service you need from Category, such as repairs or tyre suppliers. You can then search by location.",href:"/services",selector:"#ll-service-category"};
+const messages:TourStep={title:"Keep conversations in LoadLink",instruction:"Open the menu and choose Messages to follow up with an employer or listing owner.",href:JOBS,selector:menu};
+const services:TourStep={title:"Filter fleet services",instruction:"Choose a service tile, such as repairs or tyre suppliers, to filter the directory.",href:"/services",selector:"[data-ll-service-category]"};
 export const GUIDE:Record<GuideRole,Role>={
  transporter:{label:"Transporter / contractor",description:"Find work for your fleet and apply for contracts.",steps:[
-  {title:"Search by vehicle or work type",instruction:"Type the work or vehicle you operate, for example side tipper or mining.",href:JOBS,selector:job+' input[aria-label="Job or truck type"]'},
+  {title:"Search by vehicle or work type",instruction:"Enter a vehicle or type of work, such as side tipper or mining.",href:JOBS,selector:job+' input[aria-label="Job or truck type"]'},
   jobLocation,
   {title:"Narrow your search",instruction:"Choose the relevant vehicle category, or leave All categories selected.",href:JOBS,selector:job+" select"},
   jobSearch,jobResults,
