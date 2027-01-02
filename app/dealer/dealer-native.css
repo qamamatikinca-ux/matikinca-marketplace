@@ -302,3 +302,42 @@ html body main[data-dealer-edition="workbench"] .ll-dealer-status-nav button:is(
 
 html body main[data-dealer-edition="workbench"] .ll-workbench-home{gap:14px!important}html body main[data-dealer-edition="workbench"] .ll-workbench-task{margin:0!important;padding:12px 14px!important;border:1px solid var(--dc-border)!important;border-radius:12px!important;background:var(--dc-surface,#fff)!important}html body main[data-dealer-edition="workbench"] .ll-workbench-metrics{padding:12px 0!important;margin:0!important;border-radius:10px!important}html body main[data-dealer-edition="workbench"] .ll-workbench-heading{padding:0!important;margin:0!important}html body main[data-dealer-edition="workbench"] .ll-workbench-section-head{margin:0!important}html body main[data-dealer-edition="workbench"] .ll-clean-row{min-height:44px!important}html body main[data-dealer-edition="workbench"] .ll-workbench-empty{padding:6px 0!important}html[data-loadlink-theme=dark] body main[data-dealer-edition="workbench"] .ll-workbench-task{background:#161616!important}
 html body .ll-workbench-home .ll-workbench-metrics{gap:8px!important;border:0!important;background:transparent!important;overflow:visible!important}html body .ll-workbench-home .ll-workbench-metrics>button{border:1px solid currentColor!important;border-color:#8884!important;border-radius:12px!important;padding:13px 10px!important;text-align:left!important;min-width:0!important;display:grid!important;gap:4px!important;box-shadow:none!important}html body .ll-workbench-home .ll-workbench-metrics>button span{white-space:normal!important;font-size:12px!important;line-height:1.3!important}html body .ll-workbench-home .ll-workbench-metrics>button strong{font-size:30px!important}html body .ll-workbench-home .ll-workbench-metrics>button small{font-size:11px;opacity:.65}html body .ll-workbench-home .ll-workbench-start{border-top:3px solid #eab735!important;display:grid;gap:12px}html body .ll-workbench-home .ll-workbench-start p{font-size:13px;opacity:.75;line-height:1.5}html body .ll-workbench-home .ll-workbench-start h2{font-size:18px!important}html body .ll-workbench-home .ll-workbench-start button{justify-self:start}
+
+/* Mobile-first dealer workspace: a quiet navigation shell, one information hierarchy. */
+html body main[data-dealer-refined=true]{background:var(--dc-background)!important}
+html body main[data-dealer-refined=true] .ll-dealer-native-header-inner{min-height:56px!important;padding:6px 16px!important;gap:10px!important}
+html body main[data-dealer-refined=true] .ll-dealer-native-logo{max-width:126px!important;width:126px!important}
+html body main[data-dealer-refined=true] .ll-dealer-native-header-actions{gap:4px!important}
+html body main[data-dealer-refined=true] .ll-dealer-native-header-actions :is(button,a){min-width:40px!important;min-height:44px!important;padding:0 6px!important}
+html body main[data-dealer-refined=true] .ll-workbench-home{max-width:920px!important;gap:18px!important}
+html body main[data-dealer-refined=true] .ll-workbench-heading{padding-bottom:2px!important}
+html body main[data-dealer-refined=true] .ll-workbench-heading h1{font-size:26px!important;font-weight:700!important;overflow-wrap:anywhere}
+html body main[data-dealer-refined=true] .ll-workbench-date{font-size:12px!important;line-height:1.4!important}
+html body main[data-dealer-refined=true] .ll-workbench-actions>button{min-height:44px!important;border-radius:9px!important}
+html body main[data-dealer-refined=true] .ll-workbench-metrics{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))!important;gap:0!important;max-width:none!important;border:1px solid var(--dc-border)!important;border-radius:12px!important;padding:12px 2px!important;background:var(--dc-surface,var(--dc-background))!important}
+html body main[data-dealer-refined=true] .ll-workbench-metrics>button{border:0!important;border-radius:0!important;padding:5px 12px!important;display:grid!important;align-content:start!important;gap:6px!important;background:transparent!important;box-shadow:none!important}
+html body main[data-dealer-refined=true] .ll-workbench-metrics>button+button{border-left:1px solid var(--dc-border)!important}
+html body main[data-dealer-refined=true] .ll-workbench-metrics>button strong{font-size:27px!important;line-height:1.1!important}
+html body main[data-dealer-refined=true] .ll-workbench-task{padding:14px 0!important;border:0!important;border-top:1px solid var(--dc-border)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+html body main[data-dealer-refined=true] .ll-workbench-task h2{font-size:16px!important;font-weight:700!important}
+html body main[data-dealer-refined=true] .ll-workbench-task .ll-clean-row{min-height:44px!important;font-size:14px!important;display:flex!important;justify-content:space-between!important;align-items:center;gap:12px!important;border-radius:0!important;border:0!important;border-bottom:1px solid var(--dc-border)!important;background:transparent!important;box-shadow:none!important;color:var(--dc-ink)!important}
+html body main[data-dealer-refined=true] .ll-workbench-task .ll-clean-row:last-child{border-bottom:0!important}
+html body main[data-dealer-refined=true] .ll-workbench-quiet{padding-bottom:2px!important}
+html body main[data-dealer-refined=true] .ll-workbench-insights{padding:0!important}
+.ll-trade-workspace{display:grid;gap:14px;min-width:0}
+.ll-trade-title{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ll-trade-title h1{font-size:25px!important;line-height:1.15!important;font-weight:700!important;margin:0 0 5px!important}
+.ll-trade-title p,.ll-trade-start p{font-size:13px;line-height:1.5;color:var(--dc-muted,#777);margin:0}
+html body .ll-trade-workspace .ll-trade-refresh{display:grid!important;place-items:center!important;width:44px!important;height:44px!important;min-height:44px!important;flex:none!important;padding:0!important;border:1px solid var(--dc-border,#8884)!important;border-radius:9px!important;background:transparent!important;color:inherit!important;box-shadow:none!important}
+.ll-trade-start{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px;border:1px solid var(--dc-border,#8884);border-radius:10px}
+.ll-trade-start strong{font-size:15px;display:block;margin-bottom:4px}
+html body .ll-trade-start button{white-space:nowrap!important;width:auto!important;flex:none!important;font-size:13px!important;padding:9px 12px!important}
+.ll-trade-how{font-size:13px;line-height:1.55}
+.ll-trade-how summary{font-weight:600;cursor:pointer;min-height:35px;padding:5px 0}
+.ll-trade-how ol{list-style:decimal;padding-left:20px;margin:6px 0;display:grid;gap:7px}
+.ll-trade-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,auto);gap:8px}
+html body .ll-trade-filters :is(input,select){min-width:0!important;width:100%!important;font-size:14px!important;min-height:44px!important;height:44px!important;padding-inline:9px!important}
+.ll-trade-count{font-size:12px;color:var(--dc-muted,#777);margin:0}
+@media(max-width:1023px){html body main[data-dealer-refined=true] .ll-dealer-native-layout{padding:18px 16px calc(93px + env(safe-area-inset-bottom))!important}html body main[data-dealer-refined=true] .ll-dealer-native-tabs button{min-height:55px!important;height:55px!important;min-width:0!important;font-size:10px!important;padding:4px 0!important;line-height:1.2!important}html body main[data-dealer-refined=true] .ll-refined-menu-word{display:none!important}}
+@media(min-width:1024px){html body main[data-dealer-refined=true] .ll-dealer-native-layout{max-width:1320px;margin:auto;grid-template-columns:220px minmax(0,1fr)!important;gap:32px!important}html body main[data-dealer-refined=true] .ll-workbench-actions{grid-template-columns:repeat(2,minmax(0,180px))!important}}
+@media(max-width:350px){.ll-trade-start{align-items:stretch;flex-direction:column}.ll-trade-filters{grid-template-columns:1fr}}

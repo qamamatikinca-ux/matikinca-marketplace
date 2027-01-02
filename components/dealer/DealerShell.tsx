@@ -48,7 +48,7 @@ export default function DealerShell({darkMode,toggleTheme,profile,context,sectio
  const activeClass="ll-workbench-active";
  const adminName=account.profile.full_name||profile.name||"Your account";
  function navigationRow(item:{id:DealerSection;label:string;description:string},detail=false){return <button key={item.id} type="button" onClick={()=>go(item.id)} aria-current={section===item.id?"page":undefined} className={"ll-dealer-native-row "+(section===item.id?activeClass:"")}><Icon name={item.id} active={section===item.id}/><span className="min-w-0 flex-1"><span className="ll-workbench-nav-label">{item.label}</span>{detail?<small>{item.description}</small>:null}</span>{!can(item.id)?<span className="text-xs opacity-65">Access</span>:null}{detail?<Chevron/>:null}</button>;}
- return <main data-loadlink-dealer-native="true" data-loadlink-dealer-design="dec04-polish" data-dealer-status-release="dec05" data-dealer-clean="true" data-dealer-edition="workbench" data-theme={darkMode?"dark":"light"} className={`min-h-screen ${darkMode?"bg-[#090909] text-white":"bg-[#f6f7f8] text-[#171717]"}`}>
+ return <main data-loadlink-dealer-native="true" data-loadlink-dealer-design="dec04-polish" data-dealer-status-release="dec05" data-dealer-clean="true" data-dealer-edition="workbench" data-dealer-refined="true" data-theme={darkMode?"dark":"light"} className={`min-h-screen ${darkMode?"bg-[#090909] text-white":"bg-[#f6f7f8] text-[#171717]"}`}>
   <header className={`ll-dealer-native-header ${surface}`}>
    <div className="ll-dealer-native-header-inner">
     <Link href="/" aria-label="Return to LoadLink marketplace" className="ll-dealer-native-logo"><LoadLinkLogo theme={darkMode?"dark":"light"} showGlow={false}/></Link>
@@ -56,7 +56,7 @@ export default function DealerShell({darkMode,toggleTheme,profile,context,sectio
     <div className="ll-dealer-native-header-actions">
      <button type="button" className="ll-dealer-native-icon" aria-label="Search dealership" aria-expanded={searchOpen} onClick={()=>setSearchOpen(v=>!v)}><SearchIcon/></button>
      <Link href="/notifications" aria-label="Notifications" className="ll-dealer-native-icon"><BellIcon/></Link>
-     <button type="button" className="ll-dealer-native-tools" aria-label="All dealership tools and account" aria-haspopup="dialog" onClick={openMenu}><MenuIcon/><span>Menu</span></button>
+     <button type="button" className="ll-dealer-native-tools" aria-label="All dealership tools and account" aria-haspopup="dialog" onClick={openMenu}><MenuIcon/><span className="ll-refined-menu-word">Menu</span></button>
     </div>
    </div>
    {searchOpen?<div className="mx-auto max-w-3xl px-4 pb-3"><DealerGlobalSearch darkMode={darkMode} setSection={go}/></div>:null}

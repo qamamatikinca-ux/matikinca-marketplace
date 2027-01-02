@@ -1,7 +1,6 @@
 "use client";
 
-import LoadLinkImage from "@/components/LoadLinkImage";
-import { isLogisticsNewsItem } from "@/lib/logisticsNews";
+import { isLogisticsNewsItem, allowedNewsImage } from "@/lib/logisticsNews";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -15,10 +14,13 @@ type Item = {
   summary: string;
 };
 
-function proxiedImage(url: string) {
-  if (!url) return "/images/news/logistics-fallback.jpg";
-  if (url.startsWith("/")) return url;
-  return `/api/news-image?url=${encodeURIComponent(url)}`;
+function PublisherPhoto({item}:{item:Item}) {
+  const [failed,setFailed] = useState(false);
+  if (failed || !allowedNewsImage(item.image)) return null;
+  return <div className="relative h-44 overflow-hidden">
+    <img src={`/api/news-image?url=${encodeURIComponent(item.image)}`} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)} className="h-full w-full object-cover"/>
+    <span className="absolute bottom-2 right-2 max-w-[85%] bg-black/75 px-2 py-1 text-right text-[9px] font-bold text-white">{item.imageCredit || item.source}</span>
+  </div>;
 }
 
 export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
@@ -53,7 +55,7 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/logistics-news?edition=trucks-logistics-v6");
+      const response = await fetch("/api/logistics-news?edition=publisher-only-v7");
       if (!response.ok) throw new Error("News request failed");
       const data = await response.json();
       if (alive.current && Array.isArray(data.items)) {
@@ -108,34 +110,15 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
                   href={item.url}
                   target="_blank"
                   rel="noreferrer"
-                  className={`rounded-2xl min-w-[82vw] snap-start overflow-hidden border md:min-w-[340px] md:max-w-[340px] ${darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white"}`}
+                  className={`flex flex-col rounded-2xl min-w-[82vw] snap-start overflow-hidden border md:min-w-[340px] md:max-w-[340px] ${darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white"}`}
                 >
-                  <div className="relative h-44 bg-black/5">
-                    <LoadLinkImage
-                      src={item.image || "/images/news/logistics-fallback.jpg"}
-                      alt=""
-                      loading="lazy"
-                      onError={(event) => {
-                        if (event.currentTarget.dataset.newsProxyTried !== "true") {
-                          event.currentTarget.dataset.newsProxyTried = "true";
-                          event.currentTarget.removeAttribute("srcset");
-                          event.currentTarget.src = proxiedImage(item.image);
-                          return;
-                        }
-                        if(event.currentTarget.dataset.newsFallbackTried!=="true"){event.currentTarget.dataset.newsFallbackTried="true";event.currentTarget.src="/images/news/logistics-fallback.jpg";const credit=event.currentTarget.parentElement?.querySelector("[data-news-credit]");if(credit)credit.textContent="Illustrative image";}else event.currentTarget.style.visibility="hidden";
-                      }}
-                      className="h-full w-full object-cover"
-                    />
-                    <span data-news-credit className="absolute bottom-2 right-2 max-w-[85%] bg-black/75 px-2 py-1 text-right text-[9px] font-bold text-white">
-                      {item.image ? (item.imageCredit || `Image · ${item.source}`) : "Illustrative image"}
-                    </span>
-                  </div>
-                  <div className="p-5">
+                  <PublisherPhoto key={item.image} item={item}/>
+                  <div className="flex flex-1 flex-col p-5">
                     <p className="text-xs font-black uppercase tracking-[.14em] text-[#b88900]">{item.source}</p>
                     <p className="mt-2 text-xs opacity-55">{new Date(item.publishedAt).toLocaleDateString("en-ZA",{day:"numeric",month:"short",year:"numeric"})}</p>
                     <h3 className="mt-2 text-xl font-black leading-tight">{item.title}</h3>
                     {item.summary ? <p className="mt-3 text-sm opacity-60">{item.summary}</p> : null}
-                    <p className="mt-4 text-sm font-bold">Read article</p>
+                    <p className="mt-auto pt-4 text-sm font-bold">Read article</p>
                   </div>
                 </a>
               ))}

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 
-import LoadLinkLoading from "@/components/LoadLinkLoading";
 import { scopeVehicleDraft, readVehicleDraft, readVehicleWizardStep, hasVehicleDraft, clearVehicleDraft } from "@/lib/vehicleDraft";
 import { getVehicleListingAccess } from "@/lib/packageAccess";
 import { getLoadLinkIntelligence } from "@/lib/loadlinkIntelligence";
@@ -17,7 +17,7 @@ import { useLoadLinkTheme } from "@/lib/useLoadLinkTheme";
 // Loading the vehicle marketplace should not download the full posting wizard.
 const LegacyVehicleListingPage = dynamic(() => import("./LegacyVehicleListingPage"), {
   ssr: false,
-  loading: () => <LoadLinkLoading />,
+  loading: () => <ListingSetupStatus label="Preparing your listing" />,
 });
 const VehicleMarketplaceHub = dynamic(() => import("@/components/VehicleMarketplaceHub"), {
   ssr: false,
@@ -30,40 +30,26 @@ type DealerPostingGate = "review" | "setup" | "changes" | "classification" | nul
 
 const entitledPlanStates = new Set(["active", "trial", "trialing", "grace_period", "cancelled"]);
 
-function seed(packageType: ListingPackage) {
-  try {
-    const key = "loadlink-vehicle-draft-v1";
-    const current = JSON.parse(localStorage.getItem(key) || "null") || {};
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        ...current,
-        selectedPlan: packageType === "dealer" ? "dealer" : "pro",
-        packageType,
-      }),
-    );
-  } catch {}
+function ListingSetupStatus({label}:{label:string}){
+  return <section role="status" className="mx-auto max-w-3xl px-5 py-8"><p className="text-sm font-semibold">{label}…</p><div className="mt-4 h-1 overflow-hidden rounded-full bg-current/10"><div className="h-full w-1/3 animate-pulse rounded-full bg-[#eeb939]"/></div></section>;
 }
-
-function openEntry(mode: Exclude<EntryMode, "">) {
-  // A full page entry is intentional: preserve URL hash and reset prior posting state.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign(`/list-your-vehicle?entry=${encodeURIComponent(mode)}#listing-form`);
-}
-
-export default function ListYourVehiclePage() {
+export default function ListYourVehiclePage(){return <Suspense fallback={<ListingSetupStatus label="Opening marketplace"/>}><ListingEntryPage/></Suspense>}
+function ListingEntryPage() {
+  const queryKey=useSearchParams().toString();
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [booted, setBooted] = useState(false);
   const [entryMode, setEntryMode] = useState<EntryMode>("");
   const [dealershipRoute, setDealershipRoute] = useState(false);
   const [entryReady, setEntryReady] = useState(false);
+  const [entryError, setEntryError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [initialPackage, setInitialPackage] = useState<ListingPackage>("standard");
-  const [draftDecision, setDraftDecision] = useState<"pending" | "resume" | "fresh">("fresh");
+  const [draftDecision, setDraftDecision] = useState<"resume" | "fresh">("fresh");
   const [dealerPostingGate, setDealerPostingGate] = useState<DealerPostingGate>(null);
   const page = darkMode ? "bg-black text-white" : "bg-[#f8f9fa] text-black";
 
   useEffect(() => {
-    const url = new URL(window.location.href);
+    const sync = () => {const url = new URL(window.location.href);
     const requested = url.searchParams.get("entry");
     const mode: EntryMode = requested === "vehicle" || requested === "mobile-unit" ? requested : "";
     // Read the browser entry URL once on mount; this is not derived React state.
@@ -79,29 +65,36 @@ export default function ListYourVehiclePage() {
     } else {
       setDealershipRoute(Boolean(url.searchParams.get("dealership")));
     }
-    setBooted(true);
-  }, []);
+    setBooted(true);setEntryError(false);
+    if(mode) void import("./LegacyVehicleListingPage");
+    }; sync();
+  }, [queryKey]);
 
+  function openEntry(mode: Exclude<EntryMode,"">){
+    void import("./LegacyVehicleListingPage");
+    window.history.pushState(window.history.state,"",`/list-your-vehicle?entry=${mode}#listing-form`);window.scrollTo({top:0,behavior:"auto"});
+    setEntryReady(false);setEntryError(false);setDealerPostingGate(null);setDealershipRoute(false);setDraftDecision("fresh");setEntryMode(mode);
+  }
   useEffect(() => {
     if (!booted || dealershipRoute || !entryMode) return;
     let cancelled = false;
 
     async function prepare() {
       const user = await getFreshAuthenticatedUser();
+      if (cancelled) return;
       if (!user) {
         window.location.replace(`/login?returnTo=${encodeURIComponent(`/list-your-vehicle?entry=${entryMode}#listing-form`)}`);
         return;
       }
 
       if (cancelled) return;
-      scopeVehicleDraft(user.id);
-      const resume = new URLSearchParams(window.location.search).get("resume") === "1";
-      setDraftDecision(resume ? "resume" : hasVehicleDraft(readVehicleDraft(user.id)) ? "pending" : "fresh");
+      scopeVehicleDraft(user.id,entryMode as Exclude<EntryMode,"">);
+      setDraftDecision(hasVehicleDraft(readVehicleDraft(user.id,entryMode as Exclude<EntryMode,"">)) ? "resume" : "fresh");
       let packageType: ListingPackage = "standard";
       try {
         const [access, intelligence] = await Promise.all([
           getVehicleListingAccess(),
-          getLoadLinkIntelligence().catch(() => null),
+          getLoadLinkIntelligence(),
         ]);
         packageType = access.plan === "dealer" ? "dealer" : access.plan === "pro" ? "pro" : "standard";
         if (
@@ -114,15 +107,15 @@ export default function ListYourVehiclePage() {
             : /rejected|changes/i.test(String(intelligence.dealer_status))
               ? "changes"
               : "review";
-          seed(packageType);
           if (!cancelled) {
             setDealerPostingGate(gate);
             setEntryReady(true);
           }
           return;
         }
-      } catch {}
+      } catch {if(!cancelled)setEntryError(true);return;}
 
+      if(cancelled)return;
       setInitialPackage(packageType);
       if (!cancelled) {
         setDealerPostingGate(null);
@@ -130,20 +123,12 @@ export default function ListYourVehiclePage() {
       }
     }
 
-    void prepare();
+    void prepare().catch(()=>{if(!cancelled){setEntryError(true);setEntryReady(false);}});
     return () => { cancelled = true; };
-  }, [booted, dealershipRoute, entryMode]);
+  }, [booted, dealershipRoute, entryMode, retry, queryKey]);
 
-  useEffect(() => {
-    if (!entryMode || !entryReady || dealerPostingGate) return;
-    const timer = window.setTimeout(
-      () => document.getElementById("listing-form")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      80,
-    );
-    return () => window.clearTimeout(timer);
-  }, [entryMode, entryReady, dealerPostingGate]);
 
-  if (!booted) return <LoadLinkLoading />;
+  if (!booted) return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/><ListingSetupStatus label="Opening vehicle marketplace"/></main>;
   if (entryMode && dealershipRoute) return <LegacyVehicleListingPage entryMode={entryMode} initialPackage="dealer" resumeDraft={new URLSearchParams(typeof window !== "undefined" ? window.location.search : "").get("resume") === "1"} />;
 
   if (!entryMode) {
@@ -170,7 +155,7 @@ export default function ListYourVehiclePage() {
   }
 
   if (!entryReady) {
-    return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} /><LoadLinkLoading /></main>;
+    return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/><section className="mx-auto max-w-3xl px-5 pt-7"><Link href="/list-your-vehicle" className="text-sm underline">Back to marketplace</Link><h1 className="mt-4 text-2xl font-bold">{entryMode==="mobile-unit"?"List a mobile unit":"List a vehicle"}</h1><p className="mt-2 text-sm opacity-70">{entryMode==="mobile-unit"?"Kitchens, cold rooms, toilets, clinics, offices and other portable units.":"Trucks, trailers, bakkies and vans."}</p>{entryError?<div role="alert" className="mt-5"><p>We could not check your account. Your draft is safe.</p><button type="button" onClick={()=>{setEntryError(false);setRetry(v=>v+1)}} className="mt-3 rounded-lg bg-[#eeb939] px-5 py-3 font-semibold text-black">Try again</button></div>:<ListingSetupStatus label="Checking listing access"/>}</section></main>;
   }
 
   if (dealerPostingGate) {
@@ -207,32 +192,13 @@ export default function ListYourVehiclePage() {
     <main className={page} data-loadlink-vehicle-listing-shell="working-guided-flow-v11">
       <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
       
-      {draftDecision === "pending" ? (() => {
-        const saved = readVehicleDraft();
-        const vehicle = [saved?.year, saved?.brand, saved?.modelName]
-          .filter(value => value !== null && value !== undefined && String(value).trim()).join(" ");
-        const savedStep = readVehicleWizardStep();
-        const stages = ["Vehicle type", "Vehicle details", "Photos & documents", "Review"];
-        const lastSaved = typeof saved?.updatedAt === "number" && Number.isFinite(saved.updatedAt)
-          ? new Date(saved.updatedAt).toLocaleString("en-ZA", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})
-          : "";
-        return <section data-loadlink-saved-draft-inline="true" aria-label="Saved vehicle listing" className="mx-auto w-full max-w-4xl px-4 pt-4 sm:px-6">
-          <div className={`rounded-xl border px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-5 ${darkMode ? "border-white/15 bg-[#151515]" : "border-black/10 bg-white"}`}>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">Your saved listing is ready</p>
-              <p className="mt-1 truncate text-[13px] font-medium opacity-80">{vehicle || String(saved?.title || "Vehicle listing")}</p>
-              <p className="mt-1 text-xs opacity-55">Step {savedStep+1} of 4 · {stages[savedStep] || stages[0]}{lastSaved ? ` · Saved ${lastSaved}` : ""}</p>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-0 sm:min-w-[240px]">
-              <button type="button" onClick={() => { clearVehicleDraft(); setDraftDecision("fresh"); }}
-                className={`min-h-10 rounded-lg border px-3 text-[13px] font-semibold ${darkMode ? "border-white/20" : "border-black/15"}`}>Start fresh</button>
-              <button type="button" onClick={() => setDraftDecision("resume")}
-                className="min-h-10 rounded-lg bg-[#f6b800] px-3 text-[13px] font-semibold text-black">Keep editing</button>
-            </div>
-          </div>
-        </section>;
-      })() : null}
-      {draftDecision !== "pending" ? <div id="listing-form" className="scroll-mt-36"><LegacyVehicleListingPage key={draftDecision === "fresh" ? "fresh-draft" : "saved-draft"} entryMode={entryMode} initialPackage={initialPackage} resumeDraft={draftDecision === "resume"} embedded /></div> : null}
+      <section className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
+        <Link href="/list-your-vehicle" className="text-xs font-semibold opacity-70">‹ Listing marketplace</Link>
+        <h1 className="mt-3 text-2xl font-bold">{entryMode==="mobile-unit"?"List a mobile unit":"List a vehicle"}</h1>
+        <p className="mt-1 text-sm opacity-70">{entryMode==="mobile-unit"?"Describe your unit, its capacity and equipment. Add photos, pricing and availability.":"Choose the vehicle type, confirm its specifications, then add photos and pricing."}</p>
+        {draftDecision==="resume"?<div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${darkMode?"border-white/15":"border-black/10"}`}><span className="min-w-0"><strong>Saved draft resumed</strong><span className="ml-2 opacity-65">Step {readVehicleWizardStep()+1} of 4</span></span><button type="button" className="text-xs font-semibold underline" onClick={()=>{if(window.confirm("Discard this saved listing and start a new one?")){clearVehicleDraft();setDraftDecision("fresh");}}}>Start new</button></div>:null}
+      </section>
+      <div id="listing-form" className="scroll-mt-36"><LegacyVehicleListingPage key={entryMode+"-"+draftDecision} entryMode={entryMode} initialPackage={initialPackage} resumeDraft={draftDecision==="resume"} embedded /></div>
       <style jsx global>{`
         [data-loadlink-vehicle-listing-shell="working-guided-flow-v11"] #vehicle-listing-form {
           padding-bottom: max(118px, calc(env(safe-area-inset-bottom) + 94px)) !important;

@@ -13,7 +13,7 @@ const getNews=unstable_cache(async()=>{
   const valid=freshLogisticsNews(enriched.flatMap(result=>result.status==="fulfilled"?[result.value]:[]),Date.now(),21);const sources=new Set<string>();const first:NewsItem[]=[];const remaining:NewsItem[]=[];for(const item of valid){if(sources.has(item.source))remaining.push(item);else{sources.add(item.source);first.push(item);}}const items=[...first,...remaining].slice(0,8);
   if(!items.length)throw new Error("No publisher headlines available");
   return {items,updatedAt:new Date().toISOString(),partial:feeds.some(result=>result.status==="rejected" || !result.value.length)};
-},["loadlink-trucks-logistics-news-v6"],{revalidate:3600,tags:["logistics-news"]});
+},["loadlink-trucks-logistics-news-publisher-only-v7"],{revalidate:3600,tags:["logistics-news"]});
 export async function GET(request:Request){
   const limited=serverRateLimit(request,"logistics-news",60,60000);if(limited)return limited;
   try{return NextResponse.json({...await getNews(),refreshHours:1},{headers:{"Cache-Control":"public, max-age=300, s-maxage=3600, stale-while-revalidate=3600"}});}
