@@ -51,7 +51,7 @@ export default function DealerShell({darkMode,toggleTheme,profile,context,sectio
  return <main data-loadlink-dealer-native="true" data-loadlink-dealer-design="dec04-polish" data-dealer-status-release="dec05" data-dealer-clean="true" data-dealer-edition="workbench" data-dealer-studio="true" data-theme={darkMode?"dark":"light"} className={`min-h-screen ${darkMode?"bg-[#090909] text-white":"bg-[#f6f7f8] text-[#171717]"}`}>
   <header className="dc-studio-topbar">
    <div className="dc-studio-topbar-inner">
-    <Link href="/" aria-label="Return to LoadLink marketplace" className="dc-studio-logo"><LoadLinkLogo theme="dark" showGlow={false}/></Link>
+    <Link href="/" aria-label="Return to LoadLink marketplace" className="dc-studio-logo"><LoadLinkLogo theme={darkMode?"dark":"light"} showGlow={false}/></Link>
     <span className="dc-studio-topbar-label">Dealer Centre</span>
     <div className="dc-studio-topbar-actions">
      <button type="button" className="dc-studio-icon" aria-label="Search dealership" aria-expanded={searchOpen} onClick={()=>setSearchOpen(v=>!v)}><SearchIcon/></button>

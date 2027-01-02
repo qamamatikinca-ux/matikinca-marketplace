@@ -90,3 +90,46 @@ html body main[data-dealer-studio=true] .dc-home-insights>button{display:flex!im
  html body main[data-dealer-studio=true] .dc-studio-unread{position:absolute;top:-4px;right:-5px;background:#efb735;color:#171717;border-radius:12px;font-size:10px;font-weight:700;padding:2px 4px}
 }
 @media(max-width:380px){html body main[data-dealer-studio=true] .dc-studio-topbar-label{display:none!important}html body main[data-dealer-studio=true] .dc-home-shortcuts button{grid-template-columns:26px minmax(0,1fr);padding:7px!important}html body main[data-dealer-studio=true] .dc-home-shortcuts button>svg{display:none}html body main[data-dealer-studio=true] .dc-shortcut-icon{width:26px;height:26px}}
+
+/* Refined workspace theme: one consistent surface, quiet tool rows, ample separation. */
+html body main[data-dealer-studio=true]{--studio-bg:#f7f7f4;--studio-panel:#fff;--studio-line:#e0e1dc;--studio-ink:#1c1e1c;--studio-muted:#656a65}
+html body main[data-dealer-studio=true][data-theme=dark]{--studio-bg:#111211;--studio-panel:#1b1d1b;--studio-line:#363936;--studio-ink:#f2f3f1;--studio-muted:#b7bab6}
+html body main[data-dealer-studio=true] .dc-studio-topbar{background:var(--studio-panel)!important;color:var(--studio-ink)!important;border-bottom:1px solid var(--studio-line)!important}
+html body main[data-dealer-studio=true] .dc-studio-topbar-inner{height:66px!important}
+html body main[data-dealer-studio=true] .dc-studio-topbar-label{color:var(--studio-muted)!important;border-left:1px solid var(--studio-line)!important;font-weight:600!important}
+html body main[data-dealer-studio=true] .dc-studio-topbar .dc-studio-icon{color:var(--studio-ink)!important}
+html body main[data-dealer-studio=true] .dc-studio-layout{padding-top:26px!important;gap:24px!important}
+html body main[data-dealer-studio=true] .dc-studio-sidebar{border-radius:12px!important}
+html body main[data-dealer-studio=true] .dc-home-v2{gap:23px!important}
+html body main[data-dealer-studio=true] .dc-home-hero{background:transparent!important;color:var(--studio-ink)!important;border:0!important;border-radius:0!important;padding:0 0 18px!important;border-bottom:1px solid var(--studio-line)!important;gap:20px!important}
+html body main[data-dealer-studio=true] .dc-home-accent{display:none!important}
+html body main[data-dealer-studio=true] .dc-home-identity h1{color:var(--studio-ink)!important;font-size:clamp(28px,6vw,36px)!important}
+html body main[data-dealer-studio=true] .dc-home-status{color:var(--studio-muted)!important;font-size:13px!important;margin-top:10px!important}
+html body main[data-dealer-studio=true] .dc-home-refresh{background:transparent!important;color:var(--studio-ink)!important;border-color:var(--studio-line)!important;border-radius:8px!important}
+html body main[data-dealer-studio=true] .dc-home-actions{gap:12px!important;max-width:440px!important}
+html body main[data-dealer-studio=true] .dc-home-actions .dc-home-add{min-height:48px!important;border-radius:9px!important}
+html body main[data-dealer-studio=true] .dc-home-actions .dc-home-status-button{background:var(--studio-panel)!important;color:var(--studio-ink)!important;border:1px solid var(--studio-line)!important}
+html body main[data-dealer-studio=true] .dc-home-metrics{border:0!important;border-block:1px solid var(--studio-line)!important;border-radius:0!important;background:transparent!important}
+html body main[data-dealer-studio=true] .dc-home-metrics>button{padding:15px 12px!important;gap:8px!important}
+html body main[data-dealer-studio=true] .dc-home-metrics>button:first-child{padding-left:0!important}
+html body main[data-dealer-studio=true] .dc-home-metrics strong{font-size:29px!important}
+html body main[data-dealer-studio=true] .dc-home-columns{gap:23px!important}
+html body main[data-dealer-studio=true] .dc-home-panel{background:transparent!important;border:0!important;border-bottom:1px solid var(--studio-line)!important;border-radius:0!important;padding:0 0 18px!important}
+html body main[data-dealer-studio=true] .dc-home-section-title{margin-bottom:12px!important}
+html body main[data-dealer-studio=true] .dc-home-section-title h2{font-size:18px!important;font-weight:700!important;letter-spacing:-.015em!important}
+html body main[data-dealer-studio=true] .dc-home-clear{padding:6px 0 4px!important}
+html body main[data-dealer-studio=true] .dc-home-shortcuts{grid-template-columns:1fr!important;gap:0!important}
+html body main[data-dealer-studio=true] .dc-home-shortcuts button{border:0!important;border-bottom:1px solid var(--studio-line)!important;border-radius:0!important;background:transparent!important;min-height:51px!important;padding:8px 0!important;grid-template-columns:33px minmax(0,1fr) 17px!important;font-size:14px!important;gap:10px!important}
+html body main[data-dealer-studio=true] .dc-home-shortcuts button:last-child{border-bottom:0!important}
+html body main[data-dealer-studio=true] .dc-shortcut-icon{background:transparent!important}
+html body main[data-dealer-studio=true] .dc-home-insights{border:1px solid var(--studio-line)!important;background:var(--studio-panel)!important;border-radius:10px!important;box-shadow:none!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-dealer-surface{margin:0!important;border-radius:11px!important;background:var(--studio-panel)!important;border-color:var(--studio-line)!important;box-shadow:none!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-dealer-section-heading{gap:12px!important;flex-wrap:wrap!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-dealer-section-heading h2{font-size:20px!important;line-height:1.25!important;font-weight:700!important;letter-spacing:-.02em!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-workbench-metric{border:0!important;border-bottom:1px solid var(--studio-line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-trade-workspace{background:transparent!important;border:0!important;border-radius:0!important;padding:0!important;box-shadow:none!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-trade-title{margin-bottom:19px!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-trade-start{background:var(--studio-panel)!important;border:1px solid var(--studio-line)!important;box-shadow:none!important;border-radius:10px!important;margin-bottom:15px!important;padding:14px!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-trade-filters{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:9px!important;align-items:center!important}
+html body main[data-dealer-studio=true] .dc-studio-content .ll-trade-how{margin-bottom:18px!important}
+@media(max-width:749px){html body main[data-dealer-studio=true] .dc-studio-layout{padding:21px 17px max(100px,calc(84px + env(safe-area-inset-bottom)))!important}html body main[data-dealer-studio=true] .dc-studio-topbar-inner{height:61px!important;padding-inline:12px!important}html body main[data-dealer-studio=true] .dc-studio-topbar-label{font-size:11px!important}html body main[data-dealer-studio=true] .dc-studio-tabbar{background:var(--studio-panel)!important;box-shadow:none!important;border-top:1px solid var(--studio-line)!important}html body main[data-dealer-studio=true] .dc-home-columns{grid-template-columns:1fr!important}}

@@ -1,4 +1,7 @@
-import LoadLinkImage from "@/components/LoadLinkImage";
+"use client";
+
+import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
+import {useLoadLinkTheme} from "@/lib/useLoadLinkTheme";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -12,12 +15,12 @@ type PolicySectionProps = {
 
 function PolicySection({ id, number, title, children }: PolicySectionProps) {
   return (
-    <section id={id} className="scroll-mt-8 border-t border-black/10 py-8 first:border-t-0 first:pt-0">
-      <h2 className="text-2xl font-black tracking-[-0.025em] sm:text-3xl">
+    <section id={id} className="ll-policy-section scroll-mt-24 border-t border-black/10 py-8 first:border-t-0 first:pt-0">
+      <h2 className="ll-policy-section-title text-2xl font-black tracking-[-0.025em] sm:text-3xl">
         {number ? `${number}. ` : ""}
         {title}
       </h2>
-      <div className="mt-4 space-y-4 text-[15px] leading-7 text-black/72 sm:text-base">{children}</div>
+      <div className="ll-policy-copy mt-4 space-y-4 text-[15px] leading-7 text-black/72 sm:text-base">{children}</div>
     </section>
   );
 }
@@ -44,62 +47,31 @@ const policyLinks = [
 ] as const;
 
 export default function LegalPage() {
+  const {darkMode,toggleTheme}=useLoadLinkTheme();
   return (
-    <main data-loadlink-policy="true" className="min-h-screen bg-[#fff6dc] text-black">
-      <header className="border-b border-black/10 bg-white px-5 py-5 sm:px-8">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <Link href="/" aria-label="LoadLink home" className="outline-none">
-            <LoadLinkImage src="/images/loadlink-logo-light.png" alt="LoadLink" className="h-10 w-auto object-contain sm:h-12" />
-          </Link>
-          <Link
-            href="/"
-            className="rounded-full border border-black/10 bg-[#fff6dc] px-4 py-2 text-sm font-black transition hover:bg-[#f6b800]"
-          >
-            Back to LoadLink
-          </Link>
-        </div>
-      </header>
+    <main data-loadlink-policy="true" className="ll-policy-page" data-theme={darkMode?"dark":"light"}>
+      <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/>
 
-      <section className="px-4 py-9 sm:px-8 sm:py-14">
-        <div className="mx-auto max-w-6xl">
-          <div className="max-w-4xl">
-            <h1 className="text-[36px] font-black leading-[1.02] tracking-[-0.045em] sm:text-6xl">
-              Legal & Marketplace Policy Pack
-            </h1>
-            <p className="mt-4 max-w-3xl text-[15px] font-semibold leading-7 text-black/60 sm:text-lg">
-              Platform Terms, Safety & Marketplace Policy for the Republic of South Africa.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2 text-xs font-black text-black/60">
-              <span className="rounded-full border border-black/10 bg-white px-3 py-2">Version 1.0</span>
-              <span className="rounded-full border border-black/10 bg-white px-3 py-2">Updated 18 August 2026</span>
-            </div>
-          </div>
-
-          <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-3">
-            {policyLinks.map(([label, href]) => (
-              <Link
-                key={href}
-                href={href}
-                className="group flex min-h-[82px] items-center justify-between gap-3 rounded-[20px] border border-black/10 bg-white px-4 py-4 text-[13px] font-black leading-5 shadow-[0_8px_24px_rgba(0,0,0,.045)] transition hover:-translate-y-0.5 hover:border-black/20 hover:shadow-[0_12px_28px_rgba(0,0,0,.07)] sm:min-h-[76px] sm:px-5 sm:text-sm"
-              >
-                {label}
-                <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black text-sm text-[#f6b800] transition group-hover:translate-y-0.5"><LoadLinkIcon name="chevronDown" size={18} className="inline-block shrink-0 align-middle" /></span>
-              </Link>
-            ))}
-          </div>
+      <section className="ll-policy-intro">
+        <div className="ll-policy-intro-inner">
+          <Link href="/" className="ll-policy-back">‹ Back to marketplace</Link>
+          <h1>Legal &amp; policies</h1>
+          <p>Terms of use, privacy, marketplace safety and account policies.</p>
+          <p className="ll-policy-date">Updated 2 January 2027</p>
+          <nav className="ll-policy-index" aria-label="Policy sections">{policyLinks.map(([label,href])=><Link key={href} href={href}>{label}<LoadLinkIcon name="chevronRight" size={16}/></Link>)}</nav>
         </div>
       </section>
 
-      <section className="px-4 pb-16 sm:px-8 sm:pb-24">
-        <div className="mx-auto max-w-6xl rounded-[26px] border border-black/10 bg-white p-5 shadow-[0_16px_42px_rgba(0,0,0,.055)] sm:rounded-[30px] sm:p-10">
-          <div id="terms-of-use" className="scroll-mt-8 pb-8">
+      <section className="ll-policy-reading">
+        <div className="ll-policy-document">
+          <div id="terms-of-use" className="ll-policy-group scroll-mt-24 pb-8">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Terms of Use</p>
             <h2 className="mt-2 text-3xl font-black tracking-[-0.035em] sm:text-4xl">
               LoadLink Platform Terms, Safety & Marketplace Policy
             </h2>
             <div className="mt-4 space-y-2 text-sm font-semibold leading-6 text-black/55">
-              <p>Effective date: To be confirmed before public launch.</p>
-              <p>Last updated: 18 August 2026.</p>
+              <p>Effective date of material changes: to be confirmed before public launch.</p>
+              <p>Content updated: 2 January 2027.</p>
             </div>
             <p className="mt-5 max-w-4xl text-[15px] leading-7 text-black/72 sm:text-base">
               These terms apply to users accessing or using LoadLink, including its website, applications, messaging services, listings, job marketplace, vehicle marketplace, dealership services, mobile-unit marketplace and related functionality. By creating an account, accessing LoadLink or using its services, you agree to these terms and any additional policies referenced by them.
@@ -129,6 +101,8 @@ export default function LegalPage() {
               ]}
             />
             <p>A listing appearing on LoadLink does not mean that LoadLink owns, guarantees or endorses the listed property or opportunity.</p>
+            <p>Service providers can submit business and applicable operating evidence for review. Public business details are distinct from private supporting documents. Verified providers can send relevant proposals only to participating businesses that have opted in. Roadside requests connect users with providers; they are not a guarantee of dispatch, response time or completed work.</p>
+            <p>The dealership trade-in network supports consent, evidence review and purchase offers between participating dealerships. A recorded offer or platform confirmation is not proof of ownership transfer, an independent vehicle inspection or a guarantee that financing or payment has been completed. Users must confirm the actual transaction separately.</p>
           </PolicySection>
 
           <PolicySection number="2" title="User Responsibility">
@@ -153,7 +127,7 @@ export default function LegalPage() {
             <p>Users must exercise reasonable judgement when dealing with another person or business through LoadLink.</p>
           </PolicySection>
 
-          <div id="marketplace-safety-policy" className="scroll-mt-8 border-t border-black/10 pt-8">
+          <div id="marketplace-safety-policy" className="ll-policy-group scroll-mt-24 border-t border-black/10 pt-8">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Marketplace & Safety Policy</p>
             <p className="mt-2 max-w-4xl text-sm leading-6 text-black/60">
               The following sections set the platform baseline for verification, property risk, fraud, prohibited conduct, enforcement, investigations and safety reporting.
@@ -228,7 +202,7 @@ export default function LegalPage() {
             <p>Where LoadLink reasonably suspects fraud, stolen property or other serious unlawful conduct, LoadLink may immediately restrict relevant content or accounts, preserve records where legally permissible, request further verification, cooperate with lawful investigations, and report suspected criminal conduct to SAPS or another competent authority where appropriate or legally required. LoadLink does not make a final determination of criminal guilt.</p>
           </PolicySection>
 
-          <div id="community-standards" className="scroll-mt-8 border-t border-black/10 pt-8">
+          <div id="community-standards" className="ll-policy-group scroll-mt-24 border-t border-black/10 pt-8">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Community Standards</p>
           </div>
 
@@ -303,7 +277,7 @@ export default function LegalPage() {
             <p>Users are responsible for reviewing and understanding agreements before accepting work.</p>
           </PolicySection>
 
-          <div id="refund-cancellation-policy" className="scroll-mt-8 border-t border-black/10 pt-8">
+          <div id="refund-cancellation-policy" className="ll-policy-group scroll-mt-24 border-t border-black/10 pt-8">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Refund & Cancellation Policy</p>
           </div>
 
@@ -398,7 +372,7 @@ export default function LegalPage() {
             <p>Suspected account compromise should be reported to LoadLink promptly.</p>
           </PolicySection>
 
-          <div id="privacy-policy" className="scroll-mt-8 border-t border-black/10 pt-8">
+          <div id="privacy-policy" className="ll-policy-group scroll-mt-24 border-t border-black/10 pt-8">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Privacy Policy</p>
             <p className="mt-2 max-w-4xl text-sm leading-6 text-black/60">
               This policy explains how LoadLink (LOADLINKZA, registration 2026/917107/07) handles personal information under South Africa’s Protection of Personal Information Act, 2013 (POPIA).
@@ -418,6 +392,11 @@ export default function LegalPage() {
             <p>Users must not collect, publish or misuse another person's personal information through LoadLink in an unlawful manner.</p>
           </PolicySection>
 
+          <PolicySection id="current-features-privacy" title="Service, trade-in and location information">
+            <p>Business registration uses public trading details and private supporting documents for platform review. Approved trade-in opportunities share the vehicle specifications and reviewed photo permitted by the customer; private ownership evidence and full vehicle identification numbers are not intended for the public opportunity. Service introductions are limited to participating businesses that enable proposals.</p>
+            <p>Location-based discovery is optional. A user can choose a town or use the device location feature to estimate proximity. Displayed distances are approximate straight-line distances to listed towns, not route distances. The nearby-location feature keeps its selected origin in the current tab for up to two hours.</p>
+            <p>Account and service updates may be sent in connection with requested actions. Marketing preferences are available separately; users may manage their choices in the account or use the applicable unsubscribe option.</p>
+          </PolicySection>
           <PolicySection number="21" title="User Content">
             <p>Users retain their rights in content they create, subject to the permissions reasonably required for LoadLink to host, display, process, moderate and distribute that content as part of operating the platform.</p>
             <p>Uploading content does not transfer ownership of the underlying vehicle, equipment, business or other property to LoadLink.</p>
@@ -461,14 +440,12 @@ export default function LegalPage() {
             <p>Nothing in this section prevents a user from exercising any right available under applicable South African law.</p>
           </PolicySection>
 
-          <section id="cookie-policy" className="scroll-mt-8 border-t border-black/10 py-8">
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Cookie Policy</p>
-            <h2 className="mt-2 text-2xl font-black tracking-[-0.025em] sm:text-3xl">Cookie policy scope in Version 1.0</h2>
-            <div className="mt-4 space-y-4 text-[15px] leading-7 text-black/72 sm:text-base">
-              <p>The current policy pack identifies a standalone Cookie Policy as part of the recommended launch policy set, covering necessary, authentication, analytics and future advertising cookies.</p>
-              <p>The detailed standalone Cookie Policy is not fully drafted in Version 1.0 of the pack and remains subject to completion and legal review before public launch.</p>
-            </div>
-          </section>
+          <PolicySection id="cookie-policy" title="Cookie &amp; local storage policy">
+            <p>LoadLink uses browser storage and necessary cookies for account sessions, security, interface preferences and requested marketplace functionality. The cookie preference is recorded in your browser and can be changed at any time.</p>
+            <p>Choose Essential only or Allow optional in the preference panel. Essential storage supports necessary platform functionality; optional storage choices apply where optional services are enabled. Browser settings may also block or remove local data, which can affect sign-in and saved preferences.</p>
+            <p>Locally saved listing drafts and recent activity support your use of LoadLink. Clearing browser storage may remove those local drafts or preferences.</p>
+            <button type="button" className="ll-policy-inline-action" onClick={()=>window.dispatchEvent(new Event("loadlink:open-cookie-preferences"))}>Manage cookie preferences <LoadLinkIcon name="chevronRight" size={16}/></button>
+          </PolicySection>
 
           <section className="border-t border-black/10 pt-8">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#8a6500]">Transaction Safety Notice</p>
@@ -482,13 +459,13 @@ export default function LegalPage() {
         </div>
       </section>
 
-      <footer className="border-t border-black/10 bg-black px-5 py-10 text-white sm:px-8">
+      <footer className="ll-policy-footer border-t border-black/10 px-5 py-8 sm:px-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xl font-black">LoadLink</p>
-            <p className="mt-1 text-sm text-white/55">Logistics made easier.</p>
+            <p className="mt-1 text-sm opacity-65">Logistics made easier.</p>
           </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-bold text-white/70">
+          <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold opacity-80">
             {policyLinks.map(([label, href]) => (
               <Link key={href} href={href} className="hover:text-white">
                 {label}

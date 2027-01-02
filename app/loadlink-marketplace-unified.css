@@ -82,3 +82,81 @@ html body .ll-account-footer.is-listing-summary .ll-account-footer-copy{gap:2px!
 html body .ll-account-footer.is-listing-summary .ll-account-footer-copy strong{font-size:13px!important;line-height:1.25!important}
 html body .ll-account-footer.is-listing-summary .ll-account-footer-copy small{font-size:11px!important;line-height:1.2!important;font-weight:500!important}
 html body .ll-account-footer.is-listing-summary .ll-listing-review-link{display:inline-flex!important;flex:none;align-items:center;justify-content:center;gap:3px;font-size:12px!important;line-height:1.2!important;min-height:44px!important;max-width:none!important;width:auto!important;border:0!important;padding:5px 0 5px 5px!important;background:transparent!important;color:inherit!important;box-shadow:none!important;font-weight:650!important;text-transform:none!important;letter-spacing:0!important}
+
+/* Give each distinct vehicle-browsing control room without reducing the cover image. */
+html body #vehicle-marketplace.ll-vehicle-marketplace{padding-top:28px!important;padding-bottom:36px!important}
+html body #vehicle-marketplace .ll-vehicle-search{margin-top:20px!important}
+html body #vehicle-marketplace .ll-vehicle-category-rail{margin-top:20px!important;gap:8px!important}
+html body #vehicle-marketplace .ll-vehicle-toolbar{margin-top:20px!important;padding-top:13px!important;border-top:1px solid #8883!important}
+html body #vehicle-marketplace .ll-vehicle-results-meta{margin-top:10px!important}
+html body #vehicle-marketplace .ll-vehicle-card-grid{margin-top:13px!important;gap:24px!important}
+html body [data-loadlink-post-card] .ll-post-content{padding:20px!important}
+html body [data-loadlink-post-card] .ll-post-tags{gap:7px!important;margin:12px 0 13px!important}
+html body [data-loadlink-post-card] .ll-post-meta{margin-top:9px!important}
+html body [data-loadlink-post-card] .ll-post-details{margin-top:17px!important}
+html body [data-loadlink-post-card] .ll-post-secondary{margin-top:14px!important}
+html body .ll-account-footer.is-listing-summary{margin:2px 20px 19px!important;padding-top:14px!important}
+@media(min-width:750px){html body #vehicle-marketplace.ll-vehicle-marketplace{padding-top:40px!important;padding-bottom:44px!important}}
+/* Legal reading pages: quiet typography, real dividers, and complete navigation. */
+html body .ll-policy-page{--lp-bg:#f6f6f3;--lp-surface:#fff;--lp-ink:#202321;--lp-muted:#626561;--lp-edge:#dedfda;--lp-accent:#876218;min-height:100dvh;background:var(--lp-bg)!important;color:var(--lp-ink)!important}
+html body .ll-policy-page[data-theme=dark]{--lp-bg:#101110;--lp-surface:#191a19;--lp-ink:#f4f4f2;--lp-muted:#b5b8b4;--lp-edge:#373937;--lp-accent:#e9bc53}
+html body .ll-policy-intro{padding:28px 20px 24px!important}
+html body .ll-policy-intro-inner{max-width:960px;margin:auto}
+html body .ll-policy-back{display:inline-flex!important;align-items:center;gap:5px;min-height:44px!important;padding:3px 0!important;text-decoration:none!important;background:transparent!important;border:0!important;color:inherit!important;font-size:13px!important;font-weight:600!important;box-shadow:none!important}
+html body .ll-policy-intro h1{font-size:clamp(30px,7vw,47px)!important;line-height:1.13!important;font-weight:750!important;letter-spacing:-.045em!important;margin:8px 0 10px!important;color:var(--lp-ink)!important}
+html body .ll-policy-intro p{color:var(--lp-muted)!important;font-size:14px!important;line-height:1.55!important;max-width:55ch;margin:0}
+html body .ll-policy-intro .ll-policy-date{margin-top:12px!important;font-size:12px!important}
+html body .ll-policy-index{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin-top:23px!important;border-block:1px solid var(--lp-edge);padding:3px 0}
+html body .ll-policy-index>a{display:flex!important;align-items:center;justify-content:space-between;min-width:0;gap:6px;min-height:49px!important;font-size:13px!important;line-height:1.35!important;color:var(--lp-ink)!important;font-weight:600!important;text-decoration:none!important;border:0!important;border-bottom:1px solid var(--lp-edge)!important;border-radius:0!important;background:transparent!important;padding:9px 0!important;box-shadow:none!important}
+html body .ll-policy-index>a:nth-last-child(-n+2){border-bottom:0!important}
+html body .ll-policy-index svg{flex:none;color:var(--lp-accent)}
+html body .ll-policy-reading{padding:0 20px 44px!important}
+html body .ll-policy-document{max-width:960px;margin:0 auto;background:var(--lp-surface)!important;border:1px solid var(--lp-edge)!important;border-radius:15px!important;padding:22px!important;box-shadow:none!important}
+html body .ll-policy-document :is(section,div)[id]{scroll-margin-top:104px!important}
+html body .ll-policy-document .ll-policy-section{padding:24px 0!important;border-color:var(--lp-edge)!important}
+html body .ll-policy-document .ll-policy-group{border-color:var(--lp-edge)!important;padding:24px 0 12px!important}
+html body .ll-policy-document .ll-policy-group:first-child{padding-top:0!important}
+html body .ll-policy-document .ll-policy-group>p:first-child{font-size:12px!important;letter-spacing:.07em!important;font-weight:700!important;color:var(--lp-accent)!important}
+html body .ll-policy-document h2{color:var(--lp-ink)!important;font-size:clamp(19px,4.5vw,25px)!important;line-height:1.27!important;letter-spacing:-.025em!important;font-weight:700!important;text-wrap:pretty}
+html body .ll-policy-document :is(p,li){color:var(--lp-muted)!important;font-size:14px!important;line-height:1.75!important;font-weight:400!important}
+html body .ll-policy-document .ll-policy-copy{margin-top:13px!important;color:var(--lp-muted)!important}
+html body .ll-policy-document .ll-policy-copy>p+*{margin-top:12px!important}
+html body .ll-policy-document ul{list-style:disc outside!important;padding-left:19px!important}
+html body .ll-policy-document li{padding-left:3px!important;margin-bottom:6px!important}
+html body .ll-policy-document a{color:var(--lp-ink)!important;font-weight:600!important;text-decoration:underline!important;text-underline-offset:3px;overflow-wrap:anywhere}
+html body .ll-policy-document .ll-policy-inline-action{display:inline-flex!important;align-items:center;gap:7px;border:1px solid var(--lp-edge)!important;border-radius:9px!important;padding:10px 13px!important;min-height:44px!important;background:transparent!important;color:var(--lp-ink)!important;font-size:13px!important;font-weight:650!important;box-shadow:none!important}
+html body .ll-policy-footer{background:var(--lp-surface)!important;color:var(--lp-ink)!important;border-color:var(--lp-edge)!important}
+html body .ll-policy-document>section:last-child>div{background:color-mix(in srgb,var(--lp-surface) 88%,#e6b94e 12%)!important;border-color:var(--lp-edge)!important;box-shadow:none!important}
+html body .ll-refund-layout{max-width:760px!important}
+html body .ll-refund-heading{margin:7px 0 24px!important}
+html body .ll-refund-heading h1{font-size:clamp(29px,7vw,40px)!important;line-height:1.15!important;letter-spacing:-.035em!important}
+html body .ll-refund-heading p{font-size:14px!important;line-height:1.55!important}
+html body .ll-refund-eligibility{border-top:3px solid #efb735;border-bottom:1px solid #8883;padding:16px 0 18px!important;margin:0 0 24px!important;display:grid;gap:11px}
+html body .ll-refund-eligibility h2{font-size:17px!important;line-height:1.35!important;font-weight:700!important;letter-spacing:-.01em!important}
+html body .ll-refund-eligibility :is(p,li){font-size:14px!important;font-weight:400!important;line-height:1.55!important;color:inherit!important;opacity:.82}
+html body .ll-refund-eligibility details{border:1px solid #8884;border-radius:10px;background:transparent!important;padding:0 12px!important}
+html body .ll-refund-eligibility details summary{min-height:44px!important;display:flex!important;align-items:center;justify-content:space-between;cursor:pointer;font-size:14px!important;font-weight:650!important}
+html body .ll-refund-eligibility summary::after{content:"+";font-size:17px}
+html body .ll-refund-eligibility details[open] summary::after{content:"−"}
+html body .ll-refund-eligibility ul{list-style:disc outside!important;padding:0 0 8px 18px!important}
+html body .ll-refund-eligibility details a{display:inline-block;padding-bottom:12px}
+html body .ll-refund-eligibility a{text-decoration:underline!important;color:inherit!important;font-weight:650!important;text-underline-offset:3px}
+html body .ll-refund-eligibility .ll-refund-rights{font-size:12px!important;line-height:1.55!important}
+html body .ll-refund-form{box-shadow:none!important}
+html body .ll-refund-form h2{font-size:19px!important;margin-bottom:15px!important}
+@media(min-width:750px){html body .ll-policy-intro{padding:38px 25px 28px!important}html body .ll-policy-document{padding:36px!important}html body .ll-policy-index{grid-template-columns:repeat(3,minmax(0,1fr))}html body .ll-policy-index>a:nth-last-child(-n+3){border-bottom:0!important}}
+
+/* Billing uses the same readable, neutral policy layout and flat payment history. */
+html body .ll-billing-page [data-ll-billing]{max-width:820px!important}
+html body .ll-billing-page [data-ll-billing]>header h1{font-size:clamp(29px,7vw,40px)!important;letter-spacing:-.04em!important;line-height:1.15!important}
+html body .ll-billing-page [data-ll-billing]>header p{font-size:14px!important;line-height:1.5!important}
+html body .ll-billing-page .ll-billing-actions{gap:10px!important;margin:20px 0 24px!important}
+html body .ll-billing-page .ll-billing-actions>a{min-height:44px!important;border-radius:9px!important;font-size:13px!important;box-shadow:none!important;padding:10px 13px!important}
+html body .ll-billing-page .ll-billing-records{gap:0!important}
+html body .ll-billing-page .ll-billing-record{border:0!important;border-bottom:1px solid #8883!important;border-radius:0!important;padding:16px 0!important;box-shadow:none!important;background:transparent!important}
+html body .ll-billing-page .ll-billing-record:last-child{border-bottom:0!important}
+html body .ll-billing-page .ll-billing-record-top{gap:12px!important}
+html body .ll-billing-page .ll-billing-record-top strong{font-size:15px!important;line-height:1.35!important}
+html body .ll-billing-page .ll-billing-record-top p,.ll-billing-page .ll-billing-state{font-size:12px!important;line-height:1.5!important}
+html body .ll-billing-page .ll-billing-support{display:flex!important;gap:12px!important;align-items:center!important;flex-wrap:wrap!important;padding:5px 0!important}
+html body .ll-billing-page .ll-billing-support a{font-size:13px!important;min-height:44px!important;padding:8px 0!important;text-decoration:underline!important;text-underline-offset:4px;color:inherit!important;background:transparent!important;border:0!important;box-shadow:none!important;font-weight:650!important}

@@ -14,20 +14,29 @@ type Item = {
   summary: string;
 };
 
-function PublisherPhoto({item}:{item:Item}) {
-  const [failed,setFailed] = useState(false);
-  if (failed || !allowedNewsImage(item.image)) return null;
-  return <div className="relative h-44 overflow-hidden">
-    <img src={`/api/news-image?url=${encodeURIComponent(item.image)}`} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)} className="h-full w-full object-cover"/>
+function PublisherPhoto({item,onError}:{item:Item;onError:()=>void}) {
+  return <div className="relative aspect-[16/10] overflow-hidden">
+    <img src={`/api/news-image?url=${encodeURIComponent(item.image)}`} alt="" loading="eager" decoding="async" onError={onError} className="h-full w-full object-cover"/>
     <span className="absolute bottom-2 right-2 max-w-[85%] bg-black/75 px-2 py-1 text-right text-[9px] font-bold text-white">{item.imageCredit || item.source}</span>
   </div>;
 }
-
+function imageLoads(item:Item):Promise<boolean>{
+  return new Promise(resolve=>{
+    if(!allowedNewsImage(item.image)){resolve(false);return;}
+    const img=new Image();let done=false;
+    const finish=(ok:boolean)=>{if(done)return;done=true;window.clearTimeout(timer);img.onload=null;img.onerror=null;resolve(ok)};
+    const timer=window.setTimeout(()=>finish(false),10000);
+    img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0);
+    img.onerror=()=>finish(false);
+    img.src=`/api/news-image?url=${encodeURIComponent(item.image)}`;
+  });
+}
 export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const alive = useRef(true);
+  const refreshing=useRef(false);
   const railRef = useRef<HTMLDivElement>(null);
 
   function updateActiveArticle() {
@@ -54,17 +63,21 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
   }
 
   const refresh = useCallback(async () => {
+    if(refreshing.current)return;
+    refreshing.current=true;
     try {
-      const response = await fetch("/api/logistics-news?edition=publisher-only-v7");
+      const response = await fetch("/api/logistics-news?edition=publisher-photo-required-v8");
       if (!response.ok) throw new Error("News request failed");
       const data = await response.json();
       if (alive.current && Array.isArray(data.items)) {
-        setItems(data.items.filter((item: Item) => item && isLogisticsNewsItem(item)));
-        setActiveIndex(0);
+        const candidates=(data.items as Item[]).filter(item=>item&&isLogisticsNewsItem(item)&&allowedNewsImage(item.image));
+        const checked=await Promise.all(candidates.map(async item=>({item,ok:await imageLoads(item)})));
+        if(alive.current){setItems(checked.filter(row=>row.ok).map(row=>row.item));setActiveIndex(0);}
       }
     } catch {
       // Keep the last successful headlines on screen if a refresh briefly fails.
     } finally {
+      refreshing.current=false;
       if (alive.current) setLoading(false);
     }
   }, []);
@@ -99,7 +112,7 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
           <span className="hidden text-xs font-bold opacity-45 md:block">Publisher headlines · checked hourly</span>
         </div>
 
-        <div ref={railRef} data-loadlink-no-swipe-dots="true" onScroll={updateActiveArticle} className="no-scrollbar mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
+        <div ref={railRef} data-loadlink-no-swipe-dots="true" onScroll={updateActiveArticle} className="no-scrollbar mt-7 flex items-start snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
           {loading && items.length === 0
             ? [1, 2, 3].map((number) => (
                 <div key={number} className="h-80 min-w-[82vw] animate-pulse bg-black/10 md:min-w-[340px]" />
@@ -112,13 +125,13 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
                   rel="noreferrer"
                   className={`flex flex-col rounded-2xl min-w-[82vw] snap-start overflow-hidden border md:min-w-[340px] md:max-w-[340px] ${darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white"}`}
                 >
-                  <PublisherPhoto key={item.image} item={item}/>
+                  <PublisherPhoto key={item.image} item={item} onError={()=>setItems(current=>current.filter(row=>row.url!==item.url))}/>
                   <div className="flex flex-1 flex-col p-5">
                     <p className="text-xs font-black uppercase tracking-[.14em] text-[#b88900]">{item.source}</p>
                     <p className="mt-2 text-xs opacity-55">{new Date(item.publishedAt).toLocaleDateString("en-ZA",{day:"numeric",month:"short",year:"numeric"})}</p>
                     <h3 className="mt-2 text-xl font-black leading-tight">{item.title}</h3>
                     {item.summary ? <p className="mt-3 text-sm opacity-60">{item.summary}</p> : null}
-                    <p className="mt-auto pt-4 text-sm font-bold">Read article</p>
+                    <p className="mt-4 text-sm font-bold">Read article</p>
                   </div>
                 </a>
               ))}
