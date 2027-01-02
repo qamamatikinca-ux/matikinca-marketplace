@@ -1,11 +1,13 @@
-# LoadLink authentication emails
+# LoadLink authentication email templates
 
-Original Email Centre layout, copied from Control Centre `lib/marketingEmailTemplates.ts` at `3834d5005f0e5c73c8eb05777400f081d47e183c`. Original logos, 540px layout, colours, typography, dark-mode CSS, black button and footer retained. Only message text, authentication link/code and security eyebrow change. No promotional material.
+Consistent compact 540px shell, gold accent, centered light/dark logos, inline styles and actual Supabase authentication variables. In clients with dark-mode CSS support the dark logo is selected; Gmail clients may ignore dark-mode CSS and use the light-logo fallback. No SMTP provider or authentication requirements are changed.
 
-- recovery.html — Subject: Reset your LoadLink password
 - confirmation.html — Subject: Verify your LoadLink email
+- confirmation-otp-only-after-deploy.html — Subject: Verify your LoadLink email
 - magic-link.html — Subject: Your LoadLink verification code
-- password-changed.html — Subject: Your LoadLink password was changed
 - reauthentication.html — Subject: Your LoadLink security verification code
+- recovery.html — Subject: Reset your LoadLink password
+- recovery-code-and-link-after-deploy.html — Subject: Reset your LoadLink password
+- password-changed.html — Subject: Your LoadLink password was changed
 
-Paste each HTML body into the corresponding Supabase Auth email template. Keep the existing SMTP configuration. Recovery retains `{{ .ConfirmationURL }}` for compatibility with the current live reset flow. Do not enable new authorization enforcement before deployment and testing. Password-change notification is a separate toggle. No hosted templates have been changed by this commit.
+Paste the relevant HTML into Supabase Auth > Email Templates. Keep existing SMTP settings and use the link/code variant appropriate to the live flow. The OTP-only and recovery-code-and-link variants require tested application-side support. Hosted templates do **not** automatically update when repository files are committed.
