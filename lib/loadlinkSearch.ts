@@ -146,6 +146,7 @@ export function listingToSearchResult(item: ListingSearchRow): SearchResult {
   const scope = listingScope(item);
   const title = (item.title || "").replace(/^\s*(?:Contract|Job|Vehicle|Listing)\s+Title\s*:\s*/i, "").trim() || "LoadLink listing";
   const city = item.city || "South Africa";
+  const rateLabel=typeof item.rate==="string"&&item.rate.trim()?(/^\s*[\d,.]+\s*$/.test(item.rate)?`Listed rate: R ${item.rate.trim()}${item.rate_unit?` / ${item.rate_unit}`:""}`:item.rate):null;
   const href = scope === "asset"
     ? `/vehicles/${encodeURIComponent(item.id)}`
     : scope === "contract"
@@ -155,7 +156,7 @@ export function listingToSearchResult(item: ListingSearchRow): SearchResult {
     id: `listing-${item.id}`,
     image: item.photos?.[0] || undefined,
     label: title,
-    meta: [scopeLabel(scope),city,item.brand,item.model,item.vehicle_year,typeof item.rate === "string" && !/^\s*[\d,.]+\s*$/.test(item.rate)?item.rate:null].filter(Boolean).join(" · "),
+    meta: [scopeLabel(scope),city,item.brand,item.model,item.vehicle_year,rateLabel].filter(Boolean).join(" · "),
     price:item.price_amount??undefined,year:item.vehicle_year??undefined,mileage:item.odometer_km??undefined,
     href,
     searchable: `${title} ${locationSearchTerms(city)} ${item.vehicle_group || ""} ${item.rate || ""} ${item.posted_by || ""} ${item.description || ""} ${[item.province,item.vehicle_type,item.brand,item.model,item.vehicle_year,item.body_type,item.transmission,item.fuel_type,item.axle_configuration,item.odometer_km,item.gvm_kg,item.payload_kg,item.condition,item.load_type,item.required_equipment,item.rate_amount,item.rate_unit,item.route_start,item.route_end,item.recurrence_type,item.price_type].filter(v=>v!==null&&v!==undefined).join(" ")}`,

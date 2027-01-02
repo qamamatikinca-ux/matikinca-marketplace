@@ -30,14 +30,14 @@ export default function ModelFamilyPhotoCard({kind,make,model,year,darkMode}:Pro
         className="h-full w-full object-cover object-center"/>
        <span className="absolute bottom-3 right-3 rounded-lg bg-black/75 px-3 py-2 text-[11px] font-bold text-white backdrop-blur-md">View larger</span>
       </button>
-    :<div role="status" className="flex min-h-[200px] items-center justify-center px-4 text-center text-sm opacity-60">Model reference photo unavailable</div>}
+    :<div role="status"><img src={kind==="truck"?"/images/vehicle-types/truck.webp":"/images/vehicle-types/bakkie-van.webp"} alt="Vehicle type example, not the selected model" className="aspect-[16/10] w-full object-cover"/><p className="px-4 py-2 text-xs">Model photo unavailable — vehicle type example only.</p></div>}
    </div>
    <figcaption className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-5">
     <div className="min-w-0">
      <p className="text-[10px] font-bold uppercase tracking-[.11em] opacity-55">Model reference photo</p>
      <h3 className="mt-1 text-[17px] font-extrabold leading-tight">{photo.name}</h3>
     </div>
-    <p className="max-w-[350px] text-[11px] leading-5 opacity-60">{photo.caption}. Check the exact vehicle's year, trim and configuration before listing.</p>
+    <p className="max-w-[350px] text-[11px] leading-5 opacity-60">{unavailable?"Exact model photo could not be loaded":photo.caption}. Check the exact vehicle's year, trim and configuration before listing.</p>
    </figcaption>
   </figure>
   {expanded&&!unavailable&&typeof document!=="undefined"?createPortal(

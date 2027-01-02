@@ -146,8 +146,8 @@ function VehicleModelReferencePhoto({ photo, year }: { photo: LightCommercialPho
           className={`h-full w-full object-contain transition-opacity duration-500 ${loaded?"opacity-100":"opacity-0"}`} />
       </div>}
     <figcaption className="p-3 text-xs leading-5 opacity-65">
-      {photo.matchKind==="generation" ? `Model-generation example compatible with ${year}. Appearance and trim may differ.` : `Model-year reference labelled ${year}. Check the vehicle's trim and registration papers.`}
-      {" "}Upload actual vehicle photographs for your listing.
+      {photo.matchKind==="model-family" ? "Model-family photograph. Exact year and trim are not verified." : photo.matchKind==="generation" ? `Model-generation example compatible with ${year}. Appearance and trim may differ.` : `Model-year reference labelled ${year}. Check the vehicle's trim and registration papers.`}
+      {" "}Upload actual vehicle photographs for your listing.{photo.credit&&<span className="block mt-1">{photo.credit}{photo.license?" · "+photo.license:""}</span>}
     </figcaption>
   </figure>;
 }
@@ -1103,13 +1103,13 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
               {imageLoading ? <p className={`mt-3 text-sm ${muted}`}>Finding a model-year reference…</p> : null}
               {!curatedModelPhoto && referenceImage?.imageUrl ? <div className="mt-4 max-w-xl"><VehicleModelReferencePhoto photo={{url:referenceImage.imageUrl,title:referenceImage.title,credit:"",license:"",matchKind:"generation"}} year={year}/></div> : null}
               {!curatedModelPhoto && !referenceImage?.imageUrl && truckYearPhotos.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{truckYearPhotos.map(photo=><VehicleModelReferencePhoto key={photo.url} photo={photo} year={year}/>)}</div> : null}
-              {!curatedModelPhoto && !referenceImage?.imageUrl && !imageLoading && truckPhotoUnavailable ? <p role="status" className={`mt-3 text-xs ${muted}`}>No year-verified photo is available for this truck model. Please check the manufacturer&apos;s specifications and upload photos of your actual truck.</p> : null}
+              {!curatedModelPhoto && !referenceImage?.imageUrl && !imageLoading && truckPhotoUnavailable ? <p role="status" className={`mt-3 text-xs ${muted}`}>No model-matched photo was found for this truck. Please check the manufacturer&apos;s specifications and upload photos of your actual truck.</p> : null}
               {referenceImage?.specSourceUrl ? <p className={`mt-3 text-xs ${muted}`}>Model specifications can vary by year and trim. Confirm gearbox and fuel type against your vehicle.</p> : null}
             </div> : vehicleCategory === "bakkie_van" ? <div className="border-t border-current/10 p-5 md:p-7"><button type="button" onClick={confirmBakkieVanModel} className="inline-flex min-h-12 max-w-full items-center justify-center whitespace-nowrap rounded-full bg-[#f6b800] px-6 text-sm font-black uppercase text-black transition-transform duration-150 active:scale-[.98]">Confirm vehicle</button><p className={`mt-2 text-xs ${muted}`}>Verify the exact make, model and year against the registration papers.</p>
               {lightCommercialYearStatus && !lightCommercialYearStatus.valid ? <p role="alert" className="mt-3 rounded-xl border border-amber-500/40 p-3 text-sm font-semibold text-amber-500">This {brand} {lightCommercialYearStatus.model} is not listed as produced in {year}. Check the model variant or registration year before confirming.</p> : null}
               {!curatedModelPhoto && lightCommercialPhotoLoading ? <div className={`mt-4 flex min-h-32 items-center justify-center rounded-xl border text-sm font-semibold ${muted}`}>Looking for model-family photos…</div> : null}
               {!curatedModelPhoto && lightCommercialPhotos.length > 0 ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{lightCommercialPhotos.map(photo => <VehicleModelReferencePhoto key={photo.url} photo={photo} year={year} />)}</div> : null}
-              {!curatedModelPhoto && !lightCommercialPhotoLoading && lightCommercialPhotoUnavailable ? <p className={`mt-3 text-xs ${muted}`}>No year-matched reference picture is available for this make, model and year. Check the registration details and upload photos of the actual vehicle.</p> : null}
+              {!curatedModelPhoto && !lightCommercialPhotoLoading && lightCommercialPhotoUnavailable ? <p className={`mt-3 text-xs ${muted}`}>No model-matched reference photo was found. Check the registration details and upload photos of the actual vehicle.</p> : null}
               </div> : <div className="border-t border-current/10 p-5 md:p-7"><button type="button" onClick={() => { setTitle(`${year} ${brand} ${modelName} ${vehicleSubtype}`.replace(/\s+/g, " ").trim()); setMessage(""); }} className="h-12 rounded-xl bg-[#f6b800] px-6 text-xs font-black uppercase text-black">Confirm vehicle details</button></div>}
           </section>
 

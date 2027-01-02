@@ -35,12 +35,12 @@ function chosenBodyStyle(body:string){
   if(b==="panel van")return "panel-van";
   return "";
 }
-async function searchCommons(make: string, model: string, year: number, bodyType: string): Promise<LightCommercialPhoto[]> {
+async function searchCommons(make: string, model: string, year: number, bodyType: string, exactYear = true): Promise<LightCommercialPhoto[]> {
   const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
   const params = endpoint.searchParams;
   params.set("action", "query"); params.set("format", "json");
   params.set("generator", "search"); params.set("gsrnamespace", "6");
-  params.set("gsrlimit", "50"); params.set("gsrsearch", make + " " + model + " " + year + " filetype:bitmap");
+  params.set("gsrlimit", "50"); params.set("gsrsearch", make + " " + model + (exactYear ? " " + year : "") + " filetype:bitmap");
   params.set("prop", "imageinfo"); params.set("iiprop", "url|mime|size|extmetadata");
   params.set("iiurlwidth", "960"); params.set("iiextmetadatafilter", "LicenseShortName|Artist|Credit");
   const response = await fetch(endpoint, {
@@ -54,7 +54,7 @@ async function searchCommons(make: string, model: string, year: number, bodyType
     const info = row.imageinfo?.[0];
     const observedBody=identifiableBodyStyle(row.title||"");
     if(observedBody && chosenBodyStyle(bodyType) && observedBody!==chosenBodyStyle(bodyType))return [];
-    if (!info || !row.title || !referenceFilenameMatches(row.title, make, model) || !referenceFilenameMatchesYear(row.title, year)
+    if (!info || !row.title || !referenceFilenameMatches(row.title, make, model) || (exactYear && !referenceFilenameMatchesYear(row.title, year))
       || !/^image\/(?:jpeg|png|webp)$/.test(info.mime || "") || (info.width || 0) < 460 || (info.height || 0) < 260) return [];
     // Thumbnails moved to thumb.wikimedia.org. Rejecting that host discarded valid results.
     const url = [info.thumburl, info.url].find(value => value && trustedWikimediaImage(value));
@@ -63,7 +63,7 @@ async function searchCommons(make: string, model: string, year: number, bodyType
     if (!/^(?:CC BY|CC0|Public domain|PD-)/i.test(license)) return [];
     return [{ url, fallbackUrl: info.url && trustedWikimediaImage(info.url) ? info.url : undefined,
       title: row.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " "),
-      credit: cleanCredit(info.extmetadata?.Artist?.value || info.extmetadata?.Credit?.value || "Wikimedia Commons contributor"), license, yearFrom: year, yearTo: year, matchKind: "exact-year" as const }];
+      credit: cleanCredit(info.extmetadata?.Artist?.value || info.extmetadata?.Credit?.value || "Wikimedia Commons contributor"), license, yearFrom: exactYear?year:undefined, yearTo: exactYear?year:undefined, matchKind: exactYear?"exact-year" as const:"model-family" as const }];
   }).slice(0, 3);
 }
 
@@ -84,7 +84,8 @@ export async function GET(request: NextRequest) {
   if (stored.length)
     return NextResponse.json({ photos: stored, availability, kind: "model_family_reference" }, { headers: HEADERS });
   try {
-    const photos = await searchCommons(reference.make, model, year, bodyType);
+    const [exact,family]=await Promise.allSettled([searchCommons(reference.make, model, year, bodyType),searchCommons(reference.make, model, year, bodyType, false)]);
+    const photos=exact.status==="fulfilled"&&exact.value.length?exact.value:family.status==="fulfilled"?family.value:[];
     // An empty lookup must not leave this model without pictures for a full day.
     return NextResponse.json({ photos, availability, kind: "model_family_reference" }, { headers: photos.length ? HEADERS : NO_STORE });
   } catch {

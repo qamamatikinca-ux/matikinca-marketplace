@@ -9,7 +9,7 @@ export type LightCommercialPhoto = {
   license: string;
   yearFrom?: number;
   yearTo?: number;
-  matchKind?: "exact-year" | "generation";
+  matchKind?: "exact-year" | "generation" | "model-family";
   referenceBodyStyle?: string;
 };
 

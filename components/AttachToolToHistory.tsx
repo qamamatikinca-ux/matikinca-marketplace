@@ -54,6 +54,6 @@ export default function AttachToolToHistory({toolKey,title,body,darkMode}:{toolK
   {threadId?<label className="mt-2 flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/>Share with the other participant in this conversation</label>:null}
   {!posts.length?<p className="mt-2 text-xs opacity-65">Post a job or take part in an opportunity to link documents.</p>:null}
   {notice?<p role="status" className="mt-2 text-xs font-semibold">{notice}</p>:null}
-  <Link className="mt-3 inline-block text-xs font-bold underline" href="/job-history">View History</Link>
+  <Link className="mt-3 inline-block text-xs font-bold underline" href="/history">View History</Link>
  </section>;
 }
