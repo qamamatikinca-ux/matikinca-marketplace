@@ -112,6 +112,7 @@ export default function NearbyLocationProvider({children}:{children:ReactNode}){
     if(!town){setError("Choose a South African town or city, rather than a province or address.");return;}
     originController.current?.abort();const controller=new AbortController();originController.current=controller;
     const id=++requestNumber.current;setPending(true);setError("");
+    const timeout=window.setTimeout(()=>controller.abort(),9000);
     try{
       const result=await fetchTown(town.query,controller.signal);
       if(id!==requestNumber.current)return;
@@ -120,7 +121,7 @@ export default function NearbyLocationProvider({children}:{children:ReactNode}){
       remember({point,source:"town",label:result.name,expiresAt:Date.now()+TTL});
     }catch{
       if(id===requestNumber.current){setPending(false);setError("We couldn’t verify that town. Choose another town or try again.");}
-    }finally{if(originController.current===controller)originController.current=null;}
+    }finally{window.clearTimeout(timeout);if(originController.current===controller)originController.current=null;}
   },[remember]);
 
   const pump=useCallback(function drain(){
@@ -177,4 +178,5 @@ export function useNearbyListings<T>(rows:readonly T[],getPlace:(row:T)=>string|
   const ordered=useMemo(()=>nearest?orderNearest(rows,row=>distanceFor(getPlace(row))):rows,[rows,nearest,distanceFor,getPlace]);
   return {ordered,nearest,origin,distanceFor};
 }
+
 

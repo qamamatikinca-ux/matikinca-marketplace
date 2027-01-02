@@ -58,3 +58,33 @@ html body .ll-nearby-sheet .ll-nearby-sheet-secondary{background:transparent!imp
 html body [data-ll-nearby-compact]{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
 html body [data-ll-nearby-compact] .ll-nearby-pill{border:0!important;background:transparent!important;box-shadow:none!important;padding:4px 0!important;color:inherit!important;min-height:34px!important;font-size:13px!important;font-weight:600!important;text-transform:none!important}
 html body [data-ll-nearby-distance]{background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;font-weight:500!important}
+
+
+.ll-nearby-active-link{display:inline-flex!important;align-items:center;gap:6px;min-height:34px;font-size:13px!important;font-weight:600;color:inherit;text-decoration:none}
+.ll-location-settings{--loc-bg:#f6f6f5;--loc-paper:#fff;--loc-ink:#171717;--loc-muted:#666;--loc-border:#dfdfdc;background:var(--loc-bg);color:var(--loc-ink);min-height:100dvh}
+.ll-location-settings[data-theme=dark]{--loc-bg:#111;--loc-paper:#1b1b1b;--loc-ink:#f6f6f6;--loc-muted:#b5b5b5;--loc-border:#3c3c3c}
+.ll-location-content{max-width:560px;margin:0 auto;padding:20px 18px max(96px,env(safe-area-inset-bottom))}
+.ll-location-back{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--loc-muted);margin-bottom:23px}
+html body .ll-location-content h1{font-size:29px!important;line-height:1.15!important;font-weight:750!important;margin:0 0 8px!important;letter-spacing:-.035em!important}
+html body .ll-location-content p{color:var(--loc-muted);font-size:14px!important;line-height:1.5!important;margin:0}
+.ll-location-card{margin:22px 0 10px;padding:16px;background:var(--loc-paper);border:1px solid var(--loc-border);border-radius:14px;display:grid;gap:12px}
+.ll-location-status{display:flex;align-items:center;gap:11px;padding:0 0 12px;border-bottom:1px solid var(--loc-border)}
+.ll-location-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:11px;background:#eeb93924;color:#b08518}
+.ll-location-status>div,.ll-location-sort>span{display:grid;gap:4px;flex:1;min-width:0}
+.ll-location-card strong{font-size:14px!important;font-weight:700!important}
+.ll-location-card small,.ll-location-privacy small{font-size:12px!important;color:var(--loc-muted);line-height:1.45}
+.ll-location-sort{display:flex!important;align-items:center;justify-content:space-between;gap:10px;padding:2px 0 10px;border-bottom:1px solid var(--loc-border);margin:0!important}
+.ll-location-sort input{accent-color:#eeb939;width:19px;height:19px}
+html body .ll-location-settings :is(.ll-location-primary,.ll-location-secondary){display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;width:100%!important;min-height:46px!important;height:auto!important;padding:11px 14px!important;font-size:14px!important;font-weight:650!important;line-height:1.3!important;letter-spacing:0!important;text-transform:none!important;border-radius:9px!important;box-shadow:none!important;text-decoration:none!important}
+html body .ll-location-settings .ll-location-primary{background:#eeb939!important;border:1px solid #eeb939!important;color:#141414!important}
+html body .ll-location-settings .ll-location-secondary{background:transparent!important;border:1px solid var(--loc-border)!important;color:var(--loc-ink)!important}
+html body .ll-location-settings .ll-location-text{color:var(--loc-ink)!important;font-size:12px!important;font-weight:650!important;background:none!important;box-shadow:none!important;border:0!important;text-decoration:underline!important;padding:5px!important;width:auto!important;min-height:32px!important;flex:none}
+.ll-location-town{display:grid;gap:8px;margin-top:2px}
+.ll-location-town label{font-weight:650;font-size:13px}
+.ll-location-input{width:100%;min-height:46px;padding:0 11px;background:var(--loc-paper);color:var(--loc-ink);border:1px solid var(--loc-border);border-radius:9px}
+.ll-location-error{font-size:13px;line-height:1.45;color:#a36615;display:grid;gap:5px}
+.ll-location-settings[data-theme=dark] .ll-location-error{color:#f4c66a}
+.ll-location-privacy{margin:22px 0;font-size:13px;line-height:1.5;color:var(--loc-muted)}
+.ll-location-privacy summary{font-weight:650;color:var(--loc-ink);cursor:pointer}
+.ll-location-privacy p{margin:10px 0!important}
+.ll-location-browse{margin-top:14px}

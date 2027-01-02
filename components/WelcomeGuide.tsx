@@ -25,37 +25,17 @@ function targetFor(step:TourStep):HTMLElement|null{
  }
  return null;
 }
-function blurOutside(target:HTMLElement|null){
- const nodes:HTMLElement[]=[];
- if(target){
-  // Apply blur to sibling branches, never the selected control or its
-  // ancestors. This avoids reliance on GPU-heavy full-screen backdrop blur.
-  let current:HTMLElement|null=target;
-  while(current&&current!==document.body){
-   const parent:HTMLElement|null=current.parentElement;
-   if(!parent)break;
-   for(const child of Array.from(parent.children)){
-    if(!(child instanceof HTMLElement)||child===current||child.matches("script,style,link,meta,[data-ll-tour-ui]")||child.querySelector("[data-ll-tour-ui]"))continue;
-    child.setAttribute("data-ll-tour-muted","true");nodes.push(child);
-   }
-   current=parent;
-  }
- }
- return ()=>nodes.forEach(el=>el.removeAttribute("data-ll-tour-muted"));
-}
 function SpotlightMask({rect}:{rect:Spotlight|null}){
  if(!rect)return null;
  const {left:l,top:t,right:r,bottom:b,width:w,height:h}=rect;
- const radius=Math.min(11,(r-l)/2,(b-t)/2);
- const hole=`M ${l+radius} ${t} H ${r-radius} Q ${r} ${t} ${r} ${t+radius} V ${b-radius} Q ${r} ${b} ${r-radius} ${b} H ${l+radius} Q ${l} ${b} ${l} ${b-radius} V ${t+radius} Q ${l} ${t} ${l+radius} ${t} Z`;
- return createPortal(<div className="ll-tour-mask" aria-hidden="true" data-ll-tour-ui><svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none"><path className="ll-tour-mask-fill" d={`M 0 0 H ${w} V ${h} H 0 Z ${hole}`} fillRule="evenodd"/><rect x={l+1} y={t+1} width={r-l-2} height={b-t-2} rx={radius} fill="none" stroke="#eeb939" strokeWidth="2"/></svg></div>,document.body);
-
+ const panes=[{left:0,top:0,width:w,height:t},{left:0,top:t,width:l,height:b-t},{left:r,top:t,width:w-r,height:b-t},{left:0,top:b,width:w,height:h-b}];
+ return createPortal(<div className="ll-tour-mask" aria-hidden="true" data-ll-tour-ui>{panes.map((p,i)=><div key={i} className="ll-tour-pane" style={p}/>)}<div className="ll-tour-outline" style={{left:l,top:t,width:r-l,height:b-t}}/></div>,document.body);
 }
 export default function WelcomeGuide(){
  const account=useLoadLinkAccount(),pathname=usePathname(),router=useRouter(),inviteCard=useRef<HTMLDivElement>(null),coach=useRef<HTMLElement>(null),highlight=useRef<HTMLElement|null>(null),lastScrolled=useRef("");
  const user=account.user&&!account.user.is_anonymous?account.user:null,id=user?.id||"guest";
  const dealerReady=account.dealer?.verification_status==="approved"&&account.profile?.subscription_plan==="dealer";
- const [panelHeight,setPanelHeight]=useState(164),[language,setLanguage]=useState<GuideLanguage>("en"),[finishedRole,setFinishedRole]=useState<GuideRole|null>(null),[expanded,setExpanded]=useState(false);
+ const [language,setLanguage]=useState<GuideLanguage>("en"),[finishedRole,setFinishedRole]=useState<GuideRole|null>(null),[expanded,setExpanded]=useState(false);
  const t=(key:keyof typeof UI)=>tr(UI[key],language);
  const [record,setRecord]=useState<GuideState|null>(null),[invite,setInvite]=useState(false),[collapsed,setCollapsed]=useState(false),[obscured,setObscured]=useState(false),[rect,setRect]=useState<Spotlight|null>(null),[missing,setMissing]=useState(false);
  useEffect(()=>{
@@ -113,15 +93,13 @@ export default function WelcomeGuide(){
  },[onPage,resumable,stepKey]);
  useEffect(()=>{
   if(!onPage||!step||collapsed||obscured){setRect(null);return;}
-  let stopped=false,raf=0,settled=false,last="",miss=0,scrollTimer=0,lastFind=0,lastVisible=Date.now(),wasMissing=false,clearBlur=()=>{};
-  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let stopped=false,raf=0,settled=false,last="",miss=0,lastVisible=Date.now(),wasMissing=false;
   function schedule(){if(!stopped&&!raf)raf=requestAnimationFrame(locate);}
   function locate(){
    raf=0;if(stopped)return;
    const now=Date.now();
-   const target=highlight.current?.isConnected&&now-lastFind<180?highlight.current:targetFor(step!);
-   if(now-lastFind>=180)lastFind=now;
-   if(highlight.current!==target){highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=target;target?.setAttribute("data-ll-tour-focus","true");clearBlur();clearBlur=blurOutside(target);settled=false;}
+   const target=highlight.current?.isConnected?highlight.current:targetFor(step!);
+   if(highlight.current!==target){highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=target;target?.setAttribute("data-ll-tour-focus","true");settled=false;}
    if(!target){if(!miss)miss=Date.now();if(Date.now()-miss>1400&&!wasMissing){wasMissing=true;setMissing(true);}if(last){last="";setRect(null);}return;}
    miss=0;
    const w=window.innerWidth,h=window.visualViewport?.height||window.innerHeight,r=target.getBoundingClientRect();
@@ -136,8 +114,7 @@ export default function WelcomeGuide(){
      const desired=Math.max(top+8,(freeBottom-r.height+top)/2);
      const delta=r.top-desired;
      if(Math.abs(delta)>14&&!(r.top>=top&&r.bottom<=freeBottom)){
-       window.scrollBy({top:delta,behavior:reduced?"auto":"smooth"});
-       window.clearTimeout(scrollTimer);scrollTimer=window.setTimeout(()=>{settled=true;schedule();},450);
+       window.scrollBy({top:delta,behavior:"instant" as ScrollBehavior});settled=true;schedule();return;
      }else settled=true;
     }else settled=true;
    }
@@ -148,33 +125,25 @@ export default function WelcomeGuide(){
     const key=JSON.stringify(next);if(key!==last){last=key;setRect(next);}
    }else{if(last){last="";setRect(null);}if(Date.now()-lastVisible>1400&&!wasMissing){wasMissing=true;setMissing(true);}}
   }
-  schedule();const look=window.setInterval(schedule,180);
+  schedule();const look=window.setInterval(schedule,500);
   window.addEventListener("scroll",schedule,{passive:true,capture:true});window.addEventListener("resize",schedule,{passive:true});window.visualViewport?.addEventListener("resize",schedule);
-  return()=>{stopped=true;cancelAnimationFrame(raf);clearInterval(look);clearTimeout(scrollTimer);window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);clearBlur();highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=null;};
+  return()=>{stopped=true;cancelAnimationFrame(raf);clearInterval(look);window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);highlight.current?.removeAttribute("data-ll-tour-focus");highlight.current=null;};
  },[onPage,stepKey,collapsed,obscured]);
  useEffect(()=>{
   const root=document.documentElement;if(onPage&&!collapsed&&!obscured){root.setAttribute("data-ll-tour-active","true");return()=>root.removeAttribute("data-ll-tour-active");}
  },[onPage,collapsed,obscured]);
- useEffect(()=>{
-  if(!onPage||collapsed||obscured||!coach.current)return;
-  const root=document.documentElement,el=coach.current;
-  function size(){const height=Math.ceil(el.getBoundingClientRect().height);setPanelHeight(height);root.style.setProperty("--ll-tour-panel-height",(height+20)+"px");}
-  size();const observer=new ResizeObserver(size);observer.observe(el);return()=>{observer.disconnect();root.style.removeProperty("--ll-tour-panel-height");};
- },[onPage,collapsed,obscured,stepKey]);
  useEffect(()=>{if(!onPage||collapsed||obscured)return;function escape(e:KeyboardEvent){if(e.key==="Escape")setCollapsed(true);}window.addEventListener("keydown",escape);return()=>window.removeEventListener("keydown",escape);},[onPage,collapsed,obscured]);
- const coachTop=rect&&(rect.width<=720||rect.right>rect.width-420)?(rect.bottom+12+panelHeight<=rect.height-10?rect.bottom+12:rect.top-panelHeight-12>=10?rect.top-panelHeight-12:undefined):undefined;
- const coachStyle=coachTop===undefined?undefined:{top:coachTop,bottom:"auto"};
  function chooseLanguage(value:string){if(isLanguage(value)){setLanguage(value);saveGuideLanguage(value);if(record)saveGuide(id,{...record,language:value,version:2});}}
  function openAction(href:string){if(!user&&["/messages","/dealer","/dealer/apply","/services/manage"].includes(targetPath(href)))router.push("/login?next="+encodeURIComponent(href));else router.push(href);}
 
  return <>
  {onPage&&!collapsed&&!obscured&&<SpotlightMask rect={rect}/>}
  {invite&&typeof document!=="undefined"&&createPortal(<div className="ll-tour-invite-overlay" data-ll-tour-ui onMouseDown={e=>{if(e.target===e.currentTarget)terminal("skipped");}}><div className="ll-tour-invite-card ll-tour-invite" lang={language} role="dialog" aria-modal="true" aria-labelledby="ll-tour-invite-title" tabIndex={-1} ref={inviteCard}><h2 id="ll-tour-invite-title">{t("invite")}</h2><p>{t("inviteCopy")}</p><div className="ll-tour-language"><label htmlFor="ll-tour-invite-language">{t("language")}</label><select id="ll-tour-invite-language" value={language} onChange={e=>chooseLanguage(e.target.value)}>{LANGUAGES.map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></div><div className="ll-tour-invite-actions"><button type="button" className="ll-tour-secondary" onClick={()=>terminal("skipped")}>{t("notNow")}</button><button type="button" className="ll-tour-primary" onClick={()=>{setInvite(false);router.push("/start?lang="+language);}}>{t("start")}</button></div></div></div>,document.body)}
- {onPage&&step&&role&&!obscured&&(collapsed?<aside className="ll-tour-mini" data-ll-tour-ui lang={language} aria-label={t("resume")}><button className="ll-tour-mini-main" onClick={()=>setCollapsed(false)}>{t("resume")} <small>{number}/{total}</small></button><button type="button" className="ll-tour-text" onClick={()=>terminal("skipped")}>{t("end")}</button></aside>:<aside ref={coach} className="ll-tour-coach ll-tour-coach-v2" style={coachStyle} data-ll-tour-ui lang={language} aria-label={t("step")}>
+ {onPage&&step&&role&&!obscured&&(collapsed?<aside className="ll-tour-mini" data-ll-tour-ui lang={language} aria-label={t("resume")}><button className="ll-tour-mini-main" onClick={()=>setCollapsed(false)}>{t("resume")} <small>{number}/{total}</small></button><button type="button" className="ll-tour-text" onClick={()=>terminal("skipped")}>{t("end")}</button></aside>:<aside ref={coach} className="ll-tour-coach ll-tour-coach-v2" data-ll-tour-ui lang={language} aria-label={t("step")}>
  <div className="ll-tour-coach-head"><span>{t("step")} {number}/{total}</span><div><button type="button" className="ll-tour-text" onClick={()=>setCollapsed(true)}>{t("pause")}</button><button type="button" className="ll-tour-text" onClick={()=>terminal("skipped")}>{t("end")}</button></div></div>
  <div className="ll-tour-progress" role="progressbar" aria-label={t("step")} aria-valuenow={number} aria-valuemin={0} aria-valuemax={total}><i style={{width:(number/total*100)+"%"}}/></div>
- <div key={stepKey} className="ll-tour-step-copy" aria-live="polite"><h2>{step.title}</h2><p>{step.instruction}</p>{missing&&<p className="ll-tour-missing">{t("missing")}</p>}{!rect&&!missing&&<span className="ll-tour-loading" aria-live="polite">{t("loading")}</span>}</div>
- {step.detail&&<div className="ll-tour-detail"><button type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{t("details")}<LoadLinkIcon name="chevronDown" size={15}/></button>{expanded&&<p>{step.detail}</p>}</div>}
+ <div key={stepKey} className="ll-tour-step-copy" aria-live="polite"><h2>{step.title}</h2><p>{step.instruction}</p></div>
+ {step.detail&&<details className="ll-tour-detail"><summary>{t("details")}</summary><p>{step.detail}</p></details>}
  {step.action&&<div className="ll-tour-coach-links"><button type="button" onClick={()=>openAction(step.action!.href)}>{step.action.label}<LoadLinkIcon name="arrowUpRight" size={14}/></button></div>}
  <div className="ll-tour-coach-footer"><button type="button" className="ll-tour-secondary" onClick={()=>go(number-1)}><LoadLinkIcon name="chevronLeft" size={16}/>{t("back")}</button><button type="button" className="ll-tour-primary" onClick={()=>go(number+1)}>{number===total?t("finish"):t("next")}<LoadLinkIcon name="chevronRight" size={16}/></button></div>
  </aside>)}
@@ -182,3 +151,4 @@ export default function WelcomeGuide(){
  {finishedRole&&typeof document!=="undefined"&&createPortal(<div className="ll-tour-invite-overlay" data-ll-tour-ui onMouseDown={e=>{if(e.target===e.currentTarget)setFinishedRole(null);}}><div className="ll-tour-invite-card" lang={language} role="dialog" aria-modal="true" aria-labelledby="ll-tour-complete-title"><div className="ll-tour-complete-icon"><LoadLinkIcon name="check" size={25}/></div><h2 id="ll-tour-complete-title">{t("done")}</h2><p>{t("doneCopy")}</p><div className="ll-tour-invite-actions"><button type="button" className="ll-tour-secondary" onClick={()=>setFinishedRole(null)}>{t("browse")}</button><button type="button" className="ll-tour-primary" onClick={()=>{router.push(ROLE_DESTINATIONS[finishedRole]);setFinishedRole(null);}}>{t("continue")}</button></div></div></div>,document.body)}
  </>;
 }
+

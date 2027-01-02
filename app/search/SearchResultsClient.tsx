@@ -323,7 +323,7 @@ export default function SearchResultsClient() {
     <section className="llSearchHeader"><div className="llSearchWidth">
       <h1>Search marketplace</h1>
       <form onSubmit={submit} className="llSearchForm">
-        <div className="llSearchField"><MarketplaceSearchInput id="loadlink-results-search" value={input} onChange={setInput} onSubmit={submitSearch} scope={scope} darkMode={darkMode} placeholder={placeholderForScope(scope)} inventory={inventory} location={place} onOpenResult={href=>router.push(href)}/></div>
+        <div className="llSearchField"><MarketplaceSearchInput id="loadlink-results-search" value={input} onChange={setInput} onSubmit={submitSearch} scope={scope} darkMode={darkMode} placeholder={scope==="all"?"Search LoadLink":placeholderForScope(scope)} inventory={inventory} location={place} onOpenResult={href=>router.push(href)}/></div>
         <button type="submit" className="llSearchSubmit">Search</button>
       </form>
       <div className="llSearchTabs" role="tablist" aria-label="Marketplace categories">{visibleScopes.map(item=><button key={item.value} type="button" role="tab" aria-selected={scope===item.value} onClick={()=>chooseScope(item.value)}>{item.label}</button>)}</div>
@@ -338,7 +338,7 @@ export default function SearchResultsClient() {
     <section data-loadlink-search-results="true" className="llSearchWidth llSearchResults">
       <div className="llSearchResultHead"><h2>{resultCountLabel}</h2>{scope==="service"&&<Link href={routeForScope("service",activeQuery,activeLocation)}>Service directory</Link>}</div>
       {sourceFailures.length>0&&!loadingMore&&<div className="llSearchWarning" role="status"><span>{sourceFailures.join(", ")} unavailable.</span><button onClick={()=>setRetry(v=>v+1)}>Retry</button></div>}
-      {loading||(!filteredResults.length&&loadingMore)?<div className="llSearchRows" aria-busy="true">{[0,1,2,3].map(n=><div className="llSearchSkeleton" key={n}/>)}</div>:filteredResults.length?<><div className="llSearchRows">{paginatedResults.map(item=><Link key={item.id} href={item.href} className="llSearchResult"><span className="llSearchIcon"><ResultIcon scope={item.scope}/></span><span className="llSearchResultCopy"><small>{scopeLabel(item.scope)}</small><strong>{item.label}</strong><span>{item.meta}</span><NearbyDistanceBadge place={resultTown(item)}/></span><ArrowIcon/></Link>)}</div>{filteredResults.length>RESULTS_PER_PAGE&&<LoadLinkPagination current={visiblePage} total={totalPages} onChange={changePage} darkMode={darkMode} label="Search result pages"/>}</>:<div className="llSearchEmpty"><h3>No matching results</h3><p>Try a different keyword or change your filters.</p></div>}
+      {loading||(!filteredResults.length&&loadingMore)?<div className="llSearchRows" aria-busy="true">{[0,1,2,3].map(n=><div className="llSearchSkeleton" key={n}/>)}</div>:filteredResults.length?<><div className="llSearchRows">{paginatedResults.map(item=><Link key={item.id} href={item.href} className="llSearchResult"><span className="llSearchIcon"><ResultIcon scope={item.scope}/></span><span className="llSearchResultCopy"><small>{scopeLabel(item.scope)}</small><strong>{item.label}</strong><span>{item.meta.replace(new RegExp("^"+scopeLabel(item.scope)+"\\s*[·•]\\s*","i"),"")}</span><NearbyDistanceBadge place={resultTown(item)}/></span><ArrowIcon/></Link>)}</div>{filteredResults.length>RESULTS_PER_PAGE&&<LoadLinkPagination current={visiblePage} total={totalPages} onChange={changePage} darkMode={darkMode} label="Search result pages"/>}</>:<div className="llSearchEmpty"><h3>No matching results</h3><p>Try a different keyword or change your filters.</p></div>}
       {!loading&&suggestedJobs.length>0&&<aside className="llSearchRelated"><h2>Related transport jobs</h2>{suggestedJobs.map(job=><Link key={job.id} href={job.href}><strong>{job.label}</strong><small>{job.meta}</small></Link>)}</aside>}
     </section>
   </main>;
@@ -368,6 +368,7 @@ function ResultIcon({ scope }: { scope: SearchScope }) {
   if (scope === "asset") return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h11v8H3V8Zm11 3h4l3 3v2h-7v-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="7" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/><circle cx="18" cy="18" r="2" stroke="currentColor" strokeWidth="1.8"/></svg>;
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14v14H5V5Z" stroke="currentColor" strokeWidth="1.8"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
 }
+
 
 
 

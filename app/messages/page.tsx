@@ -521,6 +521,7 @@ function ListingMessagesPage({driverRoute,onOpenServiceThread,onOpenDriverThread
   const [inboxChecked, setInboxChecked] = useState(false);
   const [inboxFetchError, setInboxFetchError] = useState(false);
   const [threadChecked, setThreadChecked] = useState(false);
+  const [threadError,setThreadError]=useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -1052,18 +1053,18 @@ function ListingMessagesPage({driverRoute,onOpenServiceThread,onOpenDriverThread
       if (messageReadInFlightRef.current === conversation.id) return;
       messageReadInFlightRef.current = conversation.id;
       const requestSequence = ++messageLoadSequenceRef.current;
-      if (showLoader) setMessagesLoading(true);
+      if (showLoader) {setMessagesLoading(true);setThreadError("");}
       try {
-        const result = await reliableChatRead(() => supabase.rpc("get_listing_guest_messages", {
+        const result = await Promise.race([reliableChatRead(() => supabase.rpc("get_listing_guest_messages", {
           p_thread_id: conversation.id,
           p_access_key: conversation.accessKey,
-        }).abortSignal(AbortSignal.timeout(6500)));
+        }).abortSignal(AbortSignal.timeout(6500))),new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error("Message read timed out")),15000))]);
         if (result.error) throw result.error;
         setError((current) => /connection interrupted/i.test(current) ? "" : current);
         const rows = (result.data || []) as ChatMessage[];
         if (requestSequence !== messageLoadSequenceRef.current) return;
         if (showLoader) setShowStarterSuggestions(rows.length === 0);
-        setThreadChecked(true);
+        setThreadChecked(true);setThreadError("");
         if (activeInboxUserRef.current) writeMessageSnapshot(activeInboxUserRef.current, conversation.id, rows);
         const signature = rows.map((row) => `${row.id}:${row.created_at}:${row.body}:${row.attachment_id || ""}:${row.edited_at || ""}:${row.deleted_at || ""}:${row.message_kind || ""}:${JSON.stringify(row.structured_payload || {})}`).join("|");
         const changed = signature !== messageSignatureRef.current;
@@ -1086,9 +1087,9 @@ function ListingMessagesPage({driverRoute,onOpenServiceThread,onOpenDriverThread
           );
         }
       } catch (loadError) {
-        if (showLoader && requestSequence === messageLoadSequenceRef.current) setError(cleanError(loadError, "Messages could not load."));
+        if (requestSequence === messageLoadSequenceRef.current) {setThreadError("Could not load this conversation. Check your connection and try again.");setThreadChecked(true);}
       } finally {
-        if (messageReadInFlightRef.current === conversation.id) messageReadInFlightRef.current = "";
+        if (requestSequence === messageLoadSequenceRef.current && messageReadInFlightRef.current === conversation.id) messageReadInFlightRef.current = "";
         if (showLoader && requestSequence === messageLoadSequenceRef.current) {
           setMessagesLoading(false);
           setThreadChecked(true);
@@ -1256,7 +1257,7 @@ function ListingMessagesPage({driverRoute,onOpenServiceThread,onOpenDriverThread
     messageReadInFlightRef.current = "";
     const cached = readMessageSnapshot<ChatMessage>(activeInboxUserRef.current, selectedConversation.id);
     setMessages(cached);
-    setThreadChecked(false);
+    setThreadChecked(cached.length>0);setThreadError("");
     messageSignatureRef.current = cached.map((row) => `${row.id}:${row.created_at}:${row.body}:${row.attachment_id || ""}:${row.edited_at || ""}:${row.deleted_at || ""}:${row.message_kind || ""}:${JSON.stringify(row.structured_payload || {})}`).join("|");
     forceScrollRef.current = true;
     setBlockState({ blocked_by_me: false, blocked_by_other: false });
@@ -1314,7 +1315,7 @@ function ListingMessagesPage({driverRoute,onOpenServiceThread,onOpenDriverThread
     loadMessages,
     messagePrivacy.activityVisible,
     messagePrivacy.typingIndicators,
-    selectedId,
+    selectedId, selectedConversation?.id, selectedConversation?.accessKey,
   ]);
 
   useEffect(() => {
@@ -2268,11 +2269,10 @@ ${message}` : message)}
                 className={`loadlink-message-viewport loadlink-chat-wallpaper relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 py-5 sm:px-5 md:px-8 ${darkMode ? "bg-[#090909]" : "bg-[#f8f9fa]"}`}
               >
                 {chatCalls.error ? <div className="ll-call-history-retry" role="status">{chatCalls.error} <button type="button" onClick={chatCalls.retry}>Retry</button></div> : null}
-                {!threadChecked && messages.length === 0 && chatTimeline.length === 0 ? (
-                  <div className="mx-auto max-w-3xl space-y-3 px-2 py-5" role="status" aria-label="Retrieving messages">
-                    <div className="h-12 w-3/5 animate-pulse rounded-2xl bg-black/[.04]" />
-                    <div className="ml-auto h-10 w-1/2 animate-pulse rounded-2xl bg-[#f6b800]/15" />
-                  </div>
+                {messages.length === 0 && chatTimeline.length === 0 && threadError ? (
+                  <div className="mx-auto max-w-sm py-8 text-center" role="alert"><p className="text-sm">{threadError}</p><button type="button" className="mt-3 rounded-lg border border-current/20 px-4 py-2 text-sm font-semibold" onClick={()=>void loadMessages(selectedConversation,true)}>Retry</button></div>
+                ) : !threadChecked && messages.length === 0 && chatTimeline.length === 0 ? (
+                  <div className="mx-auto max-w-sm py-8 text-center text-sm opacity-65" role="status">Loading messages…</div>
                 ) : chatTimeline.length ? (
                   <div className="mx-auto max-w-3xl space-y-3">
                     {chatTimeline.map((entry, index) => {

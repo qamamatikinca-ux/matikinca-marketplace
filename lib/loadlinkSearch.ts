@@ -302,7 +302,11 @@ const SEARCH_TERMS: Array<[string,SearchScope]> = [
 ];
 export function marketplaceSuggestions(query:string,scope:SearchScope,inventory:SearchResult[]=[],extraTerms:string[]=[],location=""):SearchSuggestion[]{
   const typed=normaliseSearch(query);
-  if(typed.length<2)return [];
+  if(typed.length===1)return [];
+  if(!typed){
+    const popular=SEARCH_TERMS.filter(([,category])=>scope==="all"||category===scope).slice(0,5);
+    return popular.map(([label,category])=>({id:"popular-"+label,label,meta:scopeLabel(category),scope:category,query:label}));
+  }
   const found=query.trim().length>=3?filterAndRankResults(inventory,scope,query,location):[];
   const candidates: Array<[string, SearchScope]> = [...SEARCH_TERMS,...extraTerms.map(term=>[term,scope] as [string,SearchScope])];
   const words=searchTokens(query);
@@ -367,3 +371,4 @@ export function placeholderForScope(scope: SearchScope) {
   if (scope === "service") return "Search services or businesses";
   return "Search logistics jobs";
 }
+

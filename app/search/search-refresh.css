@@ -33,3 +33,16 @@ html body .llSearchTools>button{display:inline-flex;align-items:center;gap:6px;b
 .llSearchEmpty{padding:38px 0;text-align:center}.llSearchEmpty h3{font-weight:700}.llSearchEmpty p{font-size:14px;color:var(--search-muted);margin-top:7px}
 .llSearchRelated{margin-top:35px}.llSearchRelated h2{font-size:17px;font-weight:700}.llSearchRelated a{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--search-line)}.llSearchRelated small{font-size:12px;color:var(--search-muted)}
 @media(min-width:750px){.llSearchWidth{padding:0 28px}.llSearchHeader{padding-top:25px}.llSearchRows{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:30px}.llSearchHeader h1{font-size:28px!important}.llSearchVehicleFilters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* Native wrapping categories on small screens: no squeezed or clipped tabs. */
+html body .llSearchPage .llSearchTabs{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;gap:7px!important;border:0!important;padding:12px 0 6px!important;min-width:0!important}
+html body .llSearchPage .llSearchTabs>button[role=tab]{appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;min-width:fit-content!important;width:auto!important;max-width:none!important;height:36px!important;min-height:36px!important;padding:7px 12px!important;margin:0!important;border:1px solid var(--search-line)!important;border-radius:9px!important;line-height:1.25!important;font-size:13px!important;font-weight:600!important;letter-spacing:0!important;white-space:nowrap!important;background:var(--search-bg)!important;box-shadow:none!important;transform:none!important}
+html body .llSearchPage .llSearchTabs>button[aria-selected=true]{background:#eeb939!important;border-color:#eeb939!important;color:#141414!important}
+html body .llSearchPage .llSearchTools{gap:10px!important;flex-wrap:wrap!important;padding:6px 0 8px!important}
+html body .llSearchPage .llSearchForm{min-width:0!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important}
+html body .llSearchPage .llSearchResult{grid-template-columns:40px minmax(0,1fr) 16px!important;gap:10px!important;padding:15px 0!important;align-items:start!important}
+html body .llSearchPage .llSearchResultCopy strong{font-size:15px!important;line-height:1.4!important;font-weight:650!important}
+html body .llSearchPage .llSearchResultCopy small{font-size:11px!important}
+html body .llSearchPage .llSearchResultCopy>span{font-size:12px!important}
+@media(max-width:600px){html body .llSearchPage .llSearchWidth{padding-inline:16px!important}html body .llSearchPage .llSearchHeader h1{font-size:25px!important}html body .llSearchPage .llSearchTabs>button[role=tab]{padding-inline:10px!important}}

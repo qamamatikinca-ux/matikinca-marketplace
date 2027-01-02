@@ -49,6 +49,7 @@ export default function MarketplaceSearchInput({id,value,onChange,onSubmit,scope
     </div>
     {show?<SearchPopup anchorRef={field} panelRef={panel} darkMode={darkMode}>
       <div role="listbox" id={listId} aria-label="Search suggestions">
+        {!value.trim()&&<div className="ll-search-popup-status">Popular searches</div>}
         {suggestions.map((item,index)=><button type="button" key={item.id} id={listId+"-"+index} role="option" tabIndex={-1} aria-selected={index===focused} data-ll-search-option
           onMouseDown={event=>event.preventDefault()} onClick={()=>pick(item)}>
           <svg aria-hidden="true" className="ll-search-option-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{item.href?<><path d="M5 12h14m-6-6 6 6-6 6"/></>:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></>}</svg>
@@ -58,3 +59,4 @@ export default function MarketplaceSearchInput({id,value,onChange,onSubmit,scope
     </SearchPopup>:null}
   </>;
 }
+

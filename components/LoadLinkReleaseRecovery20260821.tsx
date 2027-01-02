@@ -204,7 +204,7 @@ export default function LoadLinkReleaseRecovery20260821() {
   useEffect(() => {
     const onFocusCapture = (event: FocusEvent) => {
       const target = event.target as HTMLInputElement | null;
-      if (!target) return;
+      if (!target || target.closest("[data-ll-query-field]")) return;
       const searchInput = primarySearchInput();
       if (!searchInput || target !== searchInput) return;
 

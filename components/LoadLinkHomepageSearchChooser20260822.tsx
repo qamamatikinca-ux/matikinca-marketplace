@@ -102,6 +102,7 @@ export default function LoadLinkHomepageSearchChooser20260822() {
     const onFocus = (event: FocusEvent) => {
       const target = event.target as HTMLInputElement | null;
       if (!target?.matches('[data-loadlink-home-search-input="true"], [data-loadlink-home-search-input]')) return;
+      if(target.closest("[data-ll-query-field]"))return;
       inputRef.current = target;
       if (allowNativeFocus.current) {
         allowNativeFocus.current = false;
@@ -177,3 +178,4 @@ export default function LoadLinkHomepageSearchChooser20260822() {
     </div>
   );
 }
+

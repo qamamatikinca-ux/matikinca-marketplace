@@ -77,3 +77,14 @@ html body [data-ll-query-field] > button[data-ll-search-clear]:hover { opacity: 
 html body [data-ll-location-field] { min-width: 0; }
 html body [data-ll-location-field] > input { font-size: 16px !important; }
 html body [data-ll-location-field] > input:focus { border-color: #dda600 !important; box-shadow: 0 0 0 2px rgba(246,184,0,.12) !important; }
+
+
+html body #vehicle-marketplace [data-ll-vehicle-tabs]{display:flex!important;flex-wrap:wrap!important;gap:7px!important;overflow:visible!important;max-width:100%!important;justify-content:flex-start!important;margin:16px 0!important}
+html body #vehicle-marketplace [data-ll-vehicle-tabs]>button{flex:0 0 auto!important;width:auto!important;min-width:fit-content!important;max-width:100%!important;white-space:nowrap!important;min-height:38px!important;height:38px!important;padding:7px 13px!important;border-radius:9px!important;font-weight:600!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important}
+html body #vehicle-marketplace [data-ll-vehicle-tabs]>button[aria-pressed=true]{background:#eeb939!important;border-color:#eeb939!important;color:#171717!important}
+html body [data-ll-search-popup] .ll-search-option-meta{white-space:normal!important;line-height:1.3!important;font-size:11px!important}
+html body [data-ll-search-popup] .ll-search-option-label{white-space:normal!important}
+html body .ll-recovery-search-sheet .ll-recovery-search-panel{border-radius:16px!important;max-height:78dvh!important}
+html body .ll-recovery-search-sheet .ll-recovery-search-options>button{border-radius:7px!important;min-height:48px!important;padding:9px 12px!important;background:transparent!important;box-shadow:none!important}
+html body .ll-recovery-search-sheet .ll-recovery-search-options>button.is-selected{background:#eeb9391f!important}
+html body .ll-recovery-search-sheet .ll-recovery-search-options>button small{white-space:normal!important;line-height:1.3!important;font-weight:400!important}
