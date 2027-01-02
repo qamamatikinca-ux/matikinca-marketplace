@@ -1,0 +1,12 @@
+REVOKE EXECUTE ON FUNCTION public.loadlink_admin_payment_queue(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loadlink_admin_payment_queue(text) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.loadlink_admin_payment_review(uuid,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loadlink_admin_payment_review(uuid,text,text) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.loadlink_call_contact_identity(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loadlink_call_contact_identity(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.loadlink_chat_dealer_status(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loadlink_chat_dealer_status(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.loadlink_request_account_deletion() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loadlink_request_account_deletion() TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.loadlink_submit_public_dealer_review(uuid,integer,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.loadlink_submit_public_dealer_review(uuid,integer,text) TO authenticated, service_role;
