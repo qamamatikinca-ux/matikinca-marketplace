@@ -405,7 +405,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
   const softPill = darkMode ? "bg-white/10 text-white" : "bg-[#eef2f8] text-[#263246]";
 
   return (
-    <section id="vehicle-marketplace" className={`scroll-mt-24 border-t px-4 py-10 md:px-6 md:py-14 ${darkMode ? "border-white/10 bg-[#050505]" : "border-black/10 bg-[#f8f8f7]"}`}>
+    <section id="vehicle-marketplace" className={`ll-vehicle-marketplace scroll-mt-24 border-t px-4 py-6 md:px-6 md:py-10 ${darkMode ? "border-white/10 bg-[#050505]" : "border-black/10 bg-[#f8f8f7]"}`}>
       <span id="vehicle-marketplace-vehicles" className="block scroll-mt-24" aria-hidden="true" />
       <span id="vehicle-marketplace-units" className="block scroll-mt-24" aria-hidden="true" />
       <div className="mx-auto max-w-5xl">
@@ -421,7 +421,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
               {promoted.map((row) => (
                 <article key={row.id} className="relative"><ListingHeart id={String(row.id)} ownerId={row.user_id}/><Link href={`/vehicles/${row.id}`} onClick={() => markSeen(String(row.id))}
                   className={`group overflow-hidden rounded-2xl border ${darkMode ? "border-white/12 bg-[#101010]" : "border-black/10 bg-white"}`}>
-                  <div className="relative aspect-[16/9] overflow-hidden bg-black">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-black md:aspect-[16/10]">
                     {row.photos?.[0]
                       ? <LoadLinkImage src={row.photos[0]} alt={row.title || "Seller vehicle photograph"}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]" />
@@ -439,20 +439,13 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
             </div>
           </section>
         ) : null}
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2 className="text-4xl font-black tracking-[-.05em] md:text-5xl">{"Vehicles"}, trucks and mobile units available</h2>
-            <p className={`mt-3 max-w-2xl text-sm font-semibold leading-6 ${muted}`}>Approved commercial stock, presented with the same clear marketplace pattern as LoadLink jobs.</p>
-          </div>
+        <h2 className="ll-vehicle-heading text-3xl font-black tracking-[-.04em] md:text-4xl">Vehicles &amp; equipment</h2>
 
-        </div>
-
-        <div className="mt-4 max-w-3xl">
+        <div className="ll-vehicle-search mt-3 max-w-3xl">
           <MarketplaceSearchInput value={keyword} onChange={setKeyword} onSubmit={()=>document.getElementById("loadlink-vehicle-results")?.scrollIntoView({behavior:"smooth",block:"start"})}
             scope="asset" darkMode={darkMode} placeholder="Make, model, equipment or price..." ariaLabel="Search vehicles"
             location={placeQuery} inventory={vehicleInventory} onOpenResult={href=>{window.location.href=href;}} />
         </div>
-        <NearbyLocationControl darkMode={darkMode} className="mt-3 max-w-3xl" />
         {makeModelVisible ? (
           <section data-loadlink-vehicle-make-search="category-only"
             className={"loadlink-glass mt-6 rounded-[24px] border p-4 shadow-[0_20px_60px_rgba(0,0,0,.12)] backdrop-blur-xl md:p-5 " +
@@ -487,7 +480,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
           </section>
         ) : null}
 
-        <div data-loadlink-swipe-dots="true" className="loadlink-equipment-category-rail mt-6 flex max-w-full gap-2 overflow-x-auto snap-x pb-1" aria-label="Equipment categories">
+        <div data-loadlink-swipe-dots="true" className="loadlink-equipment-category-rail ll-vehicle-category-rail mt-3 flex max-w-full gap-2 overflow-x-auto snap-x pb-1" aria-label="Equipment categories">
           {([["all", "All equipment"], ["trucks", "Trucks"], ["vehicles", "Vehicles"], ["trailers_units", "Trailers & units"]] as Array<[ViewMode, string]>).map(([value, label]) => (
             <button key={value} type="button" onClick={() => onModeChange(value)} aria-pressed={mode===value} className={`snap-start shrink-0 rounded-full border px-4 py-2.5 text-xs font-black transition ${mode === value ? "border-[#f6b800] bg-[#f6b800] text-black" : surface}`}>{label}</button>
           ))}
@@ -512,19 +505,19 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
         ) : null}
 
         <div id="loadlink-vehicle-results" className="scroll-mt-28" />
-        <div className="ll-marketplace-toolbar mt-4"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortMode);}}}
+        <div className="ll-marketplace-toolbar ll-vehicle-toolbar mt-3"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortMode);}}}
  options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}
  equipment={{value:mode,onChange:value=>onModeChange(value as ViewMode),options:[{value:"all",label:"All equipment"},{value:"trucks",label:"Trucks"},{value:"vehicles",label:"Vehicles"},{value:"trailers_units",label:"Trailers, mobile units & equipment"}]}}
  filter={{value:intent,onChange:value=>setIntent(value as Intent),resultCount:visible.length,options:[{value:"all",label:"All listings"},{value:"sale",label:"For sale",description:"Available to buy"},{value:"rental",label:"For rent",description:"Available to hire or rent"}]}}
  /></div>
-        {!loading && visible.length ? <div className={`mt-5 text-xs font-bold ${muted}`}>{visible.length} approved listing{visible.length === 1 ? "" : "s"}</div> : null}
+        <div className="ll-vehicle-results-meta"><p className={`m-0 text-xs font-semibold ${muted}`} aria-live="polite">{loading?"Loading listings…":`${visible.length} approved listing${visible.length === 1 ? "" : "s"}`}</p><NearbyLocationControl darkMode={darkMode} className="ll-vehicle-nearby" /></div>
 
         {loadError && !loading ? <p role="alert" className="mt-5 text-sm">{loadError} <button type="button" onClick={() => window.location.reload()} className="ml-2 font-semibold underline underline-offset-4">Retry</button></p> : null}
         {loading ? (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">{[0, 1, 2, 3].map((item) => <div key={item} className={`h-72 animate-pulse rounded-[24px] border ${surface}`} />)}</div>
+          <div className="ll-vehicle-card-grid mt-3 grid gap-4 sm:grid-cols-2">{[0, 1, 2, 3].map((item) => <div key={item} className={`h-72 animate-pulse rounded-[24px] border ${surface}`} />)}</div>
         ) : visible.length ? (
           <>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="ll-vehicle-card-grid mt-3 grid gap-4 sm:grid-cols-2">
               {paginatedVisible.map((row) => {
                 const type = readMeta(row.description, "Vehicle subtype") || readMeta(row.description, "Listing type") || row.vehicle_group || "Commercial vehicle";
                 const offer = readMeta(row.description, "Offer") || "Available";
@@ -544,7 +537,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                   >
                     <ListingHeart id={String(row.id)} ownerId={row.user_id}/>
                     <Link href={href} onClick={() => markSeen(String(row.id))} className="group relative block w-full overflow-hidden bg-black text-left">
-                      <div className="aspect-[16/11] w-full overflow-hidden sm:aspect-[16/10]">
+                      <div className="ll-post-media aspect-[4/3] w-full overflow-hidden md:aspect-[16/10]">
                         {row.photos?.[0]
                           ? <LoadLinkImage src={row.photos[0]} alt={row.title || "Seller vehicle photograph"} className="h-full w-full object-cover transition duration-500 md:group-hover:scale-[1.02]" />
                           : <div className="flex h-full w-full items-center justify-center bg-[#252725] px-4 text-center text-sm font-semibold text-white/80">Seller photo not provided</div>}

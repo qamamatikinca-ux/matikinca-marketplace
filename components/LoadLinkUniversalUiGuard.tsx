@@ -188,20 +188,6 @@ function polishSliders(root: ParentNode) {
   return changed;
 }
 
-function ensureSinglePageNavigation(pathname: string) {
-  if (pathname !== "/jobs") return;
-  const section = document.getElementById("matching-jobs");
-  if (!section || section.querySelector('[data-loadlink-pagination="true"]') || section.querySelector('[data-loadlink-single-page="true"]')) return;
-  const cards = section.querySelectorAll('article[id^="job-"]');
-  if (!cards.length) return;
-  const nav = document.createElement("nav");
-  nav.dataset.loadlinkSinglePage = "true";
-  nav.setAttribute("aria-label", "Listing pages");
-  nav.className = "mt-7 flex flex-col items-center gap-2";
-  nav.innerHTML = '<div class="flex items-center rounded-2xl border border-current/10 bg-current/[.025] p-2"><span class="flex h-10 min-w-10 items-center justify-center rounded-xl border border-[#f6b800] bg-[#f6b800] px-3 text-xs font-black text-black">1</span></div><p class="text-[10px] font-bold opacity-35">Page 1 of 1</p>';
-  section.appendChild(nav);
-}
-
 export default function LoadLinkUniversalUiGuard() {
   const pathname = usePathname();
 
@@ -230,7 +216,6 @@ export default function LoadLinkUniversalUiGuard() {
       repairAccountClosureAction(root, pathname);
       repairInvalidPhoneLinks(root);
       const sliderChanged = polishSliders(root);
-      ensureSinglePageNavigation(pathname);
       if (sliderChanged) window.dispatchEvent(new Event("loadlink:content-updated"));
     };
 

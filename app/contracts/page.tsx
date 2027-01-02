@@ -268,7 +268,7 @@ export default function ContractsPage() {
           <section className={`rounded-[22px] border p-8 text-center ${surface}`}><h2 className="text-xl font-black">No matching contracts</h2><p className={`mt-2 text-sm font-semibold ${muted}`}>Try a broader scope, vehicle category or location. Ordinary jobs remain in the Jobs marketplace.</p>{hasFilters ? <button type="button" onClick={clearFilters} className="mt-5 rounded-xl bg-[#f6b800] px-5 py-3 text-xs font-black text-black">Clear filters</button> : null}</section>
         )}
 
-        {group!=="Professional Driver" && !loading && !error && filtered.length>0 ? <LoadLinkPagination current={page} total={totalPages} onChange={(next)=>{setPage(next);requestAnimationFrame(()=>document.getElementById("matching-contracts")?.scrollIntoView({behavior:"smooth",block:"start"}));}} darkMode={darkMode} label="Contract pages" /> : null}
+        {group!=="Professional Driver" && !loading && !error && totalPages>1 ? <LoadLinkPagination current={page} total={totalPages} onChange={(next)=>{setPage(next);requestAnimationFrame(()=>document.getElementById("matching-contracts")?.scrollIntoView({behavior:"smooth",block:"start"}));}} darkMode={darkMode} label="Contract pages" /> : null}
       </section>
     </main>
   );

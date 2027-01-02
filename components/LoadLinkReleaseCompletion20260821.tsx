@@ -498,6 +498,17 @@ export default function LoadLinkReleaseCompletion20260821() {
         const ratingLabel = reviewTarget.count && reviewTarget.average !== null
           ? `${reviewTarget.average.toFixed(1)} · ${reviewTarget.count} review${reviewTarget.count === 1 ? "" : "s"}`
           : "No account reviews yet";
+        if(binding.kind==="listing"&&!binding.compact) return createPortal(
+          <div className="ll-account-footer is-listing-summary" onClick={(event)=>event.stopPropagation()}>
+            <div className="ll-account-footer-main">
+              <div className="ll-account-footer-avatar" aria-hidden="true">{reviewTarget.photo?<LoadLinkImage src={reviewTarget.photo} alt=""/>:<span>{initials(reviewTarget.name)}</span>}</div>
+              <div className="ll-account-footer-copy">
+                <strong>{reviewTarget.name}</strong>
+                <small>{reviewTarget.count?ratingLabel:"No reviews yet"}</small>
+              </div>
+            </div>
+            {(reviewTarget.userId||reviewTarget.dealershipId)?<button type="button" className="ll-listing-review-link" onClick={event=>{event.preventDefault();event.stopPropagation();openReview(reviewTarget,"view");}}>{ownTarget(reviewTarget)?"My reviews":"Reviews"}<LoadLinkIcon name="chevronRight" size={16} /></button>:null}
+          </div>,binding.host,`${binding.kind}-${binding.id}-full`);
         return createPortal(
           <div className={`ll-account-footer ${binding.compact ? "is-compact" : ""}`} onClick={(event) => event.stopPropagation()}>
             <div className="ll-account-footer-main">

@@ -31,12 +31,12 @@ html body .ll-filter-dialog>footer .ll-filter-apply{background:#efb735!important
 @media(max-width:380px){html body .ll-unified-sort>span{display:none!important}html body .ll-unified-sort select{max-width:140px!important}}
 /* Listing rhythm: keep LoadLink photographs, colours, cards and actions; remove excessive padding. */
 html body [data-loadlink-post-card]:is([data-loadlink-post-card=job],[data-loadlink-post-card=contract],[data-loadlink-post-card=vehicle]){min-width:0!important;overflow:hidden!important;border-radius:20px!important}
-html body [data-loadlink-post-card] .ll-post-media{aspect-ratio:16/11!important}
-html body [data-loadlink-post-card] .ll-post-content{padding:16px!important;min-width:0}
-html body [data-loadlink-post-card] .ll-post-rate{font-size:25px!important;line-height:1.15!important;letter-spacing:-.035em!important;margin:0 0 10px!important;font-weight:750!important}
+html body [data-loadlink-post-card] .ll-post-media{width:100%!important;aspect-ratio:4/3!important;height:auto!important;max-height:none!important}
+html body [data-loadlink-post-card] .ll-post-content{padding:18px!important;min-width:0}
+html body [data-loadlink-post-card] .ll-post-rate{font-size:28px!important;line-height:1.15!important;letter-spacing:-.035em!important;margin:0 0 10px!important;font-weight:750!important}
 html body [data-loadlink-post-card] .ll-post-tags{display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important;margin:0 0 12px!important}
 html body [data-loadlink-post-card] .ll-post-tags>span{max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.25!important;letter-spacing:.03em!important;font-size:10px!important;font-weight:700!important;padding:5px 9px!important}
-html body [data-loadlink-post-card] .ll-post-title{font-size:21px!important;line-height:1.25!important;font-weight:750!important;letter-spacing:-.025em!important;overflow-wrap:anywhere;margin:0 0 8px!important}
+html body [data-loadlink-post-card] .ll-post-title{font-size:23px!important;line-height:1.25!important;font-weight:750!important;letter-spacing:-.025em!important;overflow-wrap:anywhere;margin:0 0 8px!important}
 html body [data-loadlink-post-card] .ll-post-meta,html body [data-loadlink-post-card] .ll-post-author{font-size:13px!important;line-height:1.4!important;overflow-wrap:anywhere!important;margin:5px 0!important}
 html body [data-loadlink-post-card] .ll-post-author{font-weight:400!important}
 html body [data-loadlink-post-card] .ll-post-details{margin-top:14px!important;border-radius:11px!important}
@@ -54,3 +54,31 @@ html body [data-loadlink-post-card=owned] .ll-owned-post-copy{padding:12px!impor
 html body [data-loadlink-post-card=owned] .ll-owned-post-copy h2{font-size:16px!important;line-height:1.3!important;letter-spacing:-.015em!important}
 html body [data-loadlink-post-card=owned] .ll-owned-post-actions{gap:6px!important;min-width:0}
 @media(min-width:750px){html body [data-loadlink-post-card] .ll-post-content{padding:20px!important}html body [data-loadlink-post-card=owned] .ll-owned-post-grid{grid-template-columns:150px minmax(0,1fr)!important}html body [data-loadlink-post-card=owned] .ll-owned-post-thumb{height:136px!important}}
+
+/* A photo-led layout, not a condensed card: keep the original 4:3 cover on phones. */
+html body [data-loadlink-post-card] .ll-post-media img{height:100%!important;width:100%!important;max-height:none!important;object-fit:cover!important;display:block}
+@media(min-width:750px){html body [data-loadlink-post-card] .ll-post-media{aspect-ratio:16/10!important}}
+/* Vehicle browsing: a quiet compact heading, category rail, sort/filter, result row. */
+html body #vehicle-marketplace.ll-vehicle-marketplace{padding-top:20px!important;padding-bottom:24px!important}
+html body #vehicle-marketplace .ll-vehicle-heading{font-size:clamp(24px,6vw,34px)!important;font-weight:750!important;line-height:1.14!important;letter-spacing:-.035em!important;margin:0!important}
+html body #vehicle-marketplace .ll-vehicle-search{margin-top:13px!important}
+html body #vehicle-marketplace .ll-vehicle-category-rail{margin-top:12px!important;margin-bottom:0!important;padding-bottom:0!important;gap:7px!important}
+html body #vehicle-marketplace .ll-vehicle-category-rail>button{min-height:42px!important;height:auto!important;font-size:13px!important;line-height:1.25!important;padding:10px 14px!important}
+html body #vehicle-marketplace .ll-vehicle-toolbar{margin-top:10px!important}
+html body #vehicle-marketplace .ll-vehicle-results-meta{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:5px 0 0!important;min-width:0}
+html body #vehicle-marketplace .ll-vehicle-results-meta>p{font-size:12px!important;line-height:1.3!important;font-weight:550!important}
+html body #vehicle-marketplace .ll-vehicle-nearby{margin:0!important;min-width:0;max-width:65%;flex:0 1 auto}
+html body #vehicle-marketplace .ll-vehicle-nearby .ll-nearby-bar{min-height:40px!important}
+html body #vehicle-marketplace .ll-vehicle-nearby .ll-nearby-pill{min-height:44px!important;padding:4px 0 4px 6px!important;font-size:12px!important;line-height:1.25!important}
+html body #vehicle-marketplace .ll-vehicle-nearby.ll-nearby-active-link{font-size:12px!important;min-height:44px!important;display:flex!important;align-items:center}
+html body #vehicle-marketplace .ll-vehicle-nearby.ll-nearby-active-link span{white-space:normal!important;overflow-wrap:anywhere}
+html body #vehicle-marketplace .ll-vehicle-card-grid{margin-top:5px!important}
+@media(min-width:750px){html body #vehicle-marketplace.ll-vehicle-marketplace{padding-top:30px!important;padding-bottom:36px!important}}
+/* Remove tall duplicated identity panels from cards; the review action remains available. */
+html body .ll-account-footer.is-listing-summary{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;gap:10px!important;min-height:0!important;background:transparent!important;box-shadow:none!important;border:0!important;border-top:1px solid #8883!important;border-radius:0!important;padding:11px 0 0!important;margin:0 18px 16px!important;color:inherit!important}
+html body .ll-account-footer.is-listing-summary .ll-account-footer-main{flex:1;gap:8px!important;min-width:0}
+html body .ll-account-footer.is-listing-summary .ll-account-footer-avatar{width:34px!important;height:34px!important;min-width:34px!important;flex:0 0 34px!important;font-size:12px!important}
+html body .ll-account-footer.is-listing-summary .ll-account-footer-copy{gap:2px!important;min-width:0}
+html body .ll-account-footer.is-listing-summary .ll-account-footer-copy strong{font-size:13px!important;line-height:1.25!important}
+html body .ll-account-footer.is-listing-summary .ll-account-footer-copy small{font-size:11px!important;line-height:1.2!important;font-weight:500!important}
+html body .ll-account-footer.is-listing-summary .ll-listing-review-link{display:inline-flex!important;flex:none;align-items:center;justify-content:center;gap:3px;font-size:12px!important;line-height:1.2!important;min-height:44px!important;max-width:none!important;width:auto!important;border:0!important;padding:5px 0 5px 5px!important;background:transparent!important;color:inherit!important;box-shadow:none!important;font-weight:650!important;text-transform:none!important;letter-spacing:0!important}

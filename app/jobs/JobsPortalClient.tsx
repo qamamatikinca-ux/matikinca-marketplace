@@ -701,7 +701,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
 
       {!driverCategory && portalRailJobs.length ? <FeaturedJobsRail jobs={portalRailJobs} darkMode={darkMode} onOpen={openGallery} /> : null}
 
-      <section id="matching-jobs" className="mx-auto max-w-5xl px-5 pb-12 pt-4">
+      <section id="matching-jobs" className="mx-auto max-w-5xl px-5 pb-6 pt-4">
         <div className="mb-6 grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
           <div>
             <h2 className="text-4xl font-black tracking-[-0.05em]">{hasSearched ? `Matching ${portalCopy.results.toLowerCase()}` : portalCopy.results}</h2>
@@ -740,7 +740,7 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
           )}
         </div>
 
-        {!driverCategory && !loadingJobs && matchingJobs.length > 0 ? (
+        {!driverCategory && !loadingJobs && totalPages > 1 ? (
           <LoadLinkPagination current={currentPage} total={totalPages} onChange={changePage} darkMode={darkMode} label="Listing pages" />
         ) : null}
       </section>

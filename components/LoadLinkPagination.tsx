@@ -23,6 +23,7 @@ export default function LoadLinkPagination({
   label?: string;
 }) {
   const safeTotal = Math.max(1, total);
+  if (safeTotal <= 1) return null;
   const safeCurrent = Math.min(safeTotal, Math.max(1, current));
   const items = loadLinkPageItems(safeCurrent, safeTotal);
   const idle = darkMode ? "border-white/15 bg-[#111] text-white" : "border-black/12 bg-white text-black";
