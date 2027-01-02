@@ -2,8 +2,10 @@ export type NewsItem = {title:string;url:string;source:string;publishedAt:string
 export const newsFeeds = [
   {url:"https://www.freightnews.co.za/rss",source:"Freight News",hosts:["www.freightnews.co.za","freightnews.co.za"]},
   {url:"https://satrucker.co.za/feed/",source:"SA Trucker",hosts:["satrucker.co.za","www.satrucker.co.za"]},
+  {url:"https://fleetwatch.co.za/feed/",source:"FleetWatch",hosts:["fleetwatch.co.za","www.fleetwatch.co.za"]},
+  {url:"https://www.africaports.co.za/feed/",source:"Africa Ports & Ships",hosts:["africaports.co.za","www.africaports.co.za"]},
 ];
-export const newsImageHosts = new Set(["www.freightnews.co.za","freightnews.co.za","satrucker.co.za","www.satrucker.co.za","i0.wp.com","i1.wp.com","i2.wp.com"]);
+export const newsImageHosts = new Set(["www.freightnews.co.za","freightnews.co.za","satrucker.co.za","www.satrucker.co.za","i0.wp.com","i1.wp.com","i2.wp.com",...newsFeeds.flatMap(feed=>feed.hosts)]);
 export function allowedNewsImage(value:string) {try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&(!u.port||u.port==="443")&&newsImageHosts.has(u.hostname.toLowerCase());}catch{return false;}}
 export function decodeNews(value:string) {
   return value.replace(/<!\[CDATA\[|\]\]>/g,"").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&apos;|&#39;/gi,"'").replace(/&amp;/gi,"&").replace(/&#(x[0-9a-f]+|[0-9]+);/gi,(_,n)=>{const code=n[0].toLowerCase()==="x"?parseInt(n.slice(1),16):Number(n);return code>0&&code<=0x10ffff?String.fromCodePoint(code):"";});
@@ -23,7 +25,7 @@ export function isLogisticsNewsItem(item: { title?: unknown; url?: unknown; summ
   return /\b(?:trucks?|trucking|truckers?|lorr(?:y|ies)|haulage|hauliers?|freight|logistics|cargo|supply chains?|warehous(?:e|es|ing)|fleet(?:s| management)?|commercial vehicles?|heavy vehicles?|semi trailers?|truck trailers?|container(?:s| terminal)?|ports? (?:operations?|congestion|delays?|terminals?|(?:and |& )?rail)|vessel rotation)\b/.test(text);
 }
 export function freshLogisticsNews(items: NewsItem[], now = Date.now(), maxAgeDays = 3) {
-  return items.filter(item => isLogisticsNewsItem(item) && Number.isFinite(Date.parse(item.publishedAt)) && Date.parse(item.publishedAt) <= now + 86400000 && Date.parse(item.publishedAt) > now - maxAgeDays * 86400000 && allowedNewsImage(item.image));
+  return items.filter(item => isLogisticsNewsItem(item) && Number.isFinite(Date.parse(item.publishedAt)) && Date.parse(item.publishedAt) <= now + 86400000 && Date.parse(item.publishedAt) > now - maxAgeDays * 86400000 && (!item.image || allowedNewsImage(item.image)));
 }
 export function articleImage(html:string,base:string){
   for(const meta of html.match(/<meta\b[^>]*>/gi)||[]){const attrs=Object.fromEntries([...meta.matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g)].map(m=>[m[1].toLowerCase(),decodeNews(m[3])]));if(["og:image","twitter:image"].includes(attrs.property||attrs.name)){try{const image=new URL(attrs.content,base).href;if(allowedNewsImage(image))return image;}catch{}}}
@@ -36,7 +38,7 @@ export function parseNewsFeed(xml:string,feed:typeof newsFeeds[number],now=Date.
     try{const url=new URL(clean(tag(block,"link")));const title=clean(tag(block,"title"));const date=Date.parse(clean(tag(block,"pubDate")));if(!title||url.protocol!=="https:"||!feed.hosts.includes(url.hostname)||!Number.isFinite(date)||date>now+86400000||date<now-45*86400000)return [];
       const description = clean(tag(block,"description"));
       const context = clean(tag(block,"content:encoded")) + " " + [...block.matchAll(/<category\b[^>]*>([\s\S]*?)<\/category>/gi)].map(match => clean(match[1])).join(" ");
-      const item = {title:title.slice(0,240),url:url.href,source:feed.source,publishedAt:new Date(date).toISOString(),image:articleImage(decodeNews(block),url.href),imageCredit:feed.source,summary:description.slice(0,400)};
+      const item = {title:title.slice(0,240),url:url.href,source:feed.source,publishedAt:new Date(date).toISOString(),image:articleImage(decodeNews(block),url.href),imageCredit:feed.source,summary:""};
       return isLogisticsNewsItem(item, description + " " + context) ? [item] : [];
     }catch{return [];}
   });

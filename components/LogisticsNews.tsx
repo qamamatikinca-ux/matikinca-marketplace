@@ -53,7 +53,7 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/logistics-news?edition=trucks-logistics-v5");
+      const response = await fetch("/api/logistics-news?edition=trucks-logistics-v6");
       if (!response.ok) throw new Error("News request failed");
       const data = await response.json();
       if (alive.current && Array.isArray(data.items)) {
@@ -94,7 +94,7 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
             <h2 className="text-4xl font-black">Truck &amp; logistics news</h2>
             <p className="mt-2 text-sm opacity-55">Trucking, freight and logistics industry updates.</p>
           </div>
-          <span className="hidden text-xs font-bold opacity-45 md:block">Publisher headlines · checked daily</span>
+          <span className="hidden text-xs font-bold opacity-45 md:block">Publisher headlines · checked hourly</span>
         </div>
 
         <div ref={railRef} data-loadlink-no-swipe-dots="true" onScroll={updateActiveArticle} className="no-scrollbar mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">
@@ -112,7 +112,7 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
                 >
                   <div className="relative h-44 bg-black/5">
                     <LoadLinkImage
-                      src={item.image}
+                      src={item.image || "/images/news/logistics-fallback.jpg"}
                       alt=""
                       loading="lazy"
                       onError={(event) => {
@@ -122,12 +122,12 @@ export default function LogisticsNews({ darkMode }: { darkMode: boolean }) {
                           event.currentTarget.src = proxiedImage(item.image);
                           return;
                         }
-                        event.currentTarget.style.visibility = "hidden";
+                        if(event.currentTarget.dataset.newsFallbackTried!=="true"){event.currentTarget.dataset.newsFallbackTried="true";event.currentTarget.src="/images/news/logistics-fallback.jpg";const credit=event.currentTarget.parentElement?.querySelector("[data-news-credit]");if(credit)credit.textContent="Illustrative image";}else event.currentTarget.style.visibility="hidden";
                       }}
                       className="h-full w-full object-cover"
                     />
-                    <span className="absolute bottom-2 right-2 max-w-[85%] bg-black/75 px-2 py-1 text-right text-[9px] font-bold text-white">
-                      {item.imageCredit || `Image · ${item.source}`}
+                    <span data-news-credit className="absolute bottom-2 right-2 max-w-[85%] bg-black/75 px-2 py-1 text-right text-[9px] font-bold text-white">
+                      {item.image ? (item.imageCredit || `Image · ${item.source}`) : "Illustrative image"}
                     </span>
                   </div>
                   <div className="p-5">

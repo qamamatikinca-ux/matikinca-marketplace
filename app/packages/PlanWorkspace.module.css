@@ -198,3 +198,5 @@
   .summaryActions .primary, .summaryActions .secondary { min-height: 43px !important; }
   .sectionGrid { gap: 12px; margin-top: 12px; }
 }
+
+:global(.ll-billing-records){display:grid;gap:10px;margin-top:14px}:global(.ll-billing-record){padding:15px!important;border:1px solid #8884!important;border-radius:12px!important;display:grid!important;gap:12px!important;box-shadow:none!important;min-width:0}:global(.ll-billing-record-top){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px}:global(.ll-billing-record-top>div){min-width:0;overflow-wrap:anywhere}:global(.ll-billing-amount){display:grid;justify-items:end;gap:6px;text-align:right}:global(.ll-billing-state){background:#eab73520;color:inherit;border:1px solid #d5a43b55;border-radius:999px;padding:4px 8px;font-size:11px;font-weight:650}:global(.ll-billing-state[data-paid=true]){background:#36824a15;border-color:#36824a55}:global(.ll-billing-record-top p){font-size:12px!important;line-height:1.45!important;margin:5px 0 0!important}:global(.ll-billing-record-top strong){font-size:14px!important;line-height:1.35!important}:global(.ll-billing-record>div:last-child){margin:0!important}

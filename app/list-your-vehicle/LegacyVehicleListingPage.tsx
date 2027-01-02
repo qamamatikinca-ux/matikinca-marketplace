@@ -158,7 +158,7 @@ function unitSpecSchema(category: VehicleCategory | null, subtype: string): Arra
   const clean = subtype.toLowerCase();
   if (category === "bakkie_van") return [["Engine / power", "Engine size, output or power rating"], ["Cab / seating", "Single cab, double cab or passenger seats"], ["Cargo dimensions", "Load bin, panel dimensions or cargo volume"], ["Features", "Canopy, towbar, refrigeration or safety equipment"]];
   if (category === "truck") return [["Engine / power", "Engine displacement, output or power rating"], ["Cab configuration", "Sleeper cab, day cab, crew cab"], ["Braking / retarder", "Retarder, engine brake, EBS or ABS"], ["Suspension", "Air, steel or mixed suspension"]];
-  if (category === "trailer") return [["Braking system", "EBS, ABS, drum or disc"], ["Suspension", "Air or mechanical suspension"], ["Body / deck dimensions", "Length, width and usable body/deck size"], ["Loading configuration", "Rear doors, side access, ramps, tipper setup, etc."]];
+  if (category === "trailer") return [["Braking system", "EBS, ABS, drum/disc, handbrake"], ["Suspension and axles", "Air/steel, axle count and tyre sizes"], ["Body / deck dimensions", "Length × width × height (m), volume for tankers"], ["Loading and coupling", "Kingpin/drawbar, side or rear loading, ramps, tipper hydraulics"]];
   if (clean.includes("fridge") || clean.includes("cold room") || clean.includes("refrigerated")) return [["Temperature range", "Operating temperature range"], ["Refrigeration system", "Unit brand/model and cooling setup"], ["Power supply", "Mains, generator, solar or hybrid"], ["Internal capacity", "Usable refrigerated space / volume"]];
   if (clean.includes("kitchen") || clean.includes("food truck")) return [["Power supply", "Electrical, generator or gas setup"], ["Water system", "Fresh/grey water capacity and pumps"], ["Included kitchen equipment", "Cooking, refrigeration and prep equipment"], ["Extraction / ventilation", "Extraction hood and ventilation setup"]];
   return [["Power supply", "Electrical, generator, solar or other"], ["Internal dimensions", "Usable internal dimensions"], ["Fit-out / equipment", "Installed fixtures and equipment"], ["Operating capability", "What this unit is ready to do"]];
@@ -431,7 +431,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
     const timer=window.setTimeout(async ()=>{
       try{
         const params=new URLSearchParams({make:brand.trim(),model:modelName.trim(),year:String(year),kind:"truck",v:"3"});
-        const response=await fetch(`/api/light-commercial-reference?${params}`,{signal:controller.signal});
+        const response=await fetch(`/api/light-commercial-reference?${params}`,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])});
         if(!response.ok)throw new Error("Unable to load model references");
         const data=await response.json() as {photos?:LightCommercialPhoto[]};
         if(controller.signal.aborted)return;
@@ -868,7 +868,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
           transmission, fuel_type: fuelType, axle_configuration: axleConfiguration,
           registration_number: registrationNumber.trim().toUpperCase(), vin: normalizeVehicleIdentity(vin), engine_number: engineNumber.trim().toUpperCase(),
           odometer_km: Number(odometerKm), gvm_kg: gvmKg ? Number(gvmKg) : null, payload_kg: payloadKg ? Number(payloadKg) : null,
-          reference_image_url: referenceImage?.imageUrl || null, reference_image_source: referenceImage?.sourceUrl || null,
+          reference_image_url: curatedModelPhoto?.src || referenceImage?.imageUrl || (vehicleCategory==="truck"?truckYearPhotos[0]?.url:lightCommercialPhotos[0]?.url) || null, reference_image_source: referenceImage?.sourceUrl || null,
           factory_transmissions: selectedModel?.transmissions || [], specification_status: transmissionCheck?.requiresModificationProof ? "modified_pending_review" : "catalogue_match",
         }, { onConflict: "listing_id" });
         if (detailsResult.error) throw detailsResult.error;
@@ -1077,7 +1077,8 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
 
               {vehicleCategory==="bakkie_van" ? <Field label="Cab / van body type"><select value={bodyType} onChange={event=>{setBodyType(event.target.value);setModelConfirmed(false);}} required className={inputClass}><option value="">Choose the actual body type</option>{bakkieVanTypes.map(item=><option key={item}>{item}</option>)}</select></Field> : null}
             </div>
-            {curatedModelPhoto && !modelConfirmed && (vehicleCategory === "truck" || vehicleCategory === "bakkie_van") ? (
+            {vehicleCategory && vehicleCategory!=="mobile_unit" && !curatedModelPhoto && !referenceImage?.imageUrl && !(vehicleCategory==="truck"?truckYearPhotos.length:lightCommercialPhotos.length) ? <figure className="mx-5 mb-4 overflow-hidden rounded-xl border border-current/15 md:mx-7"><img src={vehicleCategory==="truck"?"/images/vehicle-types/truck.webp":vehicleCategory==="trailer"?"/images/vehicle-types/trailer.webp":"/images/vehicle-types/bakkie-van.webp"} alt={`${categoryLabel(vehicleCategory)} type example`} className="w-full max-h-56 object-cover"/><figcaption className="p-3 text-xs leading-5"><strong className="block text-sm">{brand&&modelName?`${brand} ${modelName} · reference pending`:`${categoryLabel(vehicleCategory)} reference`}</strong>Vehicle type example only — not a verified image of this make or model. Upload photos of your actual vehicle.</figcaption></figure>:null}
+            {curatedModelPhoto && (vehicleCategory === "truck" || vehicleCategory === "bakkie_van") ? (
               <div className="border-t border-current/10 px-5 py-4 md:px-7">
                 <ModelFamilyPhotoCard kind={vehicleCategory === "truck" ? "truck" : "bakkie"}
                   make={brand} model={modelName} year={year} darkMode={darkMode} compact />
@@ -1140,7 +1141,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
  onChange={event=>setFuelType(event.target.value||"Other (specify)")}
  placeholder="Enter exact fuel / power type" maxLength={60} aria-label="Other fuel or power type" className={inputClass} required/>:null}
  </div>}</Field>
-                <Field label="Mileage / usage"><input type="number" min="0" max="99999999" step="1" value={odometerKm} onChange={(event) => setOdometerKm(event.target.value)} placeholder="Kilometres or usage reading" className={inputClass} required /></Field>
+                <Field label={vehicleCategory==="trailer"?"Mileage / usage (enter 0 if not recorded)":"Mileage / usage"}><input type="number" min="0" max="99999999" step="1" value={odometerKm} onChange={(event) => setOdometerKm(event.target.value)} placeholder="Kilometres or usage reading" className={inputClass} required /></Field>
                 <Field label="How is this unit available?"><select value={offerMode} onChange={(event) => setOfferMode(event.target.value as OfferMode)} className={inputClass}><option value="sale">For sale only</option><option value="rental">Rental only</option><option value="sale_or_rental">Sale or rental</option><option value="poa">POA — price on application</option></select></Field>
                 {offerMode !== "poa" ? <Field label={offerMode === "rental" ? "Rental rate" : "Sale price"}><input value={rate} onChange={(event) => setRate(event.target.value)} placeholder={offerMode === "rental" ? "Example: 25000" : "Example: 850000"} inputMode="decimal" className={inputClass} required /></Field> : <Field label="Price"><div className={`${inputClass} flex items-center`}>POA — interested users must contact the seller</div></Field>}
                 {offerMode === "rental" || offerMode === "sale_or_rental" ? <Field label="Rental period"><select value={rentalPeriod} onChange={(event) => setRentalPeriod(event.target.value as RentalPeriod)} className={inputClass}><option value="day">Per day</option><option value="week">Per week</option><option value="month">Per month</option></select></Field> : null}
@@ -1178,7 +1179,7 @@ export default function ListYourVehiclePage({ entryMode, initialPackage = "stand
  {vin&&validateVehicleVin(vin,year,vehicleCategory)?<p role="alert" className="mt-1 text-xs text-red-600">{validateVehicleVin(vin,year,vehicleCategory)}</p>:null}
 </Field>
                 
-<Field label="Engine / serial number">
+<Field label={vehicleCategory==="trailer"?"Chassis / trailer serial number (if applicable)":"Engine / serial number"}>
  <input value={engineNumber} maxLength={20} pattern="[A-Za-z0-9/\\-]{1,20}"
  autoCapitalize="characters" spellCheck={false}
  onChange={event=>{setEngineNumber(event.target.value.toUpperCase());event.target.setCustomValidity("");}}

@@ -491,9 +491,9 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
           </section>
         ) : null}
 
-        <div data-ll-vehicle-tabs className="mt-6 flex max-w-full flex-wrap gap-2 pb-1" aria-label="Equipment categories">
+        <div data-loadlink-swipe-dots="true" className="loadlink-equipment-category-rail mt-6 flex max-w-full gap-2 overflow-x-auto snap-x pb-1" aria-label="Equipment categories">
           {([["all", "All equipment"], ["trucks", "Trucks"], ["vehicles", "Vehicles"], ["trailers_units", "Trailers & units"]] as Array<[ViewMode, string]>).map(([value, label]) => (
-            <button key={value} type="button" onClick={() => onModeChange(value)} aria-pressed={mode===value} className={`shrink-0 rounded-full border px-4 py-2.5 text-xs font-black transition ${mode === value ? "border-[#f6b800] bg-[#f6b800] text-black" : surface}`}>{label}</button>
+            <button key={value} type="button" onClick={() => onModeChange(value)} aria-pressed={mode===value} className={`snap-start shrink-0 rounded-full border px-4 py-2.5 text-xs font-black transition ${mode === value ? "border-[#f6b800] bg-[#f6b800] text-black" : surface}`}>{label}</button>
           ))}
         </div>
 

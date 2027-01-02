@@ -46,3 +46,12 @@ html body .llSearchPage .llSearchResultCopy strong{font-size:15px!important;line
 html body .llSearchPage .llSearchResultCopy small{font-size:11px!important}
 html body .llSearchPage .llSearchResultCopy>span{font-size:12px!important}
 @media(max-width:600px){html body .llSearchPage .llSearchWidth{padding-inline:16px!important}html body .llSearchPage .llSearchHeader h1{font-size:25px!important}html body .llSearchPage .llSearchTabs>button[role=tab]{padding-inline:10px!important}}
+
+/* Marketplace refresh: scope grid is independent of legacy tab rails. */
+html body .llSearchPage .llSearchCategoryGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;margin:14px 0 6px!important;overflow:visible!important;width:100%!important}
+html body .llSearchPage .llSearchCategoryGrid>button{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;width:100%!important;max-width:none!important;min-height:40px!important;height:auto!important;padding:9px 5px!important;margin:0!important;border:1px solid var(--search-line)!important;border-radius:9px!important;background:var(--search-bg)!important;color:var(--search-text)!important;font-size:13px!important;font-weight:600!important;white-space:normal!important;line-height:1.2!important;text-transform:none!important;box-shadow:none!important;overflow-wrap:anywhere;text-align:center!important}
+html body .llSearchPage .llSearchCategoryGrid>button[aria-pressed=true]{background:#eeb939!important;border-color:#eeb939!important;color:#171717!important}
+html body .llSearchPage .llSearchRows{gap:10px!important;padding-top:12px}html body .llSearchPage .llSearchResult{border:1px solid var(--search-line)!important;border-radius:13px!important;padding:15px!important;align-items:center!important;background:var(--search-bg)!important}html body .llSearchPage .llSearchResultCopy small{color:#a87b22!important;font-weight:750!important;letter-spacing:.025em}html body .llSearchPage[data-theme=dark] .llSearchResultCopy small{color:#efb735!important}html body .llSearchPage .llSearchResultCopy strong{line-height:1.35!important}html body .llSearchPage .llSearchResultHead{border-bottom:0!important;padding-bottom:3px!important}
+@media(min-width:750px){html body .llSearchPage .llSearchCategoryGrid{grid-template-columns:repeat(8,minmax(0,1fr))!important}}
+
+.llSearchIcon{position:relative;overflow:hidden}.llSearchIcon img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}

@@ -46,7 +46,11 @@ function enhance(rail: EnhancedRail) {
   const paint = (active: number) => {
     buttons.forEach((button, index) => {
       const selected = index === active;
-      button.style.width = selected ? "34px" : "9px";
+      button.style.setProperty("width", selected ? "34px" : "9px", "important");
+      button.style.setProperty("min-width","0","important");
+      button.style.setProperty("height","9px","important");
+      button.style.setProperty("min-height","9px","important");
+      button.style.setProperty("padding","0","important");
       button.style.setProperty("background-color",selected?"#f6b800":document.documentElement.dataset.loadlinkTheme==="dark"?"#535353":"#a8a8a8","important");
       button.setAttribute("aria-current", selected ? "true" : "false");
     });
@@ -110,6 +114,7 @@ function enhance(rail: EnhancedRail) {
   rebuild();
   rail.insertAdjacentElement("afterend", dots);
   rail.setAttribute(READY_ATTRIBUTE, "true");
+  rail.classList.add("loadlink-dot-rail");
 
   const resizeObserver = new ResizeObserver(update);
   resizeObserver.observe(rail);
@@ -126,6 +131,7 @@ function enhance(rail: EnhancedRail) {
     rail.removeEventListener("scroll", update);
     dots.remove();
     rail.removeAttribute(READY_ATTRIBUTE);
+    rail.classList.remove("loadlink-dot-rail");
     delete rail.__loadlinkSwipeCleanup;
   };
 }
@@ -153,6 +159,8 @@ export default function SwipeDotsEnhancer() {
     scanRails();
     const frame = window.requestAnimationFrame(scanRails);
     const delayed = window.setTimeout(scanRails, 400);
+    const observer = new MutationObserver(records=>{if(records.some(r=>Array.from(r.addedNodes).some(n=>n instanceof HTMLElement&&!n.closest(".loadlink-swipe-dots"))))schedule(100);});
+    observer.observe(document.body,{childList:true,subtree:true});
 
     const onResize = () => schedule(80);
     const onContent = () => schedule(80);
@@ -161,6 +169,7 @@ export default function SwipeDotsEnhancer() {
     window.addEventListener("loadlink:content-updated", onContent);
 
     return () => {
+      observer.disconnect();
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       window.clearTimeout(delayed);

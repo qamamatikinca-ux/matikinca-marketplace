@@ -5,6 +5,7 @@ export type SearchScope = "all" | "job" | "contract" | "asset" | "driver" | "dea
 
 export type ListingSearchRow = {
   id: string;
+  photos?: string[] | null;
   title?: string | null;
   city?: string | null;
   vehicle_group?: string | null;
@@ -22,7 +23,7 @@ export type DriverVacancySearchRow={id:string;listing_term:string;title:string;c
 export function driverVacancyToSearchResult(v:DriverVacancySearchRow):SearchResult{const scope=v.listing_term==="contract"?"contract":"job";const aliases=v.licence_code==="EC"?"Code 14":v.licence_code==="C"||v.licence_code==="C1"?"Code 10":"";return {id:`driver-vacancy-${v.id}`,label:v.title,meta:[v.company_name,v.city,v.province,v.pay_terms].filter(Boolean).join(" · "),href:`/jobs/driver/${v.id}`,searchable:`driver vacancy ${v.title} ${v.company_name} ${v.city} ${v.province} ${v.employment_type} ${v.licence_code} ${aliases} ${v.requires_prdp?"PrDP":""} ${v.vehicle_type} ${v.description}`,scope,priority:125,location:[v.city,v.province].filter(Boolean).join(", ")};}
 export type DriverSearchRow = { id: string; full_name?: string | null; headline?: string | null; city?: string | null; province?: string | null; licence_code?: string | null; vehicle_types?: string[] | null; years_experience?: number | null; availability?: string | null };
 export type DealerSearchRow = { id: string; slug?: string | null; name?: string | null; short_bio?: string | null; business_description?: string | null; physical_location?: string | null; province?: string | null; verification_status?: string | null; is_public?: boolean | null };
-export type SearchResult = { id: string; label: string; meta: string; href: string; searchable: string; scope: SearchScope; priority: number; location?: string; price?:number; year?:number; mileage?:number };
+export type SearchResult = { id: string; label: string; meta: string; href: string; searchable: string; scope: SearchScope; priority: number; image?: string; location?: string; price?:number; year?:number; mileage?:number };
 
 export const searchScopes: { label: string; value: SearchScope }[] = [
   { label: "All", value: "all" }, { label: "Jobs", value: "job" }, { label: "Contracts", value: "contract" }, { label: "Vehicles", value: "asset" }, { label: "Drivers", value: "driver" }, { label: "Dealerships", value: "dealer" }, { label: "Services", value: "service" },
@@ -152,6 +153,7 @@ export function listingToSearchResult(item: ListingSearchRow): SearchResult {
       : `/listing/${encodeURIComponent(item.id)}`;
   return {
     id: `listing-${item.id}`,
+    image: item.photos?.[0] || undefined,
     label: title,
     meta: [scopeLabel(scope),city,item.brand,item.model,item.vehicle_year,typeof item.rate === "string" && !/^\s*[\d,.]+\s*$/.test(item.rate)?item.rate:null].filter(Boolean).join(" · "),
     price:item.price_amount??undefined,year:item.vehicle_year??undefined,mileage:item.odometer_km??undefined,

@@ -289,8 +289,8 @@ export default function MyPostsPage() {
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
               <h1 className="text-4xl font-black tracking-[-0.055em] md:text-5xl">My posts</h1>
-              <p className={`mt-2 max-w-xl text-sm leading-6 ${muted}`}>Manage the listings owned by this signed-in account, follow review status and keep live opportunities up to date.</p>
-              <Link className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold underline underline-offset-4" href="/services/manage">My service profile</Link>
+              <p className={`mt-2 max-w-xl text-sm leading-6 ${muted}`}>Track, edit and manage your jobs, contracts and vehicle listings.</p>
+
             </div>
             <div className="grid grid-cols-2 gap-2 sm:flex">
               <Link href="/jobs/list" className="flex h-11 items-center justify-center rounded-xl border border-[#f6b800] px-4 text-xs font-black text-[#b88900]">Post opportunity</Link>
@@ -309,7 +309,7 @@ export default function MyPostsPage() {
             <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <DashboardMetric label="Total" value={String(listings.length)} darkMode={darkMode} />
               <DashboardMetric label="Live" value={String(activeCount)} darkMode={darkMode} />
-              <DashboardMetric label="Needs attention" value={String(reviewCount)} darkMode={darkMode} />
+              <DashboardMetric label="In review / changes" value={String(reviewCount)} darkMode={darkMode} />
               <DashboardMetric label="Total views" value={String(totalViews)} darkMode={darkMode} />
             </div>
           )}
@@ -318,7 +318,7 @@ export default function MyPostsPage() {
 
       <section className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex flex-wrap gap-2 pb-1">
             <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>All</FilterButton>
             <FilterButton active={filter === "active"} onClick={() => setFilter("active")}>Live</FilterButton>
             <FilterButton active={filter === "review"} onClick={() => setFilter("review")}>Review</FilterButton>
