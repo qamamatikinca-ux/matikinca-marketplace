@@ -73,13 +73,13 @@ export default function LoadLinkDeleteConfirmationLayer() {
     return () => window.removeEventListener("keydown", listener);
   }, [pending]);
   if (!pending) return null;
-  if (pending.kind === "signout") return (
+  const isSignOut = pending.kind === "signout";
+  if (isSignOut) return (
     <div className="ll-signout-overlay" data-loadlink-confirmation-layer="true" role="dialog" aria-modal="true" aria-labelledby="ll-signout-title" onMouseDown={e=>{if(e.target===e.currentTarget)setPending(null);}}>
       <div className="ll-signout-card"><h2 id="ll-signout-title">Sign out of LoadLink?</h2><p>You can sign back in at any time.</p><div className="ll-signout-actions"><button type="button" onClick={()=>setPending(null)}>Cancel</button><button type="button" onClick={confirm}>Sign out</button></div></div>
     </div>
   );
 
-  const isSignOut = pending.kind === "signout";
   const isAccountDeletion = pending.kind === "accountDeletion";
   const destructive = !isSignOut;
   const subject = pending.label
