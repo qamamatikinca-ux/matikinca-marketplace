@@ -494,3 +494,42 @@
 .locationNotice{margin:0 0 12px;font-size:13px;color:var(--muted)}.locationNotice a{text-decoration:underline}
 @media(max-width:800px){.directorySearch .find{grid-template-columns:1fr 1fr}.directorySearch .find>[data-ll-query-field],.directorySearch .find>[data-ll-location-field]{min-width:0}.directorySearch .find .gold,.directorySearch .nearButton{width:100%}.serviceQuick>div{width:100%}.serviceQuick>div>a{flex:1}.roadsideLink{flex-basis:100%}}
 @media(max-width:560px){.hero .wrap{overflow:hidden}.hero .intro{padding:26px 0 24px}.hero .intro h1{font-size:clamp(1.85rem,7.7vw,2.4rem)!important}.hero .intro p{font-size:14px;max-width:60%;margin:12px 0 17px}.hero .intro .gold{min-height:44px;padding:10px 15px;border-radius:999px!important;position:relative;z-index:1}.hero .art{width:41%;height:114px;right:12px;bottom:34px;top:auto;position:absolute;object-fit:contain}.directorySearch{padding-top:18px}.directorySearch .find{gap:9px}.directorySearch .find>[data-ll-query-field],.directorySearch .find>[data-ll-location-field]{grid-column:1/-1}.directorySearch .category{min-height:63px;gap:9px;padding:11px 12px;font-size:14px;border-radius:13px}.directorySearch .categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.serviceQuick{margin:16px 0}.results{padding-top:4px}}
+
+/* A photographic hero consistent with Jobs, Contracts and Vehicles.
+   The content and its contrast remain independent of the page theme. */
+.serviceHero{position:relative;isolation:isolate;overflow:hidden;background:#171717;color:white;border-bottom:1px solid var(--gold)}
+.serviceHeroImage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;object-fit:cover!important;object-position:center 64%;z-index:-2}
+.serviceHeroShade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(8,8,8,.93) 0%,rgba(12,12,12,.76) 38%,rgba(14,14,14,.30) 100%),linear-gradient(0deg,rgba(10,10,10,.4),transparent 55%)}
+.serviceHero .wrap{position:relative;padding-top:54px;padding-bottom:48px;min-height:265px;display:flex;align-items:flex-end}
+.serviceHeroCopy{max-width:590px}
+.serviceHeroCopy h1{font-size:clamp(2.15rem,5vw,4.1rem)!important;letter-spacing:-.055em!important;line-height:1.06!important;font-weight:800!important;color:#fff!important;margin:0!important}
+.serviceHeroCopy p{font-size:15px!important;font-weight:500!important;line-height:1.48!important;max-width:470px;color:#f4f4f4!important;margin:12px 0 21px!important}
+.serviceHeroActions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.serviceHeroActions .gold,.serviceHeroActions .heroSecondary{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:46px!important;padding:11px 18px!important;border-radius:999px!important;font-size:13px!important;font-weight:700!important;white-space:nowrap;box-shadow:none!important}
+.heroSecondary{background:#14141470!important;color:white!important;border:1px solid #ffffffa0!important;text-decoration:none!important}
+.serviceHeroActions .gold{background:var(--gold)!important;color:#141414!important}
+.serviceHeroActions svg{flex:0 0 18px}
+.serviceCategoryHeading{display:flex;justify-content:space-between;align-items:center;margin:18px 0 9px;gap:12px}
+.serviceCategoryHeading h2{font-size:16px!important;font-weight:700!important;letter-spacing:-.02em!important;margin:0!important}
+.serviceCategoryHeading .textButton{font-size:12px!important;padding:3px 0!important}
+.directorySearch .serviceQuick{margin:2px 0 0!important;display:block}
+.directorySearch .serviceQuick>div{width:100%;display:flex;gap:9px}
+.directorySearch .serviceQuick>div>a{flex:1;min-width:0;justify-content:center;font-size:13px!important;font-weight:650!important}
+.directorySearch .serviceQuick>div>a svg{flex:0 0 17px}
+.directorySearch .categories{margin-bottom:19px}
+.results{padding-top:12px}
+@media(max-width:640px){
+ .serviceHero .wrap{min-height:226px;padding-top:31px;padding-bottom:29px}
+ .serviceHeroImage{object-position:57% 66%}
+ .serviceHeroShade{background:linear-gradient(90deg,#090909d9 0%,#090909a0 61%,#09090958),linear-gradient(0deg,#090909a0,transparent 60%)}
+ .serviceHeroCopy h1{font-size:clamp(1.9rem,7.9vw,2.55rem)!important}
+ .serviceHeroCopy p{font-size:14px!important;max-width:330px;margin:10px 0 17px!important}
+ .serviceHeroActions{gap:7px;display:grid;grid-template-columns:1fr 1fr}
+ .serviceHeroActions .gold,.serviceHeroActions .heroSecondary{font-size:12px!important;padding:9px 10px!important;min-height:43px!important;gap:5px!important;white-space:normal;text-align:center}
+ .serviceHeroActions svg{width:16px!important;height:16px!important;flex-basis:16px}
+ .directorySearch{padding-top:15px}
+ .directorySearch .find{margin-bottom:11px}
+ .directorySearch .serviceQuick>div>a{padding:9px 9px!important;min-height:42px!important}
+ .serviceCategoryHeading{margin:16px 0 8px}
+}
+@media(max-width:340px){.serviceHeroActions{grid-template-columns:1fr}.serviceHero .wrap{padding-top:24px;padding-bottom:22px}}

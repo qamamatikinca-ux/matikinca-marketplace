@@ -1,89 +1,95 @@
-export type GuideRole="driver"|"transporter"|"customer"|"dealer"|"vehicle"|"service"|"explore";
-export type TourStep={title:string;instruction:string;href:string;selector?:string;text?:string;action?:{href:string;label:string};};
-type Role={label:string;description:string;steps:TourStep[]};
-const JOBS="/jobs?portal=job";
-const job="[data-loadlink-jobs-search-shell]";
-const contract="[data-loadlink-contracts-search-shell]";
-const vehicle="[data-loadlink-vehicle-entry-actions]";
-const menu="[data-loadlink-menu-trigger]";
-const jobLocation:TourStep={title:"Choose your location",instruction:"Enter a city or town and select a suggestion. To use your current location, choose Show near me in the suggestions.",href:JOBS,selector:job+' input[aria-label="Filter jobs by South African location"]'};
-const jobSearch:TourStep={title:"Run your search",instruction:"Tap Search jobs to see the matching listings below. You can leave fields blank to search more broadly.",href:JOBS,selector:job+" [data-ll-primary-search]"};
-const jobResults:TourStep={title:"Read the listing",instruction:"Available jobs appear below this heading. Open View full details to review requirements before using Apply with LoadLink profile. No application is sent by this tour.",href:JOBS,selector:"#matching-jobs h2"};
-const messages:TourStep={title:"Keep conversations in LoadLink",instruction:"Open the menu and choose Messages to follow up with an employer or listing owner.",href:JOBS,selector:menu};
-const services:TourStep={title:"Filter fleet services",instruction:"Choose a service tile, such as repairs or tyre suppliers, to filter the directory.",href:"/services",selector:"[data-ll-service-category]"};
-export const GUIDE:Record<GuideRole,Role>={
- transporter:{label:"Transporter / contractor",description:"Find work for your fleet and apply for contracts.",steps:[
-  {title:"Search by vehicle or work type",instruction:"Enter a vehicle or type of work, such as side tipper or mining.",href:JOBS,selector:job+' input[aria-label="Job or truck type"]'},
-  jobLocation,
-  {title:"Narrow your search",instruction:"Choose the relevant vehicle category, or leave All categories selected.",href:JOBS,selector:job+" select"},
-  jobSearch,jobResults,
-  {title:"Find contract opportunities",instruction:"Search by scope, for example mining or recurring delivery. Use the location and category fields before selecting Search contracts.",href:"/contracts",selector:contract+' input[aria-label="Contract or scope"]'},
-  {...messages,href:"/contracts"},services
- ]},
- driver:{label:"Driver",description:"Build your professional profile and find driving jobs.",steps:[
-  {title:"Create your driver profile",instruction:"Tap Driver profile (or Update driver profile) to add your licence, experience and documents. Sign in if requested; submit only when your details are correct.",href:"/driver-portal",selector:'[data-loadlink-driver-entry-actions] a:last-child'},
-  {title:"Find driver vacancies",instruction:"Open Category and select Professional Driver. This switches the results to driver vacancies.",href:JOBS,selector:job+" select"},
-  jobLocation,jobSearch,
-  {title:"Review vacancies",instruction:"Vacancies appear below this heading after searching. Check the employer's requirements and use the listing's application or contact option.",href:JOBS,selector:"#matching-jobs h2"},
-  messages,
-  {title:"Report a roadside incident",instruction:"Open Incident update to record a breakdown or accident. Use roadside assistance if you need help; in an emergency contact emergency services directly.",href:"/tools",text:"Incident update",action:{href:"/services/request?roadside=1",label:"Roadside assistance"}}
- ]},
- customer:{label:"Hire transport",description:"Post a load or contract and find available drivers.",steps:[
-  {title:"Post a transport job",instruction:"Tap Post job. Enter your load, vehicle requirements, location, rate and contact details in the posting form.",href:JOBS,text:"Post job"},
-  {title:"Post longer-term work",instruction:"Use Post contract for recurring or project work. Enter the scope, commercial terms, dates and requested documents.",href:"/contracts",text:"Post contract"},
-  {title:"Browse available drivers",instruction:"Tap View available drivers to browse approved profiles and compare experience before making contact.",href:"/driver-portal",selector:'[data-loadlink-driver-entry-actions] a:first-child'},
-  {title:"Manage your listings",instruction:"Open My posts to view your submissions and manage your listings. Sign in if needed.",href:JOBS,selector:"[data-loadlink-jobs-secondary-action]"},
-  messages
- ]},
- dealer:{label:"Dealership",description:"Register your business, manage stock and sales leads.",steps:[
-  {title:"Start listing business stock",instruction:"Choose List vehicle. The seller setup asks whether you are an owner or a dealership. To register your business directly, open the dealership application.",href:"/list-your-vehicle",selector:vehicle+" button:first-child",action:{href:"/dealer/apply",label:"Dealership application"}},
-  {title:"See the marketplace",instruction:"Tap Browse marketplace to see where approved vehicles are displayed to customers.",href:"/list-your-vehicle",selector:vehicle+" a"},
-  {title:"Find stock",instruction:"Buyers can search make, model or equipment here, then filter by their needs. Listings must use genuine vehicle details and photographs.",href:"/list-your-vehicle",selector:'input[aria-label="Search vehicles"]'},
-  {title:"Keep sales enquiries organised",instruction:"Open the menu and use Dealership centre after your business is approved and your Dealer package is active. Messages is also available to talk to buyers.",href:"/list-your-vehicle",selector:menu,action:{href:"/dealer/apply",label:"Dealership application"}},
-  {title:"Review the Dealer package",instruction:"The Dealer package below shows its current price and benefits, including inventory, showroom after approval and enquiry management. Only choose a package if you wish to subscribe.",href:"/packages",selector:"#dealer-package h2"}
- ]},
- vehicle:{label:"Vehicle owner / buyer",description:"Buy, sell or rent trucks, trailers and mobile units.",steps:[
-  {title:"Browse vehicles and equipment",instruction:"Tap Browse marketplace to view approved commercial stock.",href:"/list-your-vehicle",selector:vehicle+" a"},
-  {title:"Find a vehicle",instruction:"Enter the make, model or equipment here. Review a listing's price, photos and specifications.",href:"/list-your-vehicle",selector:'input[aria-label="Search vehicles"]'},
-  {title:"List your vehicle",instruction:"Tap List vehicle to enter specifications, genuine pictures and asking price. The separate List mobile unit option is for mobile units.",href:"/list-your-vehicle",selector:vehicle+" button:first-child"},
-  {title:"Compare packages",instruction:"Review the actual listing fees and benefits displayed under Standard, Pro and Dealer. The tour never buys a package.",href:"/packages",selector:'[aria-label="LoadLink plans"] h2'}
- ]},
- service:{label:"Service provider",description:"List your business, serve fleets and receive enquiries.",steps:[
-  {title:"Create your service profile",instruction:"Tap List your business or Manage my services. Choose your service categories, business details and applicable licensing documents for verification.",href:"/services",selector:'main a[href="/services/manage"]'},
-  {title:"Manage requests",instruction:"My requests opens your service workspace. After approval, view incoming enquiries, respond and arrange assistance.",href:"/services",selector:'main a[href="/services/manage?tab=requests"]'},
-  services,
-  {title:"Manage advertising",instruction:"Open your business workspace to review optional advertising at R20 per day. Upload your own artwork or design a poster with your logo and photo. No payment is made by the tour.",href:"/services",selector:'main a[href="/services/manage"]',action:{href:"/services/manage?tab=advertising",label:"Advertising workspace"}}
- ]},
- explore:{label:"Just looking around",description:"Explore the marketplace and learn where to find help.",steps:[
-  {title:"Search the marketplace",instruction:"Type a vehicle, job, driver or service here to find relevant listings.",href:"/search",selector:"#loadlink-results-search"},
-  {title:"Choose what to search",instruction:"Select the relevant category to narrow the results.",href:"/search",selector:'[aria-label="Marketplace categories"] button[aria-selected="true"]'},
-  {title:"Find help",instruction:"Search the Help Centre for a topic or question. If you need more help, use the support options on this page.",href:"/help",selector:'input[aria-label="Search help"]'}
- ]}
+import {COPY,ROLE_COPY,tr,isLanguage,type CopyKey,type GuideLanguage} from "./guideCopy";
+export type GuideRole=keyof typeof ROLE_COPY;
+export type TourStep={key:CopyKey;title:string;instruction:string;detail?:string;href:string;selector?:string;text?:string;action?:{href:string;label:string}};
+type Target={key:CopyKey;href:string;selector?:string;text?:string;action?:{href:string;label:string};signedIn?:{href:string;selector?:string;text?:string}};
+const JOBS="/jobs?portal=job", job="[data-loadlink-jobs-search-shell]", contract="[data-loadlink-contracts-search-shell]", vehicle="[data-loadlink-vehicle-entry-actions]", menu="[data-loadlink-menu-trigger]";
+const target=(key:CopyKey,href:string,selector:string,extra?:Partial<Target>):Target=>({key,href,selector,...extra});
+const tool=(key:CopyKey,text:string):Target=>({key,href:"/tools",text});
+const STEPS={
+ profile:target("profile","/driver-portal",'[data-loadlink-driver-entry-actions] a:last-child'),
+ jobSearch:target("jobSearch",JOBS,job+' input[aria-label="Job or truck type"]'),
+ driverCategory:target("driverCategory",JOBS,job+" select"),
+ location:target("location",JOBS,job+' input[aria-label="Filter jobs by South African location"]'),
+ runSearch:target("runSearch",JOBS,job+" [data-ll-primary-search]"),
+ jobApply:target("jobApply",JOBS,"#matching-jobs h2"),
+ contract:target("contract","/contracts",contract+' input[aria-label="Contract or scope"]'),
+ contractApply:target("contractApply","/contracts","#matching-contracts h2"),
+ messages:target("messages","/search",menu),
+ history:target("history","/history",'[aria-label="History sections"]'),
+ profit:tool("profit","Trip profitability & price guide"),
+ quote:tool("quote","Rate quote"),
+ trip:tool("trip","Trip brief"),
+ pod:tool("pod","POD request"),
+ incident:tool("incident","Incident update"),
+ roadside:target("roadside","/services",'main a[href="/services/request?roadside=1"]'),
+ serviceFind:target("serviceFind","/services",'[data-ll-service-category]'),
+ requestService:target("requestService","/services",'main a[href="/services/request"]'),
+ postJob:target("postJob",JOBS,'main a[href="/jobs/list"]',{text:"Post job"}),
+ postContract:target("postContract","/contracts",'main a[href="/contracts/post"]'),
+ browseDrivers:target("browseDrivers","/driver-portal",'[data-loadlink-driver-entry-actions] a:first-child'),
+ myPosts:target("myPosts",JOBS,'[data-loadlink-jobs-secondary-action]'),
+ browseVehicles:target("browseVehicles","/list-your-vehicle",vehicle+" a"),
+ vehicleSearch:target("vehicleSearch","/list-your-vehicle",'input[aria-label="Search vehicles"]'),
+ listVehicle:target("listVehicle","/list-your-vehicle",vehicle+" button:first-child"),
+ dealerRegister:target("dealerRegister","/list-your-vehicle",vehicle+" button:first-child",{action:{href:"/dealer/apply",label:"Dealership application"}}),
+ dealerStock:target("dealerStock","/list-your-vehicle",menu,{action:{href:"/dealer",label:"Dealership centre"}}),
+ priceGuide:target("priceGuide","/tools",'main a[href="/tools/vehicle-price-guide"]'),
+ packages:target("packages","/packages",'[aria-label="LoadLink plans"] h2'),
+ dealerPackage:target("dealerPackage","/packages","#dealer-benefits summary"),
+ serviceRegister:target("serviceRegister","/services",'main a[href="/services/manage"]'),
+ serviceRequest:target("serviceRequest","/services",'main a[href="/services/manage?tab=requests"]',{signedIn:{href:"/services/manage",text:"Requests",selector:'[role="tablist"] button[role="tab"]:nth-child(2)'}}),
+ network:target("network","/services",'main a[href="/services/manage"]',{signedIn:{href:"/services/manage",selector:'[role="tablist"] button[role="tab"]:nth-child(3)'},action:{href:"/services/manage?tab=network",label:"Business network"}}),
+ advertising:target("advertising","/services",'main a[href="/services/manage"]',{signedIn:{href:"/services/manage",selector:'[role="tablist"] button[role="tab"]:nth-child(4)'},action:{href:"/services/manage?tab=advertising",label:"Advertising"}}),
+ searchAll:target("searchAll","/search","#loadlink-results-search"),
+ searchFilter:target("searchFilter","/search",'[aria-label="Marketplace categories"]'),
+ help:target("help","/help",'input[aria-label="Search help"]'),
+} satisfies Record<CopyKey,Target>;
+const ROLE_STEPS:Record<GuideRole,CopyKey[]>={
+ driver:["profile","driverCategory","location","runSearch","jobApply","messages","trip","pod","incident","roadside","history","help"],
+ transporter:["jobSearch","location","runSearch","jobApply","contract","contractApply","profit","quote","trip","pod","serviceFind","roadside","messages","history","packages"],
+ customer:["postJob","postContract","browseDrivers","myPosts","messages","quote","trip","pod","history","requestService","help"],
+ dealer:["dealerRegister","browseVehicles","vehicleSearch","listVehicle","dealerStock","messages","serviceFind","requestService","priceGuide","dealerPackage"],
+ vehicle:["browseVehicles","vehicleSearch","priceGuide","listVehicle","myPosts","messages","serviceFind","requestService","packages"],
+ service:["serviceRegister","serviceFind","serviceRequest","network","advertising","roadside","messages","help"],
+ explore:["searchAll","searchFilter","location","jobApply","browseVehicles","serviceFind","help"],
 };
-export const GUIDE_ROLES=Object.keys(GUIDE) as GuideRole[];
+export const GUIDE_ROLES=["driver","transporter","customer","dealer","vehicle","service","explore"] as GuideRole[];
+export const GUIDE=Object.fromEntries(GUIDE_ROLES.map(role=>[role,{label:ROLE_COPY[role][0][0],description:ROLE_COPY[role][1][0],steps:ROLE_STEPS[role].map(key=>STEPS[key])}])) as Record<GuideRole,{label:string;description:string;steps:Target[]}>;
+export const ROLE_DESTINATIONS:Record<GuideRole,string>={driver:"/driver-portal",transporter:JOBS,customer:JOBS,dealer:"/packages#dealer-package",vehicle:"/list-your-vehicle",service:"/services",explore:"/search"};
+export const ROLE_PREVIEW:Record<GuideRole,CopyKey[]>={driver:["profile","driverCategory","incident"],transporter:["jobSearch","contract","profit"],customer:["postJob","browseDrivers","myPosts"],dealer:["dealerRegister","dealerStock","dealerPackage"],vehicle:["vehicleSearch","listVehicle","priceGuide"],service:["serviceRegister","network","advertising"],explore:["searchAll","serviceFind","help"]};
 export function isGuideRole(x:unknown):x is GuideRole{return typeof x==="string"&&Object.prototype.hasOwnProperty.call(GUIDE,x);}
-export type GuideState={status:"active"|"complete"|"skipped";role?:GuideRole;step?:number;target?:string;until?:number;mode?:"tour"};
+export type GuideState={status:"active"|"complete"|"skipped";role?:GuideRole;step?:number;target?:string;until?:number;mode?:"tour";language?:GuideLanguage;version?:number};
 export const GUIDE_EVENT="loadlink-welcome-guide-changed";
+export const GUIDE_LANGUAGE_EVENT="loadlink-guide-language-changed";
 export const GUIDE_METADATA="loadlink_welcome_guide_v1";
-const KEY="loadlink-welcome-guide-v1:";
+const KEY="loadlink-welcome-guide-v1:", LANGUAGE_KEY="loadlink-guide-language";
+export function readGuideLanguage():GuideLanguage{try{const v=localStorage.getItem(LANGUAGE_KEY);return isLanguage(v)?v:"en";}catch{return "en";}}
+export function saveGuideLanguage(language:GuideLanguage){try{localStorage.setItem(LANGUAGE_KEY,language);}catch{}window.dispatchEvent(new Event(GUIDE_LANGUAGE_EVENT));}
 export function parseGuide(value:unknown):GuideState|null{
  if(!value||typeof value!=="object")return null;
  const v=value as GuideState;
  if(!["active","complete","skipped"].includes(v.status))return null;
  if(v.role!==undefined&&!isGuideRole(v.role))return null;
  if(v.status==="active"&&!v.role)return null;
- return v;
+ // Old tours used a different step order. Restart the selected role rather
+ // than silently displaying unrelated instructions on a previous route.
+ if(v.status==="active"&&v.role&&v.version!==2)return {...v,version:2,step:1,target:STEPS[ROLE_STEPS[v.role][0]].href};
+ return {...v,language:isLanguage(v.language)?v.language:undefined};
 }
 export function readGuide(id:string):GuideState|null{try{return parseGuide(JSON.parse(localStorage.getItem(KEY+id)||"null"));}catch{return null;}}
 export function writeGuide(id:string,state:GuideState){try{localStorage.setItem(KEY+id,JSON.stringify(state));}catch{}window.dispatchEvent(new Event(GUIDE_EVENT));}
 export function saveGuide(id:string,state:GuideState){writeGuide(id,state);if(id==="guest"){try{sessionStorage.setItem("loadlink-guide-signin",JSON.stringify(state));}catch{}}}
 export function stepNumber(input:unknown,role:GuideRole){const n=Number(input);return Number.isFinite(n)?Math.max(1,Math.min(GUIDE[role].steps.length,Math.floor(n))):1;}
 export function targetPath(href:string){return href.split(/[?#]/)[0];}
-export function getStep(role:GuideRole,n:number,_signedIn:boolean,_dealerReady:boolean){
- return GUIDE[role].steps[stepNumber(n,role)-1];
+export function getStep(role:GuideRole,n:number,signedIn:boolean,_dealerReady:boolean,language:GuideLanguage="en"):TourStep{
+ const selected=GUIDE[role].steps[stepNumber(n,role)-1];
+ const raw=role==="vehicle"&&selected.key==="myPosts"?{...selected,href:"/list-your-vehicle",selector:menu}:selected;
+ const actual=signedIn&&raw.signedIn?{...raw,...raw.signedIn,action:undefined}:raw;
+ const copy:readonly [Parameters<typeof tr>[0],Parameters<typeof tr>[0],Parameters<typeof tr>[0]?]=COPY[actual.key];
+ return {...actual,title:tr(copy[0],language),instruction:tr(copy[1],language),detail:copy[2]?tr(copy[2],language):undefined};
 }
-export function startStep(id:string,role:GuideRole,n:number,signedIn:boolean,dealerReady:boolean){
- const step=getStep(role,n,signedIn,dealerReady);
- saveGuide(id,{status:"active",role,step:stepNumber(n,role),target:step.href,until:Date.now()+60*60*1000,mode:"tour"});
+export function startStep(id:string,role:GuideRole,n:number,signedIn:boolean,dealerReady:boolean,language:GuideLanguage=readGuideLanguage()){
+ const step=getStep(role,n,signedIn,dealerReady,language);
+ saveGuide(id,{status:"active",role,step:stepNumber(n,role),target:step.href,until:Date.now()+60*60*1000,mode:"tour",language,version:2});
  return step.href;
 }
