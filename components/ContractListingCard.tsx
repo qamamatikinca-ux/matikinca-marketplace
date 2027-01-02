@@ -52,6 +52,7 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
  const [photo,setPhoto]=useState(0);
  const photos=row.photos||[];
  const requested=field(String(row.description||""),"Vehicle needed");
+ const showRequested=Boolean(requested&&!/^(see (?:job|listing|contract) details|not specified|n\/a)$/i.test(requested.trim())&&requested.trim().toLowerCase()!==String(row.vehicle_group||"").trim().toLowerCase());
  const start=startLabel(row.work_starts_at||field(String(row.description||""),"Needed by"));
  const details=contractDescription(row.description);
  const shell=darkMode?"border-white/10 bg-[#0b0b0b]":"border-black/10 bg-white";
@@ -61,9 +62,9 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
   await navigator.clipboard.writeText(url);window.dispatchEvent(new CustomEvent("loadlink:toast",{detail:{kind:"success",title:"Link copied",message:"Contract link copied to clipboard."}}))}
   catch{}
  }
- return <article data-listing-id={row.id} data-loadlink-unified-contract-card="true" className={`scroll-mt-24 overflow-hidden border ${shell}`}>
+ return <article data-listing-id={row.id} data-loadlink-unified-contract-card="true" data-loadlink-post-card="contract" className={`scroll-mt-24 overflow-hidden border ${shell}`}>
   <div className="relative overflow-hidden bg-black">
-   <Link href={`/contracts/${row.id}`} aria-label="Open contract details" className="block aspect-[4/3] overflow-hidden md:aspect-[16/9]">
+   <Link href={`/contracts/${row.id}`} aria-label="Open contract details" className="ll-post-media block aspect-[4/3] overflow-hidden md:aspect-[16/9]">
     <LoadLinkImage src={photos[photo]||"/images/contracts-1.jpg"} alt={row.title||"Transport contract"} className="h-full w-full object-cover"/>
    </Link>
    {!isOwner?<ListingHeart id={row.id} ownerId={row.user_id}/>:null}
@@ -71,26 +72,27 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
       <button type="button" onClick={()=>setPhoto(i=>(i+photos.length-1)%photos.length)} className="h-9 w-9 rounded-full bg-black/75 text-white" aria-label="Previous contract photo">‹</button>
       <button type="button" onClick={()=>setPhoto(i=>(i+1)%photos.length)} className="h-9 w-9 rounded-full bg-black/75 text-white" aria-label="Next contract photo">›</button>
     </div>:null}
-   <span className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-xs font-black text-white">{photos.length||1} photo{(photos.length||1)===1?"":"s"}</span>
+   {photos.length?<span className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-xs font-black text-white">{photos.length} photo{photos.length===1?"":"s"}</span>:null}
   </div>
-  <div className="p-5 sm:p-6">
-   <p className="text-3xl font-bold tracking-[-.04em]">{formatRate(row.rate)}</p>
-   <div className="mt-3 flex flex-wrap gap-2">
+  <div className="ll-post-content p-5 sm:p-6">
+   <p className="ll-post-rate text-3xl font-bold tracking-[-.04em]">{formatRate(row.rate)}</p>
+   <div className="ll-post-tags mt-3 flex flex-wrap gap-2">
     <span className="rounded-full bg-[#269c58] px-3 py-1.5 text-[10px] font-black uppercase tracking-wide text-white">Contract</span>
     {row.vehicle_group?<span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${darkMode?"bg-white/10 text-white":"bg-[#eef2f8] text-[#263246]"}`}>{row.vehicle_group}</span>:null}
-    {requested?<span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${darkMode?"bg-white/10 text-white":"bg-[#eef2f8] text-[#263246]"}`}>{requested}</span>:null}
+    {showRequested?<span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${darkMode?"bg-white/10 text-white":"bg-[#eef2f8] text-[#263246]"}`}>{requested}</span>:null}
     {start?<span className="rounded-full bg-[#fff2bf] px-3 py-1.5 text-[10px] font-black uppercase text-[#725300]">{start}</span>:null}
    </div>
-   <h2 className="mt-4 break-words text-2xl font-black leading-tight tracking-[-.03em]">{(row.title||"Transport contract").replace(/^Contract Title:\s*/i,"")}</h2>
-   <p className={`mt-2 text-sm font-semibold ${darkMode?"text-white/60":"text-black/60"}`}>{[row.city,row.vehicle_group].filter(Boolean).join(" · ")||"South Africa"}</p>
+   <h2 className="ll-post-title mt-4 break-words text-2xl font-black leading-tight tracking-[-.03em]">{(row.title||"Transport contract").replace(/^Contract Title:\s*/i,"")}</h2>
+   <p className={`ll-post-meta mt-2 text-sm font-semibold ${darkMode?"text-white/60":"text-black/60"}`}>{row.city||"South Africa"}</p>
    <NearbyDistanceBadge place={listingTown(row)} />
-   <p className={`mt-3 text-sm ${darkMode?"text-white/55":"text-black/55"}`}>Posted by <strong className={darkMode?"text-white":"text-black"}>{row.posted_by||"LoadLink user"}</strong> · {relativeCreated(row.created_at)}</p>
-   {row.poster_photo?<div className={`mt-4 overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
-      <LoadLinkImage src={row.poster_photo} alt={`${row.posted_by||"Contract poster"} business cover`} className="block h-28 w-full object-cover sm:h-36"/>
-    </div>:null}
-   <details open={expandedDefault?true:undefined} className={`mt-5 border ${darkMode?"border-white/10":"border-black/10"}`}>
+   <p className={`ll-post-author mt-3 text-sm ${darkMode?"text-white/55":"text-black/55"}`}>Posted by <strong className={darkMode?"text-white":"text-black"}>{row.posted_by||"LoadLink user"}</strong> · {relativeCreated(row.created_at)}</p>
+
+   <details open={expandedDefault?true:undefined} className={`ll-post-details mt-5 border ${darkMode?"border-white/10":"border-black/10"}`}>
     <summary className="cursor-pointer list-none px-4 py-4 text-sm font-black uppercase tracking-wide">View full details</summary>
     <div className={`border-t p-4 ${darkMode?"border-white/10":"border-black/10"}`}>
+     {row.poster_photo?<div className={`mt-4 overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
+      <LoadLinkImage src={row.poster_photo} alt={`${row.posted_by||"Contract poster"} business cover`} className="block h-28 w-full object-cover sm:h-36"/>
+    </div>:null}
      {details?<p className={`whitespace-pre-wrap break-words text-sm leading-7 ${darkMode?"text-white/70":"text-black/65"}`}>{details}</p>:<p className="text-sm opacity-60">Contact the poster for the full contract requirements.</p>}
      {canAct?<div className="mt-4 grid gap-2 sm:grid-cols-2">
       <Link href={`/messages?listing=${encodeURIComponent(row.id)}`} className="flex min-h-12 items-center justify-center rounded-xl bg-[#f6b800] px-4 text-sm font-black text-black">Message on LoadLink</Link>
@@ -99,8 +101,8 @@ export default function ContractListingCard({row,darkMode,expandedDefault=false}
      {!expandedDefault?<Link href={`/contracts/${row.id}`} className="mt-4 inline-flex text-xs font-bold underline underline-offset-4">Open contract page</Link>:null}
     </div>
    </details>
-   {canAct?<button type="button" onClick={()=>setApplyOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-center text-sm font-black text-black">Apply with LoadLink profile</button>:isOwner?<Link href="/my-posts" className="mt-3 flex min-h-12 items-center justify-center rounded-xl border border-current/15 text-sm font-semibold">Manage post</Link>:null}
-   <div className={`mt-4 grid ${canAct?"grid-cols-2":"grid-cols-1"} overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
+   {canAct?<button type="button" onClick={()=>setApplyOpen(true)} className="ll-post-primary mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-center text-sm font-black text-black">Apply with LoadLink profile</button>:isOwner?<Link href="/my-posts" className="mt-3 flex min-h-12 items-center justify-center rounded-xl border border-current/15 text-sm font-semibold">Manage post</Link>:null}
+   <div className={`ll-post-secondary mt-4 grid ${canAct?"grid-cols-2":"grid-cols-1"} overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}>
     <button type="button" onClick={()=>void share()} className={`flex min-h-12 items-center justify-center border-r text-xs font-black uppercase ${darkMode?"border-white/10":"border-black/10"}`}>Share</button>
     {canAct?<button type="button" onClick={()=>setReportOpen(true)} className="min-h-12 text-xs font-black uppercase text-red-500">Report</button>:null}
    </div>

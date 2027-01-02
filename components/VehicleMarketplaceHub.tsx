@@ -444,11 +444,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
             <h2 className="text-4xl font-black tracking-[-.05em] md:text-5xl">{"Vehicles"}, trucks and mobile units available</h2>
             <p className={`mt-3 max-w-2xl text-sm font-semibold leading-6 ${muted}`}>Approved commercial stock, presented with the same clear marketplace pattern as LoadLink jobs.</p>
           </div>
-          <LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortMode);}}}
- options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}
- equipment={{value:mode,onChange:value=>onModeChange(value as ViewMode),options:[{value:"all",label:"All equipment"},{value:"trucks",label:"Trucks"},{value:"vehicles",label:"Vehicles"},{value:"trailers_units",label:"Trailers, mobile units & equipment"}]}}
- filter={{value:intent,onChange:value=>setIntent(value as Intent),resultCount:visible.length,options:[{value:"all",label:"All listings"},{value:"sale",label:"For sale",description:"Available to buy"},{value:"rental",label:"For rent",description:"Available to hire or rent"}]}}
- />
+
         </div>
 
         <div className="mt-4 max-w-3xl">
@@ -516,6 +512,11 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
         ) : null}
 
         <div id="loadlink-vehicle-results" className="scroll-mt-28" />
+        <div className="ll-marketplace-toolbar mt-4"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortMode);}}}
+ options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}
+ equipment={{value:mode,onChange:value=>onModeChange(value as ViewMode),options:[{value:"all",label:"All equipment"},{value:"trucks",label:"Trucks"},{value:"vehicles",label:"Vehicles"},{value:"trailers_units",label:"Trailers, mobile units & equipment"}]}}
+ filter={{value:intent,onChange:value=>setIntent(value as Intent),resultCount:visible.length,options:[{value:"all",label:"All listings"},{value:"sale",label:"For sale",description:"Available to buy"},{value:"rental",label:"For rent",description:"Available to hire or rent"}]}}
+ /></div>
         {!loading && visible.length ? <div className={`mt-5 text-xs font-bold ${muted}`}>{visible.length} approved listing{visible.length === 1 ? "" : "s"}</div> : null}
 
         {loadError && !loading ? <p role="alert" className="mt-5 text-sm">{loadError} <button type="button" onClick={() => window.location.reload()} className="ml-2 font-semibold underline underline-offset-4">Retry</button></p> : null}
@@ -537,7 +538,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                   <article
                     key={row.id}
                     data-listing-card="true"
-                    data-loadlink-vehicle-card="true"
+                    data-loadlink-vehicle-card="true" data-loadlink-post-card="vehicle"
                     data-listing-id={row.id}
                     className={`relative min-w-0 overflow-hidden rounded-[22px] border shadow-[0_10px_32px_rgba(0,0,0,.07)] ${surface}`}
                   >
@@ -552,21 +553,21 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                       <span className="absolute left-3 top-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase tracking-[.08em] text-black">{offer}</span>
                       {row.photos?.length ? <span className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1.5 text-[10px] font-semibold text-white">{row.photos.length} photo{row.photos.length === 1 ? "" : "s"}</span> : null}
                       {isActiveVehiclePromotion(row) ? <span className="absolute right-3 bottom-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase text-black">Promoted</span> : null}
-                      {wasSeen ? <span className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-[10px] font-black text-white backdrop-blur">Seen</span> : null}
+                      
                     </Link>
 
-                    <div className="p-4 sm:p-5">
-                      <p className={`text-2xl font-black tracking-[-.04em] ${darkMode ? "text-white" : "text-black"}`}>{formatListingRate(row.rate)}</p>
+                    <div className="ll-post-content p-4 sm:p-5">
+                      <p className={`ll-post-rate text-2xl font-black tracking-[-.04em] ${darkMode ? "text-white" : "text-black"}`}>{formatListingRate(row.rate)}</p>
                       {valuation?<div className="mt-2 flex flex-wrap items-center gap-2" title={`Based on ${valuation.sampleSize} comparable LoadLink asking prices; not a verified valuation`}>
                         <span className={`rounded-md px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${valuation.label==="Underpriced"?"bg-[#f6b800] text-black":valuation.label==="Overpriced"?"bg-[#f4d9bb] text-[#704317]":"bg-[#dbe9d9] text-[#286139]"}`}>{valuation.label==="Underpriced"?"Low price":valuation.label==="Overpriced"?"Above comparison":"Within comparison"}</span>
                         <span className={`text-[11px] font-semibold ${muted}`}>Compared with ${valuation.sampleSize} similar listings</span>
                       </div>:null}
-                      <div className="mt-3 flex flex-wrap gap-2">
+                      <div className="ll-post-tags mt-3 flex flex-wrap gap-2">
                         <span className="rounded-full bg-[#2f9f5b] px-3 py-1.5 text-[10px] font-black uppercase text-white">{kindLabel}</span>
-                        <span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${softPill}`}>{type}</span>
+                        {type.trim().toLowerCase()!==kindLabel.toLowerCase()&&type!=="Commercial vehicle"?<span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${softPill}`}>{type}</span>:null}
                       </div>
-                      <Link href={href} onClick={() => markSeen(String(row.id))} className="mt-3 block text-xl font-black leading-snug tracking-[-.035em] hover:underline hover:underline-offset-4">{row.title || "Commercial vehicle"}</Link>
-                      <p className={`mt-2 text-sm font-semibold ${muted}`}>{row.city || "South Africa"} · {postedLabel(row.created_at)}</p>
+                      <Link href={href} onClick={() => markSeen(String(row.id))} className="ll-post-title mt-3 block text-xl font-black leading-snug tracking-[-.035em] hover:underline hover:underline-offset-4">{row.title || "Commercial vehicle"}</Link>
+                      <p className={`ll-post-meta mt-2 text-sm font-semibold ${muted}`}>{row.city || "South Africa"} · {postedLabel(row.created_at)}</p>
                       <NearbyDistanceBadge place={listingTown(row)} />
                       {cardSpecifications(row, kind).length ? (
                         <dl className={`mt-4 grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border p-3 ${darkMode ? "border-white/10 bg-white/[.035]" : "border-black/10 bg-black/[.025]"}`}>
@@ -587,7 +588,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
                         darkMode={darkMode}
                       />
 
-                      <Link href={href} onClick={() => markSeen(String(row.id))} className={`mt-5 flex min-h-12 w-full items-center justify-between border-t pt-4 text-sm font-black ${darkMode ? "border-white/10" : "border-black/10"}`}>
+                      <Link href={href} onClick={() => markSeen(String(row.id))} className={`ll-post-details-link mt-5 flex min-h-12 w-full items-center justify-between border-t pt-4 text-sm font-black ${darkMode ? "border-white/10" : "border-black/10"}`}>
                         <span>View full details</span><span aria-hidden="true"><LoadLinkIcon name="chevronRight" size={18} className="inline-block shrink-0 align-middle" /></span>
                       </Link>
                     </div>

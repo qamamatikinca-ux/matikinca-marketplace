@@ -707,8 +707,8 @@ export default function JobsPortalPage({ initialQuery }: { initialQuery: Initial
             <h2 className="text-4xl font-black tracking-[-0.05em]">{hasSearched ? `Matching ${portalCopy.results.toLowerCase()}` : portalCopy.results}</h2>
             <p className={`mt-2 text-xs font-semibold ${darkMode ? "text-white/45" : "text-black/45"}`}>{nearbyFirst?"Nearest matching jobs first, based on town-centre distance.":"Sort by the date the job was posted or the date the vehicle is needed."}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sortMode} onChange={(value) => {if(value==="nearby"){setNearest(true);}else{setNearest(false);setSortMode(value as JobSortMode);}}} options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{ value: "newest", label: "Newest first" }, { value: "needed_soon", label: "Needed soonest" }, { value: "oldest", label: "Oldest first" }]} />{!driverCategory?<WorkListingFilters darkMode={darkMode} value={{category:group,vehicle:vehicleFilter,city,keyword,sort:sortMode}} categories={vehicleGroups} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"needed_soon",label:"Needed soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterJobs(v.keyword,v.city,v.category,"",v.sort as JobSortMode,v.vehicle).length} onApply={v=>{setNearest(false);setGroup(v.category as VehicleGroup|"");setVehicleFilter(v.vehicle);setCity(v.city);setKeyword(v.keyword);setSortMode(v.sort as JobSortMode);setQuickCategory("");setHasSearched(true);setCurrentPage(1)}}/>:null}
+          <div className="ll-marketplace-toolbar">
+            <LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sortMode} onChange={(value) => {if(value==="nearby"){setNearest(true);}else{setNearest(false);setSortMode(value as JobSortMode);}}} options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{ value: "newest", label: "Newest first" }, { value: "needed_soon", label: "Needed soonest" }, { value: "oldest", label: "Oldest first" }]} />{!driverCategory?<WorkListingFilters darkMode={darkMode} value={{category:group,vehicle:vehicleFilter,city,keyword,sort:sortMode}} categories={vehicleGroups} vehicles={VEHICLE_OPTIONS} sortOptions={[{value:"newest",label:"Newest first"},{value:"needed_soon",label:"Needed soonest"},{value:"oldest",label:"Oldest first"}]} count={v=>filterJobs(v.keyword,v.city,v.category,"",v.sort as JobSortMode,v.vehicle).length} onApply={v=>{setGroup(v.category as VehicleGroup|"");setVehicleFilter(v.vehicle);setCity(v.city);setKeyword(v.keyword);setSortMode(v.sort as JobSortMode);setQuickCategory("");setHasSearched(true);setCurrentPage(1)}}/>:null}
             <RequireAuthLink href={portalCopy.listHref} className={`hidden h-11 items-center border px-4 text-xs font-black uppercase tracking-wide md:inline-flex ${darkMode ? "border-[#f6b800] text-[#f6b800]" : "border-black text-black"}`}>{portalCopy.listLabel}</RequireAuthLink>
           </div>
         </div>
@@ -791,38 +791,38 @@ function JobCard({ job, darkMode, isOwner, ownerReady, onShare, onReport, onOpen
   const applicantAccount=useLoadLinkAccount();
   useEffect(()=>{if(!ownerReady||isOwner||!applicantAccount.user?.id)return;const url=new URL(window.location.href);if(url.searchParams.get("apply")!==job.id)return;setApplyOpen(true);url.searchParams.delete("apply");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);},[ownerReady,isOwner,applicantAccount.user?.id,job.id]);
   const isPro = ["pro", "dealer"].includes(job.packageType || "");
+  const vehicleDetail=String(job.vehicleNeeded||"").trim();const showVehicle=Boolean(vehicleDetail&&!/^(see (?:job|listing|contract) details|not specified|n\/a)$/i.test(vehicleDetail)&&vehicleDetail.toLowerCase()!==String(job.group||"").trim().toLowerCase());
+  const neededDate=job.neededBy?new Date(`${job.neededBy}T12:00:00`):null;
 
   return (
-    <article data-listing-id={job.id} id={`job-${job.id}`} className={`scroll-mt-24 overflow-hidden border ${darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white"}`}>
+    <article data-listing-id={job.id} data-loadlink-post-card="job" id={`job-${job.id}`} className={`scroll-mt-24 overflow-hidden border ${darkMode ? "border-white/10 bg-[#0b0b0b]" : "border-black/10 bg-white"}`}>
       <div role="button" tabIndex={0} onClick={onOpenGallery} onKeyDown={(e)=>{if(e.key==="Enter"||e.key===" ")onOpenGallery()}} className="group relative block w-full cursor-pointer overflow-hidden bg-black text-left">
-        <div className="aspect-[4/3] w-full overflow-hidden md:aspect-[16/9]"><LoadLinkImage src={coverPhoto} alt={job.title} className="h-full w-full object-cover transition duration-500 md:group-hover:scale-[1.02]" /></div>
+        <div className="ll-post-media aspect-[4/3] w-full overflow-hidden md:aspect-[16/9]"><LoadLinkImage src={coverPhoto} alt={job.title} className="h-full w-full object-cover transition duration-500 md:group-hover:scale-[1.02]" /></div>
         <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent to-black/45" />
-        <span className="absolute right-3 bottom-3 rounded-full bg-black/75 px-3 py-1.5 text-xs font-black text-white">{photoCount} photo{photoCount === 1 ? "" : "s"}</span>
+        {photoCount>0?<span className="absolute right-3 bottom-3 rounded-full bg-black/75 px-3 py-1.5 text-xs font-black text-white">{photoCount} photo{photoCount === 1 ? "" : "s"}</span>:null}
         {job.sponsored ? <span className="absolute left-3 top-3 rounded-full bg-[#f6b800] px-3 py-1.5 text-[10px] font-black uppercase tracking-[.15em] text-black">Promoted</span> : null}
         {!isOwner?<ListingHeart id={job.id} ownerId={job.userId}/>:null}
       </div>
 
-      <div className="p-5">
-        <p className="text-3xl font-bold tracking-[-.04em]">{formatListingRate(job.rate)}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+      <div className="ll-post-content p-5">
+        <p className="ll-post-rate text-3xl font-bold tracking-[-.04em]">{formatListingRate(job.rate)}</p>
+        <div className="ll-post-tags mt-3 flex flex-wrap gap-2">
           <span className="rounded-full bg-[#2f9f5b] px-3 py-1.5 text-[10px] font-black uppercase text-white">{job.listingLabel || "Job"}</span>
           <span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${darkMode ? "bg-white/10 text-white" : "bg-[#eef2f8] text-[#263246]"}`}>{job.group}</span>
-          {job.vehicleNeeded ? <span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${darkMode ? "bg-white/10 text-white" : "bg-[#eef2f8] text-[#263246]"}`}>{job.vehicleNeeded}</span> : null}
-          {job.neededBy ? <span className="rounded-full bg-[#fff2bf] px-3 py-1.5 text-[10px] font-black uppercase text-[#725300]">Needed {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short" }).format(new Date(`${job.neededBy}T12:00:00`))}</span> : null}
+          {showVehicle ? <span className={`rounded-full px-3 py-1.5 text-[10px] font-black uppercase ${darkMode ? "bg-white/10 text-white" : "bg-[#eef2f8] text-[#263246]"}`}>{vehicleDetail}</span> : null}
+          {neededDate&&Number.isFinite(neededDate.getTime()) ? <span className="rounded-full bg-[#fff2bf] px-3 py-1.5 text-[10px] font-black uppercase text-[#725300]">Needed {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short" }).format(neededDate)}</span> : null}
           {job.priorityLevel === "urgent" ? <span className="rounded-full bg-red-500 px-3 py-1.5 text-[10px] font-black uppercase text-white">Urgent</span> : null}
           {job.verified ? <VerifiedBadge /> : null}
-          {job.sponsored ? <span className="rounded-full bg-[#168eea] px-3 py-1.5 text-[10px] font-black uppercase text-white">Promoted</span> : null}
         </div>
-        <h3 className="mt-4 text-2xl font-black tracking-[-.03em]">{job.title}</h3>
-        <p className={`mt-2 text-sm font-semibold ${darkMode?"text-white/60":"text-black/60"}`}>{job.city} · {job.group}</p>
+        <h3 className="ll-post-title mt-4 text-2xl font-black tracking-[-.03em]">{job.title}</h3>
+        <p className={`ll-post-meta mt-2 text-sm font-semibold ${darkMode?"text-white/60":"text-black/60"}`}>{job.city||"South Africa"}</p>
         <NearbyDistanceBadge place={listingTown(job)} />
-        <p className={`mt-3 text-sm ${darkMode?"text-white/55":"text-black/55"}`}>Posted by <strong className={darkMode?"text-white":"text-black"}>{job.postedBy}</strong> · {formatPostedDate(job.createdAt)}</p>
+        <p className={`ll-post-author mt-3 text-sm ${darkMode?"text-white/55":"text-black/55"}`}>Posted by <strong className={darkMode?"text-white":"text-black"}>{job.postedBy}</strong> · {formatPostedDate(job.createdAt)}</p>
 
-        <div className="mt-4 flex flex-wrap gap-2 text-xs font-black">{job.vehicleNeeded?<span className="rounded-full bg-[#eef2ff] px-3 py-2 text-black">{job.vehicleNeeded}</span>:null}<span className="rounded-full bg-[#eef2ff] px-3 py-2 text-black">{job.city}</span>{isOwner && isPro ? <span className="rounded-full bg-black px-3 py-2 text-white">{job.viewCount||0} views</span> : null}</div>
 
         {isOwner && (job.viewCount || 0) > 0 ? <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${darkMode?"border-[#f6b800]/25 bg-[#f6b800]/[.07]":"border-[#d7b65c]/40 bg-white"}`}><div className="min-w-0"><p className={`text-[10px] font-black uppercase tracking-[.08em] ${darkMode?"text-[#f6b800]":"text-[#856500]"}`}>Listing activity</p><p className={`mt-1 text-xs font-semibold ${darkMode?"text-white/70":"text-black/60"}`}>{job.viewCount} {job.viewCount===1?"view":"views"} on this listing</p></div><button type="button" onClick={onOpenAnalytics} className={`min-h-10 shrink-0 rounded-xl border px-4 text-[11px] font-black ${darkMode?"border-[#f6b800]/45 bg-[#f6b800]/10 text-[#f6b800]":"border-[#d7b65c]/65 bg-white text-[#674e00]"}`}>{isPro?"View analytics":"Pro analytics"}</button></div>:null}
 
-        <details className={`mt-5 border ${darkMode?"border-white/10":"border-black/10"}`}>
+        <details className={`ll-post-details mt-5 border ${darkMode?"border-white/10":"border-black/10"}`}>
           <summary className="cursor-pointer list-none px-4 py-4 text-sm font-black uppercase tracking-wide">View full details</summary>
           <div className={`border-t p-4 ${darkMode?"border-white/10":"border-black/10"}`}>
             {job.listingType === "asset" ? <VehicleFullDetails description={job.description} city={job.city} dealershipId={job.dealershipId || null} darkMode={darkMode} /> : <p className={`text-sm leading-7 ${darkMode?"text-white/70":"text-black/65"}`}>{job.description}</p>}
@@ -830,8 +830,8 @@ function JobCard({ job, darkMode, isOwner, ownerReady, onShare, onReport, onOpen
           </div>
         </details>
 
-        {ownerReady&&!isOwner&&job.listingType!=="asset"?<button type="button" onClick={()=>setApplyOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-sm font-black text-black">Apply with LoadLink profile</button>:null}
-        <div className={`mt-4 grid ${isOwner?"grid-cols-1":"grid-cols-2"} overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}><button onClick={onShare} className={`flex min-h-12 items-center justify-center gap-2 border-r text-xs font-black uppercase ${darkMode?"border-white/10":"border-black/10"}`}><ShareIcon/>Share</button>{ownerReady&&!isOwner?<button onClick={onReport} className="flex min-h-12 items-center justify-center gap-2 text-xs font-black uppercase text-red-500"><ReportIcon/>Report</button>:null}</div>
+        {ownerReady&&!isOwner&&job.listingType!=="asset"?<button type="button" onClick={()=>setApplyOpen(true)} className="ll-post-primary mt-3 flex min-h-12 w-full items-center justify-center bg-[#f6b800] px-4 text-sm font-black text-black">Apply with LoadLink profile</button>:null}
+        <div className={`ll-post-secondary mt-4 grid ${isOwner?"grid-cols-1":"grid-cols-2"} overflow-hidden border ${darkMode?"border-white/10":"border-black/10"}`}><button onClick={onShare} className={`flex min-h-12 items-center justify-center gap-2 border-r text-xs font-black uppercase ${darkMode?"border-white/10":"border-black/10"}`}><ShareIcon/>Share</button>{ownerReady&&!isOwner?<button onClick={onReport} className="flex min-h-12 items-center justify-center gap-2 text-xs font-black uppercase text-red-500"><ReportIcon/>Report</button>:null}</div>
         {isOwner?<div className="mt-3 grid grid-cols-2 gap-3"><button onClick={onEdit} className="border border-[#f6b800] px-4 py-3 text-xs font-black uppercase text-[#b88900]">Edit post</button><button onClick={onDelete} className="border border-red-500/70 px-4 py-3 text-xs font-black uppercase text-red-500">Delete post</button></div>:null}
       </div>
       {ownerReady&&!isOwner&&applyOpen?<ContractApplicationDraft kind={job.listingType==="contract"?"contract":"job"} listingId={job.id} title={job.title} city={job.city} rate={job.rate} vehicle={job.vehicleNeeded||job.group} darkMode={darkMode} onClose={()=>setApplyOpen(false)}/>:null}

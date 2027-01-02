@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
+import {LoadLinkFilterTrigger,LoadLinkFilterPanel} from "@/components/LoadLinkFilterControl";
 import LoadLinkImage from "@/components/LoadLinkImage";
 import {NearbyDistanceBadge} from "@/components/NearbyLocationControl";
 import {useNearbyListings,useNearbyLocation} from "@/components/NearbyLocationProvider";
@@ -10,7 +11,7 @@ import {supabase} from "@/lib/supabaseClient";
 type Vacancy={id:string;user_id:string;title:string;company_name:string;city:string;province:string;listing_term:string;employment_type:string;licence_code:string;min_years_experience:number;requires_prdp:boolean;vehicle_type:string;pay_terms:string;description:string;created_at:string};
 type Profile={licence_code:string;years_experience:number;prdp_expiry:string|null;prdp_expires_at:string|null;status:string};
 export default function DriverVacancyResults({term,keyword,city,darkMode}:{term:"job"|"contract";keyword:string;city:string;darkMode:boolean}){
- const [rows,setRows]=useState<Vacancy[]>([]);const [licence,setLicence]=useState("");
+ const [rows,setRows]=useState<Vacancy[]>([]);const [licence,setLicence]=useState("");const [licenceOpen,setLicenceOpen]=useState(false);
  const [page,setPage]=useState(0);const [total,setTotal]=useState(0);const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");const [profile,setProfile]=useState<Profile|null>(null);const pageSize=12;
  const {nearest,origin}=useNearbyLocation();
@@ -52,21 +53,17 @@ export default function DriverVacancyResults({term,keyword,city,darkMode}:{term:
  return <section aria-label={term==="job"?"Professional driver vacancies":"Professional driver contracts"} className="space-y-4">
   <div className="flex flex-wrap items-center justify-between gap-3">
    <div><h3 className="text-xl font-black">Professional Driver {term==="job"?"Jobs":"Contracts"}</h3><p className="mt-1 text-xs font-semibold opacity-60">{loading?"Loading opportunities…":countLabel}{nearest&&total>maximumNearby?" · Nearest among the latest 200":""}</p></div>
-   <label className="block text-xs font-semibold">Licence category
-    <select className={`mt-1.5 h-11 rounded-xl border px-3 text-sm ${control}`} value={licence} onChange={e=>{setLicence(e.target.value);setPage(0)}}>
-     <option value="">All licence categories</option>{["B","EB","C1","C","EC1","EC"].map(x=><option key={x} value={x}>{x}</option>)}
-    </select>
-   </label>
+   <LoadLinkFilterTrigger count={licence?1:0} open={licenceOpen} onClick={()=>setLicenceOpen(true)}/><LoadLinkFilterPanel open={licenceOpen} onClose={()=>setLicenceOpen(false)} darkMode={darkMode} footer={<><button type="button" className="ll-filter-reset" onClick={()=>{setLicence("");setPage(0)}}>Clear all</button><button type="button" className="ll-filter-apply" onClick={()=>setLicenceOpen(false)}>Show opportunities</button></>}><label className="ll-filter-field"><span>Licence category</span><select value={licence} onChange={e=>{setLicence(e.target.value);setPage(0)}}><option value="">All licence categories</option>{["B","EB","C1","C","EC1","EC"].map(x=><option key={x} value={x}>{x}</option>)}</select></label></LoadLinkFilterPanel>
   </div>
   {loading?<div className={`min-h-28 animate-pulse rounded-2xl border ${surface}`}/>:error?<p role="alert" className="rounded-xl border border-red-500/30 p-4 text-sm text-red-600">Could not load driver opportunities: {error}</p>
   :!displayed.length?<p className={`rounded-2xl border p-6 text-sm opacity-70 ${surface}`}>No driver opportunities match these filters. Try another location, licence or search term.</p>
-  :<div className="grid gap-4">{displayed.map(v=><article key={v.id} className={`overflow-hidden rounded-[22px] border ${surface}`}>
+  :<div className="grid gap-4">{displayed.map(v=><article key={v.id} data-loadlink-post-card="driver" className={`overflow-hidden rounded-[22px] border ${surface}`}>
     <div className="grid md:grid-cols-[200px_minmax(0,1fr)]">
      <div className="relative min-h-36 overflow-hidden bg-black">
       <LoadLinkImage src="/images/driver-profile-hero.jpg" alt="Professional driver opportunity" className="absolute inset-0 h-full w-full object-cover"/>
      </div>
-     <div className="p-5">
-      <h4 className="text-xl font-black tracking-tight">{v.title}</h4>
+     <div className="ll-post-content p-5">
+      <h4 className="ll-post-title text-xl font-black tracking-tight">{v.title}</h4>
       <p className="mt-1 text-sm font-semibold opacity-65">{v.company_name} · {v.city}{v.province?", "+v.province:""}</p>
       <NearbyDistanceBadge place={listingTown(v)} />
       <p className="mt-3 text-sm">Licence: <strong>{v.licence_code}</strong> · Minimum {v.min_years_experience} years · {v.requires_prdp?"PrDP required":"PrDP not specified as required"}</p>

@@ -45,6 +45,7 @@ import "./loadlink-simple-dec02.css";
 import "./loadlink-search-system-dec29.css";
 import "./loadlink-nearby.css";
 import "./loadlink-welcome-guide.css";
+import "./loadlink-marketplace-unified.css";
 import WelcomeGuide from "@/components/WelcomeGuide";
 import NearbyLocationProvider from "@/components/NearbyLocationProvider";
 import VehicleDraftResumeToast from "@/components/VehicleDraftResumeToast";

@@ -6,6 +6,8 @@ import "./search-refresh.css";
 import { resultTown } from "@/lib/nearbyDistance";
 
 
+import {LoadLinkFilterTrigger,LoadLinkFilterPanel} from "@/components/LoadLinkFilterControl";
+import LoadLinkSortControl from "@/components/LoadLinkSortControl";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
 import LoadLinkIcon from "@/components/LoadLinkIcon";
 import {findProviders} from "@/lib/serviceDirectory";
@@ -326,13 +328,13 @@ export default function SearchResultsClient() {
         <div className="llSearchField"><MarketplaceSearchInput id="loadlink-results-search" value={input} onChange={setInput} onSubmit={submitSearch} scope={scope} darkMode={darkMode} placeholder={scope==="all"?"Search LoadLink":placeholderForScope(scope)} inventory={inventory} location={place} onOpenResult={href=>router.push(href)}/></div>
         <button type="submit" className="llSearchSubmit">Search</button>
       </form>
-      <div className="llSearchControlRow"><label className="llSearchScopePicker"><span>Category</span><select aria-label="Marketplace category" value={scope} onChange={event=>chooseScope(event.target.value as SearchScope)}>{visibleScopes.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label><div className="llSearchTools"><button type="button" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><FilterIcon/> Filters{place?" · "+place:""}</button><NearbyLocationControl darkMode={darkMode}/></div></div>
-      {filtersOpen&&<div className="llSearchFilters">
-        <label>Location</label><SouthAfricaLocationInput id="loadlink-results-location" value={place} onChange={setPlace} onNearMe={()=>{setPlace("");setNearest(true);if(!origin)void enableDevice();}} darkMode={darkMode} placeholder="City, town or province" ariaLabel="Filter by South African location" className="llSearchFilterInput"/>
-        {scope==="asset"&&<div className="llSearchVehicleFilters">{([["Year from",vehicleYearFrom,setVehicleYearFrom],["Year to",vehicleYearTo,setVehicleYearTo],["Maximum price (R)",vehicleMaximumPrice,setVehicleMaximumPrice],["Maximum mileage (km)",vehicleMaximumKm,setVehicleMaximumKm]] as Array<[string,string,(v:string)=>void]>).map(([label,value,setter])=><label key={label}>{label}<input className="llSearchFilterInput" type="number" min="0" value={value} onChange={e=>setter(e.target.value)}/></label>)}</div>}
-        {origin&&<label className="llSearchSort"><input type="checkbox" checked={nearbyFirst} onChange={e=>setNearest(e.target.checked)}/> Sort nearest first</label>}
-        <div className="llSearchFilterActions"><Link href="/location-settings">Location settings</Link><button type="button" className="llSearchSubmit" onClick={()=>{submitSearch();setFiltersOpen(false)}}>Apply filters</button></div>
-      </div>}
+      <div className="llSearchControlRow"><label className="llSearchScopePicker"><span>Category</span><select aria-label="Marketplace category" value={scope} onChange={event=>chooseScope(event.target.value as SearchScope)}>{visibleScopes.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label><NearbyLocationControl darkMode={darkMode}/></div>
+      <div className="ll-marketplace-toolbar ll-search-toolbar"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":"relevance"} onChange={v=>setNearest(v==="nearby")} options={[{value:"relevance",label:"Relevance"},...(origin?[{value:"nearby",label:"Nearest first"}]:[])]}/><LoadLinkFilterTrigger open={filtersOpen} count={[place,vehicleYearFrom,vehicleYearTo,vehicleMaximumPrice,vehicleMaximumKm].filter(Boolean).length} onClick={()=>setFiltersOpen(true)}/></div>
+      <LoadLinkFilterPanel open={filtersOpen} onClose={()=>setFiltersOpen(false)} darkMode={darkMode} footer={<><button type="button" className="ll-filter-reset" onClick={()=>{setPlace("");setVehicleYearFrom("");setVehicleYearTo("");setVehicleMaximumPrice("");setVehicleMaximumKm("");}}>Clear all</button><button type="button" className="ll-filter-apply" onClick={()=>{submitSearch();setFiltersOpen(false)}}>Apply filters</button></>}>
+        <div className="ll-filter-field"><span>Location</span><SouthAfricaLocationInput id="loadlink-results-location" value={place} onChange={setPlace} onNearMe={()=>{setPlace("");setNearest(true);if(!origin)void enableDevice();}} darkMode={darkMode} placeholder="City, town or province" ariaLabel="Filter by South African location" className="llSearchFilterInput"/></div>
+        {scope==="asset"&&<div className="ll-filter-field-grid">{([["Year from",vehicleYearFrom,setVehicleYearFrom],["Year to",vehicleYearTo,setVehicleYearTo],["Maximum price (R)",vehicleMaximumPrice,setVehicleMaximumPrice],["Maximum mileage (km)",vehicleMaximumKm,setVehicleMaximumKm]] as Array<[string,string,(v:string)=>void]>).map(([label,value,setter])=><label className="ll-filter-field" key={label}><span>{label}</span><input type="number" min="0" value={value} onChange={e=>setter(e.target.value)}/></label>)}</div>}
+        <Link href="/location-settings" className="text-sm underline">Location settings</Link>
+      </LoadLinkFilterPanel>
     </div></section>
     <section data-loadlink-search-results="true" className="llSearchWidth llSearchResults">
       <div className="llSearchResultHead"><h2>{resultCountLabel}</h2>{scope==="service"&&<Link href={routeForScope("service",activeQuery,activeLocation)}>Service directory</Link>}</div>

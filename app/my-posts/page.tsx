@@ -1,5 +1,6 @@
 "use client";
 
+import {LoadLinkFilterTrigger,LoadLinkFilterPanel} from "@/components/LoadLinkFilterControl";
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
 
 
@@ -84,6 +85,7 @@ export default function MyPostsPage() {
   const [listings, setListings] = useState<MyListing[]>([]);
   const [verificationStatuses, setVerificationStatuses] = useState<VerificationMap>({});
   const [filter, setFilter] = useState<Filter>("all");
+  const [filterOpen,setFilterOpen]=useState(false);
   const [sortMode, setSortMode] = useState<MyPostsSort>("newest");
   const [currentPage, setCurrentPage] = useState(1);
   const [message, setMessage] = useState("");
@@ -317,15 +319,9 @@ export default function MyPostsPage() {
       </section>
 
       <section className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="no-scrollbar flex flex-wrap gap-2 pb-1">
-            <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>All</FilterButton>
-            <FilterButton active={filter === "active"} onClick={() => setFilter("active")}>Live</FilterButton>
-            <FilterButton active={filter === "review"} onClick={() => setFilter("review")}>Review</FilterButton>
-            <FilterButton active={filter === "closed"} onClick={() => setFilter("closed")}>Completed</FilterButton>
-          </div>
-          <LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as MyPostsSort)} options={[{ value: "newest", label: "Newest first" }, { value: "views", label: "Most viewed" }, { value: "status", label: "Status" }, { value: "oldest", label: "Oldest first" }]} />
-        </div>
+        <div className="ll-marketplace-toolbar mb-4"><LoadLinkSortControl darkMode={darkMode} value={sortMode} onChange={(value) => setSortMode(value as MyPostsSort)} options={[{ value: "newest", label: "Newest first" }, { value: "views", label: "Most viewed" }, { value: "status", label: "Status" }, { value: "oldest", label: "Oldest first" }]} /><LoadLinkFilterTrigger open={filterOpen} count={filter==="all"?0:1} onClick={()=>setFilterOpen(true)}/></div>
+        <LoadLinkFilterPanel open={filterOpen} onClose={()=>setFilterOpen(false)} darkMode={darkMode} footer={<><button type="button" className="ll-filter-reset" onClick={()=>setFilter("all")}>Clear all</button><button type="button" className="ll-filter-apply" onClick={()=>setFilterOpen(false)}>Show posts</button></>}><fieldset className="ll-filter-field"><legend>Post status</legend><div className="ll-filter-options">{([["all","All posts"],["active","Live"],["review","In review"],["closed","Completed"]] as const).map(([v,label])=><button type="button" key={v} aria-pressed={filter===v} onClick={()=>setFilter(v)}>{label}</button>)}</div></fieldset></LoadLinkFilterPanel>
+        <p className="mb-3 text-xs font-semibold opacity-65">{filter==="all"?"All posts":filter==="active"?"Live posts":filter==="review"?"Posts under review":"Completed posts"} · {filteredListings.length}</p>
 
         {message ? <div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm font-bold text-red-500">{message}</div> : null}
 
@@ -348,15 +344,15 @@ export default function MyPostsPage() {
                 }
 
                 return (
-                  <article key={listing.id} className={`overflow-hidden rounded-[22px] border ${surface}`}>
-                    <div className="grid grid-cols-[112px_minmax(0,1fr)] md:grid-cols-[168px_minmax(0,1fr)]">
-                      <div className="relative min-h-[148px] overflow-hidden bg-black md:min-h-[190px]">
+                  <article key={listing.id} data-loadlink-post-card="owned" className={`overflow-hidden rounded-[22px] border ${surface}`}>
+                    <div className="ll-owned-post-grid grid grid-cols-[112px_minmax(0,1fr)] md:grid-cols-[168px_minmax(0,1fr)]">
+                      <div className="ll-owned-post-thumb relative min-h-[148px] overflow-hidden bg-black md:min-h-[190px]">
                         <LoadLinkImage src={listing.photos?.[0] || "/images/jobs/job-card-1.jpg"} alt={listing.title} loading="lazy" className="h-full w-full object-cover" />
                         <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[8px] font-black uppercase tracking-[.08em] ${tone}`}>{state}</span>
                         {verificationStatus === "verified" ? <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-black/75 px-2.5 py-1 text-[8px] font-black text-white">{verificationStatus.replaceAll("_", " ")}</span> : null}
                       </div>
 
-                      <div className="min-w-0 p-3.5 md:p-5">
+                      <div className="ll-owned-post-copy min-w-0 p-3.5 md:p-5">
                         <div className="flex min-w-0 items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className={`truncate text-[9px] font-black uppercase tracking-[.11em] ${muted}`}>{listing.city} · {listing.vehicle_group}</p>
@@ -369,7 +365,7 @@ export default function MyPostsPage() {
                         <div className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold ${muted}`}>
                           <span>{listing.view_count || 0} views</span>
                           <span>Submitted {shortDate(listing.created_at)}</span>
-                          <span>{state}</span>
+                          
                         </div>
 
                         {inactive ? (
@@ -418,7 +414,7 @@ export default function MyPostsPage() {
                             </details>
                           </div>
                         ) : (
-                          <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+                          <div className="ll-owned-post-actions mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
                             <Link href={`/submissions/${listing.id}`} className={`flex h-9 min-w-[54px] items-center justify-center whitespace-nowrap rounded-xl border px-2.5 text-[11px] font-black ${darkMode ? "border-white/15" : "border-black/10"}`}>View</Link>
                             <button type="button" onClick={() => setEditing(listing)} className="h-9 min-w-0 truncate rounded-xl bg-[#f6b800] px-2 text-[11px] font-black leading-none text-black sm:px-3">Edit post</button>
                             <details className="relative shrink-0">
@@ -554,7 +550,7 @@ function ReviewPostCard({ listing, darkMode, surface, muted, onEdit }: { listing
   const rejected = moderation === "rejected";
   const feedback = listing.moderation_notes || (rejected ? "LoadLink needs a correction before this post can go live." : "Your submission is complete. No action is needed right now.");
   return (
-    <article className={`overflow-hidden rounded-[24px] border ${surface}`}>
+    <article data-loadlink-post-card="review" className={`overflow-hidden rounded-[24px] border ${surface}`}>
       <div className="flex gap-4 p-4 sm:p-5">
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[18px] bg-black sm:h-28 sm:w-28">
           <LoadLinkImage src={listing.photos?.[0] || "/images/jobs/job-card-1.jpg"} alt={listing.title} loading="lazy" className="h-full w-full object-cover" />

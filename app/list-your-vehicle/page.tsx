@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import LoadLinkSiteHeader from "@/components/LoadLinkSiteHeader";
+import LoadLinkLoading from "@/components/LoadLinkLoading";
 
 import { scopeVehicleDraft, readVehicleDraft, readVehicleWizardStep, hasVehicleDraft, clearVehicleDraft } from "@/lib/vehicleDraft";
 import { getVehicleListingAccess } from "@/lib/packageAccess";
@@ -30,9 +31,7 @@ type DealerPostingGate = "review" | "setup" | "changes" | "classification" | nul
 
 const entitledPlanStates = new Set(["active", "trial", "trialing", "grace_period", "cancelled"]);
 
-function ListingSetupStatus({label}:{label:string}){
-  return <section role="status" className="mx-auto max-w-3xl px-5 py-8"><p className="text-sm font-semibold">{label}…</p><div className="mt-4 h-1 overflow-hidden rounded-full bg-current/10"><div className="h-full w-1/3 animate-pulse rounded-full bg-[#eeb939]"/></div></section>;
-}
+function ListingSetupStatus({label}:{label:string}){return <><span className="sr-only" role="status">{label}</span><LoadLinkLoading/></>}
 export default function ListYourVehiclePage(){return <Suspense fallback={<ListingSetupStatus label="Opening marketplace"/>}><ListingEntryPage/></Suspense>}
 function ListingEntryPage() {
   const queryKey=useSearchParams().toString();
@@ -128,7 +127,7 @@ function ListingEntryPage() {
   }, [booted, dealershipRoute, entryMode, retry, queryKey]);
 
 
-  if (!booted) return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/><ListingSetupStatus label="Opening vehicle marketplace"/></main>;
+  if (!booted) return <ListingSetupStatus label="Opening vehicle marketplace"/>;
   if (entryMode && dealershipRoute) return <LegacyVehicleListingPage entryMode={entryMode} initialPackage="dealer" resumeDraft={new URLSearchParams(typeof window !== "undefined" ? window.location.search : "").get("resume") === "1"} />;
 
   if (!entryMode) {
@@ -154,6 +153,7 @@ function ListingEntryPage() {
     );
   }
 
+  if (!entryReady && !entryError) return <ListingSetupStatus label="Checking listing access"/>;
   if (!entryReady) {
     return <main className={`min-h-screen ${page}`}><LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme}/><section className="mx-auto max-w-3xl px-5 pt-7"><Link href="/list-your-vehicle" className="text-sm underline">Back to marketplace</Link><h1 className="mt-4 text-2xl font-bold">{entryMode==="mobile-unit"?"List a mobile unit":"List a vehicle"}</h1><p className="mt-2 text-sm opacity-70">{entryMode==="mobile-unit"?"Kitchens, cold rooms, toilets, clinics, offices and other portable units.":"Trucks, trailers, bakkies and vans."}</p>{entryError?<div role="alert" className="mt-5"><p>We could not check your account. Your draft is safe.</p><button type="button" onClick={()=>{setEntryError(false);setRetry(v=>v+1)}} className="mt-3 rounded-lg bg-[#eeb939] px-5 py-3 font-semibold text-black">Try again</button></div>:<ListingSetupStatus label="Checking listing access"/>}</section></main>;
   }
