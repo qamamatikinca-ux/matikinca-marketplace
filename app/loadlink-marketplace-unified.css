@@ -160,3 +160,25 @@ html body .ll-billing-page .ll-billing-record-top strong{font-size:15px!importan
 html body .ll-billing-page .ll-billing-record-top p,.ll-billing-page .ll-billing-state{font-size:12px!important;line-height:1.5!important}
 html body .ll-billing-page .ll-billing-support{display:flex!important;gap:12px!important;align-items:center!important;flex-wrap:wrap!important;padding:5px 0!important}
 html body .ll-billing-page .ll-billing-support a{font-size:13px!important;min-height:44px!important;padding:8px 0!important;text-decoration:underline!important;text-underline-offset:4px;color:inherit!important;background:transparent!important;border:0!important;box-shadow:none!important;font-weight:650!important}
+
+/* Vehicle marketplace — one unobstructed browse view and four fully visible categories. */
+html body #vehicle-marketplace.ll-vehicle-marketplace{padding-top:26px!important}
+html body #vehicle-marketplace .ll-vehicle-search{margin-top:18px!important;margin-bottom:0!important}
+html body #vehicle-marketplace .ll-vehicle-categories{display:grid!important;grid-template-columns:.72fr .92fr 1fr 1.42fr;gap:5px!important;margin:20px 0 0!important;max-width:620px;min-width:0}
+html body #vehicle-marketplace .ll-vehicle-categories>button{display:flex!important;align-items:center;justify-content:center;min-width:0!important;width:100%!important;margin:0!important;min-height:44px!important;height:auto!important;padding:7px 5px!important;border:1px solid #8884!important;border-radius:22px!important;background:transparent!important;color:inherit!important;font-size:12px!important;font-weight:600!important;line-height:1.2!important;text-align:center;white-space:normal!important;box-shadow:none!important}
+html body #vehicle-marketplace .ll-vehicle-categories>button[aria-pressed=true]{background:#efb735!important;border-color:#efb735!important;color:#171717!important}
+html body #vehicle-marketplace .ll-vehicle-toolbar{margin-top:24px!important;padding-top:0!important;border-top:0!important}
+html body #vehicle-marketplace .ll-vehicle-toolbar .ll-unified-sort-wrap{flex:0 1 auto!important}
+html body #vehicle-marketplace .ll-vehicle-results-meta{margin-top:12px!important;padding-top:10px!important;border-top:1px solid #8883!important}
+html body #vehicle-marketplace .ll-vehicle-card-grid{margin-top:17px!important}
+html body .ll-filter-dialog .ll-vehicle-filter-choices,html body .ll-filter-dialog .ll-vehicle-intent-choices{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+html body .ll-filter-dialog .ll-vehicle-intent-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+html body .ll-filter-dialog :is(.ll-vehicle-filter-choices,.ll-vehicle-intent-choices)>button{min-width:0!important;width:100%!important;min-height:46px!important;padding:9px 7px!important;line-height:1.3!important;font-size:13px!important;font-weight:600!important;white-space:normal!important;color:var(--uf-text)!important;background:var(--uf-soft)!important;border:1px solid var(--uf-line)!important;border-radius:10px!important;box-shadow:none!important}
+html body .ll-filter-dialog :is(.ll-vehicle-filter-choices,.ll-vehicle-intent-choices)>button[aria-pressed=true]{background:#efb735!important;color:#171717!important;border-color:#efb735!important}
+html body .ll-filter-dialog .ll-vehicle-filter-more{border-top:1px solid var(--uf-line);padding-top:12px;color:var(--uf-text)}
+html body .ll-filter-dialog .ll-vehicle-filter-more>summary{display:flex!important;justify-content:space-between;align-items:center;min-height:36px;cursor:pointer;font-size:14px;font-weight:650;list-style:none}
+html body .ll-filter-dialog .ll-vehicle-filter-more>summary::-webkit-details-marker{display:none}
+html body .ll-filter-dialog .ll-vehicle-filter-extra{display:grid;gap:12px;padding-top:12px}
+html body .ll-filter-dialog .ll-filter-field select[data-loadlink-native-ui=true]{appearance:auto!important;-webkit-appearance:menulist!important}
+html body .ll-filter-dialog>footer button:disabled{opacity:.52;cursor:not-allowed}
+@media(min-width:750px){html body #vehicle-marketplace .ll-vehicle-categories{gap:10px!important}html body #vehicle-marketplace .ll-vehicle-categories>button{font-size:14px!important}html body #vehicle-marketplace.ll-vehicle-marketplace{padding-top:36px!important}}

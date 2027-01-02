@@ -37,6 +37,7 @@ function ListingEntryPage() {
   const queryKey=useSearchParams().toString();
   const { darkMode, toggleTheme } = useLoadLinkTheme();
   const [booted, setBooted] = useState(false);
+  const [browseOnly,setBrowseOnly]=useState(false);
   const [entryMode, setEntryMode] = useState<EntryMode>("");
   const [dealershipRoute, setDealershipRoute] = useState(false);
   const [entryReady, setEntryReady] = useState(false);
@@ -49,6 +50,7 @@ function ListingEntryPage() {
 
   useEffect(() => {
     const sync = () => {const url = new URL(window.location.href);
+    setBrowseOnly(url.searchParams.get("view")==="marketplace" || /^#vehicle-marketplace(?:-|$)/.test(url.hash));
     const requested = url.searchParams.get("entry");
     const mode: EntryMode = requested === "vehicle" || requested === "mobile-unit" ? requested : "";
     // Read the browser entry URL once on mount; this is not derived React state.
@@ -67,6 +69,8 @@ function ListingEntryPage() {
     setBooted(true);setEntryError(false);
     if(mode) void import("./LegacyVehicleListingPage");
     }; sync();
+    window.addEventListener("hashchange",sync);
+    return ()=>window.removeEventListener("hashchange",sync);
   }, [queryKey]);
 
   function openEntry(mode: Exclude<EntryMode,"">){
@@ -134,7 +138,7 @@ function ListingEntryPage() {
     return (
       <main className={`min-h-screen ${page}`} data-loadlink-vehicle-portal="working-entry-v11">
         <LoadLinkSiteHeader darkMode={darkMode} onToggleTheme={toggleTheme} />
-        <section className="relative flex min-h-[600px] w-full items-end overflow-hidden bg-black text-white md:min-h-[620px]">
+        {!browseOnly?<section className="relative flex min-h-[600px] w-full items-end overflow-hidden bg-black text-white md:min-h-[620px]">
           <Image fill sizes="100vw" loading="eager" fetchPriority="high" src="/images/jobs/jobs-hero-fleet.jpg" alt="LoadLink commercial trucks, trailers and mobile units" className="absolute inset-0 h-full w-full object-cover object-center" />
           <div className="absolute inset-0 bg-gradient-to-b from-black/18 via-black/48 to-black/94" />
           <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-10 pt-20 text-center">
@@ -143,11 +147,11 @@ function ListingEntryPage() {
             <div data-loadlink-vehicle-entry-actions="true" className="mx-auto mt-6 grid w-full max-w-md gap-3">
               <button type="button" data-loadlink-hero-pill="true" data-variant="primary" onClick={() => openEntry("vehicle")} className="flex min-h-14 w-full items-center justify-center rounded-full border border-[#f6b800] bg-[#f6b800] px-6 text-sm font-black uppercase tracking-[.1em] text-black shadow-[0_12px_32px_rgba(0,0,0,.28)] transition active:scale-[.99]">List vehicle</button>
               <button type="button" data-loadlink-hero-pill="true" data-variant="primary" onClick={() => openEntry("mobile-unit")} className="flex min-h-14 w-full items-center justify-center rounded-full border border-[#f6b800] bg-[#f6b800] px-6 text-sm font-black uppercase tracking-[.1em] text-black shadow-[0_12px_32px_rgba(0,0,0,.28)] transition active:scale-[.99]">List mobile unit</button>
-              <a href="#vehicle-marketplace" data-loadlink-hero-pill="true" data-variant="secondary" className="flex min-h-14 w-full items-center justify-center rounded-full border border-white/55 bg-black/80 px-6 text-sm font-black uppercase tracking-[.1em] text-white shadow-[0_12px_32px_rgba(0,0,0,.24)] backdrop-blur transition active:scale-[.99]">Browse marketplace</a>
+              <Link href="/list-your-vehicle?view=marketplace" data-loadlink-hero-pill="true" data-variant="secondary" className="flex min-h-14 w-full items-center justify-center rounded-full border border-white/55 bg-black/80 px-6 text-sm font-black uppercase tracking-[.1em] text-white shadow-[0_12px_32px_rgba(0,0,0,.24)] backdrop-blur transition active:scale-[.99]">Browse marketplace</Link>
             </div>
           </div>
-        </section>
-        <div id="vehicle-marketplace" className="scroll-mt-20"><VehicleMarketplaceHub darkMode={darkMode} /></div>
+        </section>:null}
+        <VehicleMarketplaceHub darkMode={darkMode} />
 
       </main>
     );

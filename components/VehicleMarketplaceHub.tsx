@@ -8,6 +8,7 @@ import ListingHeart from "@/components/ListingHeart";
 
 import {loadPublicActivityCatalog} from "@/lib/publicActivityCatalog";
 import LoadLinkSortControl from "@/components/LoadLinkSortControl";
+import {LoadLinkFilterTrigger,LoadLinkFilterPanel} from "@/components/LoadLinkFilterControl";
 import {vehiclePriceSignal} from "@/lib/vehicleMarketGuide";
 
 
@@ -22,11 +23,8 @@ import DealershipListingActions20260822 from "@/components/DealershipListingActi
 import { formatListingRate } from "@/lib/formatCurrency";
 import { flexibleMatch, normaliseSearch } from "@/lib/smartSearch";
 import { matchesSouthAfricanLocation, locationSearchTerms } from "@/lib/southAfricaLocations";
-import { truckCatalog } from "@/lib/truckCatalog";
-import { lightCommercialCatalog } from "@/lib/southAfricanLightCommercialCatalog";
 import MarketplaceSearchInput from "@/components/MarketplaceSearchInput";
 import { listingToSearchResult, parseMarketplaceQuery } from "@/lib/loadlinkSearch";
-import VehicleMakeModelPicker, { type MarketBrand } from "@/components/VehicleMakeModelPicker";
 
 type VehicleRow = {
   id: string;
@@ -48,13 +46,20 @@ type VehicleRow = {
   dealership_name?: string | null;
   dealership_slug?: string | null;
   dealership_logo?: string | null;
-  brand?: string|null; model?: string|null; vehicle_year?:number|null; odometer_km?:number|null; price_amount?:number|null; province?:string|null;
+  price_type?:string|null; rate_unit?:string|null; rate_amount?:number|null; vehicle_type?:string|null; brand?: string|null; model?: string|null; vehicle_year?:number|null; odometer_km?:number|null; price_amount?:number|null; province?:string|null;
 };
 
 type ViewMode = "all" | "vehicles" | "trucks" | "trailers_units";
 type EquipmentKind = "vehicle" | "truck" | "trailer" | "mobile_unit" | "equipment";
 type Intent = "all" | "sale" | "rental";
 type SortMode = "newest" | "price_low" | "price_high";
+type Filters = {mode:ViewMode;intent:Intent;makeQuery:string;modelQuery:string;unitType:string;yearFrom:string;yearTo:string;priceMin:string;priceMax:string;mileageMax:string;placeQuery:string};
+const CLEAR_FILTERS:Filters={mode:"all",intent:"all",makeQuery:"",modelQuery:"",unitType:"all",yearFrom:"",yearTo:"",priceMin:"",priceMax:"",mileageMax:"",placeQuery:""};
+const EQUIPMENT_OPTIONS:readonly {value:ViewMode;label:string;short:string}[]=[{value:"all",label:"All equipment",short:"All"},{value:"trucks",label:"Trucks",short:"Trucks"},{value:"vehicles",label:"Vehicles",short:"Vehicles"},{value:"trailers_units",label:"Trailers, mobile units & equipment",short:"Trailers & units"}];
+const INTENT_OPTIONS:readonly {value:Intent;label:string}[]=[{value:"all",label:"All listings"},{value:"sale",label:"For sale"},{value:"rental",label:"For rent"}];
+function filterCount(filters:Filters){return Object.keys(filters).filter(key=>filters[key as keyof Filters]!==CLEAR_FILTERS[key as keyof Filters]).length;}
+function changeEquipment(filters:Filters,mode:ViewMode):Filters{return filters.mode===mode?filters:{...filters,mode,makeQuery:"",modelQuery:"",unitType:"all",...(mode==="trucks"||mode==="vehicles"?{}:{yearFrom:"",yearTo:"",mileageMax:""})};}
+
 
 const SEEN_KEY = "loadlink-seen-listings-v2";
 const RECENT_KEY = "loadlink-recent-viewed-jobs";
@@ -78,7 +83,7 @@ function isMobileUnit(row: VehicleRow) {
 // Respect the listing's explicit category, including legacy records such as
 // "Listing type: Mobile fridge". Never default unrecognised stock to Trucks.
 function equipmentKind(row: VehicleRow): EquipmentKind {
-  const type = readMeta(row.description, "Listing type").toLowerCase();
+  const type = (readMeta(row.description, "Listing type") || row.vehicle_type || "").toLowerCase();
   const subtype = readMeta(row.description, "Vehicle subtype").toLowerCase();
   const group = String(row.vehicle_group || "").toLowerCase();
   const title = String(row.title || "").toLowerCase();
@@ -141,13 +146,13 @@ function catalogueMake(name: string) {
 }
 function rowHasMake(row: VehicleRow, make: string) {
   const wanted = normaliseSearch(make);
-  const explicit = normaliseSearch(readMeta(row.description, "Make") || readMeta(row.description, "Brand"));
+  const explicit = normaliseSearch(row.brand || readMeta(row.description, "Make") || readMeta(row.description, "Brand"));
   if (explicit) return explicit === wanted || explicit.startsWith(wanted + " ") || wanted.startsWith(explicit + " ");
   return (" " + normaliseSearch(row.title || "") + " ").includes(" " + wanted + " ");
 }
 function rowHasModel(row: VehicleRow, model: string) {
   const wanted = normaliseSearch(model);
-  const explicit = normaliseSearch(readMeta(row.description, "Model") || readMeta(row.description, "Variant"));
+  const explicit = normaliseSearch(row.model || readMeta(row.description, "Model") || readMeta(row.description, "Variant"));
   if (explicit) return explicit === wanted || explicit.startsWith(wanted + " ") || wanted.startsWith(explicit + " ");
   return (" " + normaliseSearch(row.title || "") + " ").includes(" " + wanted + " ");
 }
@@ -157,23 +162,33 @@ function intentMatch(row: VehicleRow, intent: Intent) {
   const offer = readMeta(row.description, "Offer").toLowerCase();
   const title = String(row.title || "").toLowerCase();
   const rate = String(row.rate || "").toLowerCase();
+  const structured = String(row.price_type || "").toLowerCase();
+  const unit = String(row.rate_unit || "").toLowerCase();
   const forSale = Boolean(readMeta(row.description, "Sale price")) ||
-    /sale|purchase|buy/.test(offer) ||
+    /sale|purchase|buy/.test(offer+" "+structured) ||
     /for sale|available to buy/.test(title);
   const forRent = Boolean(readMeta(row.description, "Rental rate")) ||
-    /rent|hire|lease/.test(offer) ||
+    /rent|hire|lease|daily|weekly|monthly/.test(offer+" "+structured) ||
+    /^(hour|day|week|month|daily|weekly|monthly|hourly|per[_ -]?(hour|day|week|month))$/.test(unit) ||
     /for (?:hire|rent)|to rent/.test(title) ||
-    /(?:\b(?:a|per)\s*(?:day|week|month)\b|\/(?:day|week|month)\b)/.test(rate);
+    /(?:\b(?:a|per)\s*(?:hour|day|week|month)\b|\/\s*(?:hour|day|week|month)\b)/.test(rate);
+  // Legacy listings without an explicit offer are only shown in All listings
+  // rather than guessing whether the seller wants to rent or sell the asset.
   return intent === "sale" ? forSale : forRent;
 }
-
 function numericPrice(row: VehicleRow, intent: Intent) {
   const explicit = intent === "rental" ? readMeta(row.description, "Rental rate")
     : intent === "sale" ? readMeta(row.description, "Sale price")
     : readMeta(row.description, "Sale price") || readMeta(row.description, "Rental rate");
-  const raw = explicit || (intent === "all" ? String(row.rate || "") : "");
-  const match = raw.replace(/[\s,]/g, "").match(/(?:R|ZAR)?(\d+(?:\.\d+)?)/i);
-  return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+  if (explicit) {
+    const match = explicit.replace(/[\s,]/g, "").match(/(?:R|ZAR)?(\d+(?:\.\d+)?)/i);
+    if(match) return Number(match[1]);
+  }
+  if(intent!=="all"&&!intentMatch(row,intent))return Infinity;
+  if(row.price_amount!=null && Number.isFinite(Number(row.price_amount)))return Number(row.price_amount);
+  if(intent!=="sale"&&row.rate_amount!=null&&Number.isFinite(Number(row.rate_amount)))return Number(row.rate_amount);
+  const match=String(row.rate||"").replace(/[\s,]/g,"").match(/(?:R|ZAR)?(\d+(?:\.\d+)?)/i);
+  return match?Number(match[1]):Infinity;
 }
 
 function truckMileage(row: VehicleRow) {
@@ -239,8 +254,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
   const [mileageMax, setMileageMax] = useState("");
   const [placeQuery, setPlaceQuery] = useState("");
   const [keyword, setKeyword] = useState("");
-  const [makePickerOpen, setMakePickerOpen] = useState(false);
-  const [pickerPanel, setPickerPanel] = useState<"makes" | "models">("makes");
+  const [draft,setDraft]=useState<Filters|null>(null);
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -290,44 +304,16 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
     return () => window.removeEventListener("hashchange", syncHash);
   }, []);
 
-  const onModeChange = (next: ViewMode) => {
-    if (next === mode) return;
-    setMode(next);
-    setMakeQuery("");
-    setModelQuery("");
-    setUnitType("all");
-    setMakePickerOpen(false);
-  };
-  const makeModelVisible = mode === "trucks" || mode === "vehicles";
-  const brandOptions = useMemo<MarketBrand[]>(() => {
-    if (mode !== "trucks" && mode !== "vehicles") return [];
-    const stock = rows.filter(row => equipmentMatches(equipmentKind(row), mode));
-    const catalogue = mode === "trucks" ? truckCatalog : lightCommercialCatalog;
-    const brands = new Map<string, Set<string>>();
-    for (const brand of catalogue) {
-      const name = catalogueMake(brand.name);
-      brands.set(name, new Set(brand.models.map(model => model.name)));
-    }
-    for (const row of stock) {
-      const make = readMeta(row.description, "Make") || readMeta(row.description, "Brand");
-      if (!make) continue;
-      if (!brands.has(make)) brands.set(make, new Set());
-      const model = readMeta(row.description, "Model");
-      if (model) brands.get(make)?.add(model);
-    }
-    return [...brands.entries()].map(([name, modelNames]) => {
-      const matches = stock.filter(row => rowHasMake(row, name));
-      return {
-        name, count: matches.length,
-        models: [...modelNames].sort((a,b) => a.localeCompare(b)).map(model => ({
-          name: model, count: matches.filter(row => rowHasModel(row, model)).length,
-        })),
-      };
-    }).sort((a,b) => a.name.localeCompare(b.name));
-  }, [mode, rows]);
-
+  const applied:Filters={mode,intent,makeQuery,modelQuery,unitType,yearFrom,yearTo,priceMin,priceMax,mileageMax,placeQuery};
+  function applyFilters(next:Filters){
+    setMode(next.mode);setIntent(next.intent);setMakeQuery(next.makeQuery);setModelQuery(next.modelQuery);setUnitType(next.unitType);
+    setYearFrom(next.yearFrom);setYearTo(next.yearTo);setPriceMin(next.priceMin);setPriceMax(next.priceMax);setMileageMax(next.mileageMax);setPlaceQuery(next.placeQuery);setCurrentPage(1);
+  }
+  const onModeChange=(next:ViewMode)=>applyFilters(changeEquipment(applied,next));
+  function editDraft<K extends keyof Filters>(key:K,value:Filters[K]){setDraft(current=>current?{...current,[key]:value}:current);}
   const vehicleInventory=useMemo(()=>rows.map(row=>listingToSearchResult({...row,listing_kind:"asset"})),[rows]);
-  const matchedByFilters=useMemo(()=>{
+  function matchingRows(filters:Filters){
+    const {mode,intent,makeQuery,modelQuery,unitType,yearFrom,yearTo,priceMin,priceMax,mileageMax,placeQuery}=filters;
     const parsed=parseMarketplaceQuery(keyword,placeQuery,"asset");
     const filtered=rows.filter(row => {
       if (!equipmentMatches(equipmentKind(row), mode) || !intentMatch(row, intent)) return false;
@@ -335,10 +321,11 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
         [row.title, row.description, row.vehicle_group, row.city,row.brand,row.model,row.province, locationSearchTerms(row.city || "")].filter(Boolean).join(" "),
         parsed.tokens.join(" "),
       )) return false;
-      const year = row.vehicle_year||Number(readMeta(row.description, "Year"));
+      const yearText=readMeta(row.description,"Year");
+      const year = row.vehicle_year??(yearText?Number(yearText):NaN);
       const mileageText = readMeta(row.description, "Mileage");
       const mileage = row.odometer_km??(mileageText ? Number(mileageText.replace(/[^0-9.]/g, "")) : NaN);
-      const price = row.price_amount??numericPrice(row, intent);
+      const price = numericPrice(row, intent);
       const numericFilter = (value: string) =>
         value.trim() && Number.isFinite(Number(value)) ? Number(value) : null;
       const from = numericFilter(yearFrom), to = numericFilter(yearTo);
@@ -358,7 +345,7 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
       }
       return true;
     });
-    return [...filtered].sort((first,second)=>{
+    return filtered.sort((first,second)=>{
       if(sort!=="newest"){
         const a=numericPrice(first,intent),b=numericPrice(second,intent);
         if(!Number.isFinite(a))return Number.isFinite(b)?1:0;
@@ -367,15 +354,18 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
       }
       return new Date(second.created_at||0).getTime()-new Date(first.created_at||0).getTime();
     });
-  },[mode,rows,sort,intent,makeQuery,modelQuery,unitType,yearFrom,yearTo,priceMin,priceMax,mileageMax,placeQuery,keyword]);
+  }
+  const matchedByFilters=useMemo(()=>matchingRows(applied),[mode,rows,sort,intent,makeQuery,modelQuery,unitType,yearFrom,yearTo,priceMin,priceMax,mileageMax,placeQuery,keyword]);
+  const previewCount=draft?matchingRows(draft).length:matchedByFilters.length;
+  const filterInvalid=Boolean(draft&&((draft.priceMin&&draft.priceMax&&Number(draft.priceMin)>Number(draft.priceMax))||(draft.yearFrom&&draft.yearTo&&Number(draft.yearFrom)>Number(draft.yearTo))));
 
   const {ordered:visible,nearest:nearbyFirst,origin:nearbyOrigin}=useNearbyListings(matchedByFilters,listingTown);
   const {setNearest}=useNearbyLocation();
   useEffect(()=>{setCurrentPage(1);},[nearbyFirst,nearbyOrigin]);
 
   const promoted = useMemo(() =>
-    rows.filter(isActiveVehiclePromotion).sort((a,b) => Number(b.display_tier || 1) - Number(a.display_tier || 1) ||
-      new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()).slice(0, 6), [rows]);
+    matchedByFilters.filter(isActiveVehiclePromotion).sort((a,b) => Number(b.display_tier || 1) - Number(a.display_tier || 1) ||
+      new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()).slice(0, 6), [matchedByFilters]);
   const totalPages = Math.max(1, Math.ceil(visible.length / LISTINGS_PER_PAGE));
   const paginatedVisible = useMemo(() => {
     const start = (currentPage - 1) * LISTINGS_PER_PAGE;
@@ -446,70 +436,27 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
             scope="asset" darkMode={darkMode} placeholder="Make, model, equipment or price..." ariaLabel="Search vehicles"
             location={placeQuery} inventory={vehicleInventory} onOpenResult={href=>{window.location.href=href;}} />
         </div>
-        {makeModelVisible ? (
-          <section data-loadlink-vehicle-make-search="category-only"
-            className={"loadlink-glass mt-6 rounded-[24px] border p-4 shadow-[0_20px_60px_rgba(0,0,0,.12)] backdrop-blur-xl md:p-5 " +
-              (darkMode ? "border-white/20 bg-black/72 text-white" : "border-white/55 bg-[#b7b4ab]/85 text-black")}>
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="block min-w-0">
-                <span className={"mb-2 block text-[10px] font-black uppercase tracking-[.15em] " +
-                  (darkMode ? "text-white/70" : "text-[#70716f]")}>Make / manufacturer</span>
-                <button type="button" onClick={() => { setPickerPanel("makes"); setMakePickerOpen(true); }}
-                  className="flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#dedede] bg-white px-4 text-left text-base font-semibold text-[#171717]">
-                  <span className={makeQuery ? "truncate" : "truncate text-[#929292]"}>{makeQuery || "Select a make"}</span>
-                  <span aria-hidden="true">›</span>
-                </button>
-              </label>
-              <label className="block min-w-0">
-                <span className={"mb-2 block text-[10px] font-black uppercase tracking-[.15em] " +
-                  (darkMode ? "text-white/70" : "text-[#70716f]")}>Model or variant</span>
-                <button type="button" onClick={() => { setPickerPanel("models"); setMakePickerOpen(true); }}
-                  className="flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#dedede] bg-white px-4 text-left text-base font-semibold text-[#171717]">
-                  <span className={modelQuery ? "truncate" : "truncate text-[#929292]"}>{modelQuery || "Select a model"}</span>
-                  <span aria-hidden="true">›</span>
-                </button>
-              </label>
-            </div>
-            <button type="button"
-              onClick={() => document.getElementById("loadlink-vehicle-results")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className="mt-4 min-h-12 w-full rounded-xl border border-[#f6b800] bg-[#f6b800] px-7 text-sm font-black uppercase tracking-wide text-black transition active:scale-[.99]">
-              Search {mode}
-            </button>
-            {makeQuery || modelQuery ? <button type="button" onClick={() => { setMakeQuery(""); setModelQuery(""); }}
-              className={"mt-2 min-h-9 w-full text-xs font-semibold " + (darkMode ? "text-white/70" : "text-black/60")}>Clear make and model</button> : null}
-          </section>
-        ) : null}
-
-        <div data-loadlink-swipe-dots="true" className="loadlink-equipment-category-rail ll-vehicle-category-rail mt-3 flex max-w-full gap-2 overflow-x-auto snap-x pb-1" aria-label="Equipment categories">
-          {([["all", "All equipment"], ["trucks", "Trucks"], ["vehicles", "Vehicles"], ["trailers_units", "Trailers & units"]] as Array<[ViewMode, string]>).map(([value, label]) => (
-            <button key={value} type="button" onClick={() => onModeChange(value)} aria-pressed={mode===value} className={`snap-start shrink-0 rounded-full border px-4 py-2.5 text-xs font-black transition ${mode === value ? "border-[#f6b800] bg-[#f6b800] text-black" : surface}`}>{label}</button>
-          ))}
+        <div className="ll-vehicle-categories" data-loadlink-native-ui="true" data-loadlink-no-swipe-dots="true" aria-label="Equipment categories">
+          {EQUIPMENT_OPTIONS.map(({value,label,short})=><button type="button" key={value} aria-label={label} aria-pressed={mode===value} onClick={()=>onModeChange(value)}>{short}</button>)}
         </div>
-
-        {mode === "trailers_units" ? (
-          <label className={"mt-5 flex min-h-12 max-w-xl flex-wrap items-center gap-3 rounded-xl border px-4 " +
-            (darkMode ? "border-white/15 bg-[#141414] text-white" : "border-black/10 bg-white text-black")}>
-            <span className={"shrink-0 text-xs font-bold " + muted}>Type</span>
-            <select value={unitType} onChange={event => setUnitType(event.target.value)}
-              aria-label="Choose trailer, mobile unit or equipment type"
-              className="min-h-11 min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none">
-              {MOBILE_EQUIPMENT_TYPES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-            </select>
-          </label>
-        ) : null}
-        {makePickerOpen && makeModelVisible ? (
-          <VehicleMakeModelPicker darkMode={darkMode} title={mode === "trucks" ? "Trucks" : ("Vehicles")}
-            brands={brandOptions} currentMake={makeQuery} currentModel={modelQuery} initialPanel={pickerPanel}
-            onChoose={(make, model) => { setMakeQuery(make); setModelQuery(model); setMakePickerOpen(false); }}
-            onClose={() => setMakePickerOpen(false)} />
-        ) : null}
-
+        <div className="ll-marketplace-toolbar ll-vehicle-toolbar">
+          <LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortMode);}}}
+            options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}/>
+          <LoadLinkFilterTrigger open={Boolean(draft)} count={filterCount(applied)} id="vehicle-filter-title" onClick={()=>setDraft({...applied})}/>
+        </div>
+        {draft?<LoadLinkFilterPanel open onClose={()=>setDraft(null)} darkMode={darkMode} id="vehicle-filter-title" footer={<><button type="button" onClick={()=>setDraft({...CLEAR_FILTERS})}>Clear all</button><button type="button" className="ll-filter-apply" disabled={loading||filterInvalid} onClick={()=>{applyFilters(draft);setDraft(null);}}>{loading?"Loading…":`Show ${previewCount} ${previewCount===1?"listing":"listings"}`}</button></>}>
+          <fieldset className="ll-filter-field"><legend>Equipment type</legend><div className="ll-vehicle-filter-choices">{EQUIPMENT_OPTIONS.map(({value,label})=><button type="button" key={value} aria-pressed={draft.mode===value} onClick={()=>setDraft(current=>current?changeEquipment(current,value):current)}>{label}</button>)}</div></fieldset>
+          <fieldset className="ll-filter-field"><legend>Buying or renting</legend><div className="ll-vehicle-intent-choices">{INTENT_OPTIONS.map(({value,label})=><button key={value} type="button" aria-pressed={draft.intent===value} onClick={()=>editDraft("intent",value)}>{label}</button>)}</div></fieldset>
+          {draft.mode==="trailers_units"?<label className="ll-filter-field"><span>Trailer or mobile unit type</span><select data-loadlink-native-ui="true" aria-label="Trailer or mobile unit type" value={draft.unitType} onChange={e=>editDraft("unitType",e.target.value)}>{MOBILE_EQUIPMENT_TYPES.map(({value,label})=><option key={value} value={value}>{label}</option>)}</select></label>:null}
+          <details className="ll-vehicle-filter-more"><summary>More options <span aria-hidden="true">＋</span></summary><div className="ll-vehicle-filter-extra">
+          {(draft.mode==="trucks"||draft.mode==="vehicles")?<div className="ll-filter-field-grid"><label className="ll-filter-field"><span>Make</span><input value={draft.makeQuery} onChange={e=>editDraft("makeQuery",e.target.value)} placeholder="Any make"/></label><label className="ll-filter-field"><span>Model</span><input value={draft.modelQuery} onChange={e=>editDraft("modelQuery",e.target.value)} placeholder="Any model"/></label></div>:null}
+          <label className="ll-filter-field"><span>Town or province</span><input value={draft.placeQuery} onChange={e=>editDraft("placeQuery",e.target.value)} placeholder="Anywhere in South Africa"/></label>
+          <div className="ll-filter-field-grid"><label className="ll-filter-field"><span>Min. price (R)</span><input type="number" min="0" inputMode="numeric" value={draft.priceMin} onChange={e=>editDraft("priceMin",e.target.value)} placeholder="Any"/></label><label className="ll-filter-field"><span>Max. price (R)</span><input type="number" min="0" inputMode="numeric" value={draft.priceMax} onChange={e=>editDraft("priceMax",e.target.value)} placeholder="Any"/></label></div>
+          {(draft.mode==="trucks"||draft.mode==="vehicles")?<><div className="ll-filter-field-grid"><label className="ll-filter-field"><span>Year from</span><input type="number" inputMode="numeric" value={draft.yearFrom} onChange={e=>editDraft("yearFrom",e.target.value)} placeholder="Any"/></label><label className="ll-filter-field"><span>Year to</span><input type="number" inputMode="numeric" value={draft.yearTo} onChange={e=>editDraft("yearTo",e.target.value)} placeholder="Any"/></label></div><label className="ll-filter-field"><span>Maximum mileage (km)</span><input type="number" min="0" value={draft.mileageMax} onChange={e=>editDraft("mileageMax",e.target.value)} placeholder="Any"/></label></>:null}
+          </div></details>
+          {filterInvalid?<p role="alert" className="text-sm font-semibold text-red-600">The maximum must be greater than or equal to the minimum.</p>:null}
+        </LoadLinkFilterPanel>:null}
         <div id="loadlink-vehicle-results" className="scroll-mt-28" />
-        <div className="ll-marketplace-toolbar ll-vehicle-toolbar mt-3"><LoadLinkSortControl darkMode={darkMode} value={nearbyFirst?"nearby":sort} onChange={value=>{if(value==="nearby")setNearest(true);else{setNearest(false);setSort(value as SortMode);}}}
- options={[...(nearbyOrigin?[{value:"nearby",label:"Nearest first"}]:[]),{value:"newest",label:"Newest first"},{value:"price_low",label:"Price: low to high"},{value:"price_high",label:"Price: high to low"}]}
- equipment={{value:mode,onChange:value=>onModeChange(value as ViewMode),options:[{value:"all",label:"All equipment"},{value:"trucks",label:"Trucks"},{value:"vehicles",label:"Vehicles"},{value:"trailers_units",label:"Trailers, mobile units & equipment"}]}}
- filter={{value:intent,onChange:value=>setIntent(value as Intent),resultCount:visible.length,options:[{value:"all",label:"All listings"},{value:"sale",label:"For sale",description:"Available to buy"},{value:"rental",label:"For rent",description:"Available to hire or rent"}]}}
- /></div>
         <div className="ll-vehicle-results-meta"><p className={`m-0 text-xs font-semibold ${muted}`} aria-live="polite">{loading?"Loading listings…":`${visible.length} approved listing${visible.length === 1 ? "" : "s"}`}</p><NearbyLocationControl darkMode={darkMode} className="ll-vehicle-nearby" /></div>
 
         {loadError && !loading ? <p role="alert" className="mt-5 text-sm">{loadError} <button type="button" onClick={() => window.location.reload()} className="ml-2 font-semibold underline underline-offset-4">Retry</button></p> : null}
@@ -593,9 +540,9 @@ export default function VehicleMarketplaceHub({ darkMode }: { darkMode: boolean 
           </>
         ) : (
           <div className={`loadlink-glass mt-6 rounded-[24px] border p-8 text-center ${surface}`}>
-            <h3 className="text-xl font-black">No approved listings in this category yet</h3>
+            <h3 className="text-xl font-black">No matching listings</h3>
             <p className={`mx-auto mt-2 max-w-md text-sm font-semibold leading-6 ${muted}`}>Try All equipment and All listings, or change your filters.</p>
-            {(mode !== "all" || intent !== "all" || makeQuery || modelQuery || unitType !== "all" || yearFrom || yearTo || priceMin || priceMax || mileageMax || placeQuery || keyword) ? <button type="button" onClick={() => {onModeChange("all");setIntent("all");setUnitType("all");setYearFrom("");setYearTo("");setPriceMin("");setPriceMax("");setMileageMax("");setPlaceQuery("");setKeyword("");}} className="mt-4 min-h-10 rounded-full bg-[#f6b800] px-5 text-xs font-black text-black">Clear filters</button> : null}
+            {(mode !== "all" || intent !== "all" || makeQuery || modelQuery || unitType !== "all" || yearFrom || yearTo || priceMin || priceMax || mileageMax || placeQuery || keyword) ? <button type="button" onClick={() => {applyFilters({...CLEAR_FILTERS});setKeyword("");}} className="mt-4 min-h-10 rounded-full bg-[#f6b800] px-5 text-xs font-black text-black">Clear filters</button> : null}
           </div>
         )}
       </div>
